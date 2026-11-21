@@ -268,6 +268,18 @@
 .portal-fitness-participation{--fitness-accent:#90600c;--fitness-surface:#fff3cf;--fitness-ink:#644000;margin:10px 0 0;padding:8px 12px;border-inline-start:4px solid var(--fitness-accent);border-radius:8px;background:var(--fitness-surface);color:var(--fitness-ink);font-size:.9375rem;font-weight:750;line-height:1.4}
 .portal-fitness-participation:is([data-state=ready],[data-state=confirmed]){--fitness-accent:#258047;--fitness-surface:#e4f4e9;--fitness-ink:#154d2a}
 .portal-fitness-participation[data-state=cancelled]{--fitness-accent:#ad3748;--fitness-surface:#fbe9ec;--fitness-ink:#772332}
+.portal-fitness-participation[data-state=full]{--fitness-accent:#62758c;--fitness-surface:#ebf0f6;--fitness-ink:#2d425b}
+.portal-fitness-participation[data-fitness]{display:grid;gap:2px;line-height:1.3;overflow-wrap:anywhere}
+.portal-fitness-participation[data-fitness]>strong{font-weight:800}
+.portal-fitness-participation[data-fitness]>span{font-size:.875em;font-weight:500}
+#portal-events .portal-event-fitness .portal-event-content{position:relative;isolation:isolate}
+#portal-events .portal-event-fitness .portal-event-content::before{
+ content:"";position:absolute;z-index:-1;inset-inline-end:4%;inset-block-start:76%;
+ width:min(46%,180px);aspect-ratio:1;transform:translateY(-50%);pointer-events:none;
+ background-color:var(--ink,#1f503e);opacity:.12;
+ -webkit-mask:url("../../assets/portal/spinningrad-wasserzeichen.webp") center/contain no-repeat;
+ mask:url("../../assets/portal/spinningrad-wasserzeichen.webp") center/contain no-repeat;
+}
 .portal-event-participation{margin-top:8px;min-width:0}
 .portal-event-participation>.portal-fitness-participation{margin:0}
 .portal-event-participation[data-staffing]{padding:7px 9px;border:1px solid #d7dfe8;border-radius:8px;background:var(--surface,#f2f5f8);color:var(--ink,#193047)}
