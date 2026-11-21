@@ -101,12 +101,14 @@
  function participationText(participation,requestReply=false){
   if(!participation)return '';
   if(participation.minimum)return staffingText(participation);
-  const {confirmed,required,state}=participation;
+  const {confirmed,required,maximum,state}=participation;
   const label={pending:'Findet nur bei genügend Zusagen statt',ready:'Mindestzahl erreicht',confirmed:'Findet statt',cancelled:'Fällt aus'}[state];
   if(!label)return '';
   const count=confirmed+(confirmed===1?' Zusage':' Zusagen')+' · mindestens '+required+' nötig';
+  if(maximum&&(state==='pending'||state==='ready')&&confirmed>=maximum)return 'Ausgebucht · '+confirmed+' von '+maximum+' Plätzen belegt';
+  const free=maximum&&['pending','ready'].includes(state)?' · '+(maximum-confirmed)+(maximum-confirmed===1?' Platz frei':' Plätze frei'):'';
   const invitation=requestReply&&state==='ready'?' · Bitte gib noch deine Rückmeldung ab.':'';
-  return label+' · '+count+invitation;
+  return label+' · '+count+free+invitation;
  }
  function widgetEvents(events,now=Date.now()){
   const upcoming=events.filter(event=>event.end>now&&event.participation?.state!=='cancelled').sort((a,b)=>a.start-b.start);

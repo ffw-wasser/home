@@ -20587,12 +20587,14 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
  function participationText(participation,requestReply=false){
   if(!participation)return '';
   if(participation.minimum)return staffingText(participation);
-  const {confirmed,required,state}=participation;
+  const {confirmed,required,maximum,state}=participation;
   const label={pending:'Findet nur bei genügend Zusagen statt',ready:'Mindestzahl erreicht',confirmed:'Findet statt',cancelled:'Fällt aus'}[state];
   if(!label)return '';
   const count=confirmed+(confirmed===1?' Zusage':' Zusagen')+' · mindestens '+required+' nötig';
+  if(maximum&&(state==='pending'||state==='ready')&&confirmed>=maximum)return 'Ausgebucht · '+confirmed+' von '+maximum+' Plätzen belegt';
+  const free=maximum&&['pending','ready'].includes(state)?' · '+(maximum-confirmed)+(maximum-confirmed===1?' Platz frei':' Plätze frei'):'';
   const invitation=requestReply&&state==='ready'?' · Bitte gib noch deine Rückmeldung ab.':'';
-  return label+' · '+count+invitation;
+  return label+' · '+count+free+invitation;
  }
  function widgetEvents(events,now=Date.now()){
   const upcoming=events.filter(event=>event.end>now&&event.participation?.state!=='cancelled').sort((a,b)=>a.start-b.start);
@@ -20673,13 +20675,14 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
 (function(g){
  'use strict';
  const normalize=value=>String(value).toLocaleLowerCase('de').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u').replace(/[^a-z0-9]+/g,' ').trim();
+ const DEFAULT_FITNESS_MAXIMUM=14;
  const defaults=()=>[
   {id:'active',name:'Alle aktiven Mitglieder',keywords:['Probe'],source:'active',memberIds:[],enabled:true,general:true},
   {id:'agt',name:'Atemschutz',keywords:['Atemschutz','AGT','AS-Probe'],source:'agt',memberIds:[],enabled:true,general:false},
   {id:'gf',name:'Gruppenführer',keywords:['Gruppenführer','GF'],source:'leader',memberIds:[],enabled:true,general:false},
   {id:'committee',name:'Ausschuss',keywords:['Ausschuss','Ausschusssitzung'],source:'committee',memberIds:[],enabled:true,general:false},
   {id:'events',name:'Veranstaltung',keywords:['Veranstaltung'],source:'manual',memberIds:[],enabled:true,general:false},
-  {id:'fitness',name:'Fitness',keywords:['Fitness'],source:'manual',memberIds:[],trainerIds:[],minimumParticipation:5,enabled:true,general:false},
+  {id:'fitness',name:'Fitness',keywords:['Fitness'],source:'manual',memberIds:[],trainerIds:[],minimumParticipation:5,maximumParticipation:DEFAULT_FITNESS_MAXIMUM,enabled:true,general:false},
   {id:'age',name:'Alterskameraden',keywords:['Alterskameraden','Altersabteilung'],source:'age',memberIds:[],enabled:true,general:false}
  ];
  function validate(groups){
@@ -20691,10 +20694,11 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
    if(group.trainerIds!==undefined&&(!Array.isArray(group.trainerIds)||group.trainerIds.length>50||new Set(group.trainerIds).size!==group.trainerIds.length||group.trainerIds.some(id=>!safe(id,200))))throw Error('Ungültige Fitnesstrainer-Zuordnung.');
    if(group.trainerIds?.length&&normalize(group.name)!=='fitness')throw Error('Fitnesstrainer sind ausschließlich der Fitnessgruppe zugeordnet.');
    if(group.minimumParticipation!==undefined&&(!Number.isInteger(group.minimumParticipation)||group.minimumParticipation<1||group.minimumParticipation>500))throw Error('Mindestteilnahme der Fitnessgruppe muss eine ganze Zahl von 1 bis 500 sein.');
+   if(group.maximumParticipation!==undefined&&(!Number.isInteger(group.maximumParticipation)||group.maximumParticipation<(group.minimumParticipation??5)||group.maximumParticipation>500))throw Error('Die Höchstteilnahme muss eine ganze Zahl zwischen Mindestteilnahme und 500 sein.');
    ids.add(group.id);names.add(normalize(group.name));
    const keywords=group.keywords.map(word=>{const key=normalize(word);if(!safe(word,80)||!key||words.has(key))throw Error('Schlagwort ungültig oder mehrfach vergeben: '+String(word).slice(0,80));words.add(key);return word.trim();});
    total+=keywords.length;if(total>2000)throw Error('Höchstens 2000 Schlagwörter insgesamt erlaubt.');
-   return {id:group.id,name:group.name.trim(),source:group.source,enabled:group.enabled,general:group.general,keywords,memberIds:[...group.memberIds],...(group.trainerIds!==undefined?{trainerIds:[...group.trainerIds]}:{}),...(group.minimumParticipation!==undefined?{minimumParticipation:group.minimumParticipation}:{})};
+   return {id:group.id,name:group.name.trim(),source:group.source,enabled:group.enabled,general:group.general,keywords,memberIds:[...group.memberIds],...(group.trainerIds!==undefined?{trainerIds:[...group.trainerIds]}:{}),...(group.minimumParticipation!==undefined?{minimumParticipation:group.minimumParticipation}:{}),...(group.maximumParticipation!==undefined?{maximumParticipation:group.maximumParticipation}:{})};
   });
  }
  function members(group,roster){const selected=group.source==='manual'?new Set(group.memberIds):null;return (roster?.members||[]).filter(m=>group.source==='manual'?selected.has(m.id):m.fitnessTrainer===true?false:group.source==='agt'?m.agt===true:group.source==='leader'?m.leader===true:group.source==='committee'?m.committeeMember===true:group.source==='age'?m.ageDepartment===true:m.ageDepartment!==true).map(m=>m.id);}
@@ -20721,7 +20725,7 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
   };
  }
  function resolve(title,groups,roster){return resolver(groups,roster)(title);}
- g.PortalGroups={normalize,defaults,validate,members,selection,resolve,resolver};
+ g.PortalGroups={DEFAULT_FITNESS_MAXIMUM,normalize,defaults,validate,members,selection,resolve,resolver};
 })(globalThis);
 
 /* Getränkekonten: Cent-Beträge, unveränderliche Buchungen, persönliche PIN. */
@@ -22607,6 +22611,7 @@ g.PortalHydrants={schema,route};
  async function decorate(env,cal,configuration,ctx,includeColors=true){
   const row=await env.DB.prepare('SELECT * FROM portal_rules WHERE id=1').first(),rules=await open(env,row,'portal-rules')||{},roster=await open(env,await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first(),'portal-roster'),groups=await audienceGroups(env);
   const reminded=new Map((await env.DB.prepare('SELECT event,reminded_at FROM portal_event_reminders').all()).results.map(r=>[r.event,r.reminded_at]));
+  const fitnessGroup=groups.groups.find(group=>g.PortalGroups.normalize(group.name)==='fitness');
   const resolveAudience=g.PortalGroups.resolver(groups.groups,roster),design=includeColors?await calendarColors(env):{colors:{},version:0},googleColors=includeColors?await g.GoogleCalendarColors.read(env,configuration===undefined?await config(env):configuration,cal.events,ctx):{status:'not-requested',colors:new Map()},display=new Map();for(const item of (await env.DB.prepare('SELECT * FROM portal_calendar_display').all()).results)display.set(item.event,{...await open(env,item,'calendar-display:'+item.event),version:item.version});
   return {...cal,googleColorStatus:googleColors.status,colors:design.colors,colorVersion:design.version,displayFeatureVersion:1,rulesVersion:row?.version||0,groupsVersion:groups.version,rosterUpdatedAt:roster?.updatedAt||null,events:cal.events.map(e=>{
    const rule=rules[e.id]||rules[e.seriesId],source=g.CalendarPresentation.instructions(e.description),fields=source.fields,issues=[...source.issues],auto=detected(e,roster);
@@ -22634,11 +22639,14 @@ g.PortalHydrants={schema,route};
    if(!rule&&fields.release!==false&&kind==='probe'&&!automaticAudience.recipientIds.length)issues.push('Keine Mitglieder für die Freigabe zugeordnet.');
    const clothingValue=rule?.clothing??fields.clothing??(kind==='probe'?(sessionType==='Fitness'?'Sportkleidung':sessionType==='Probe'?'Einsatzkleidung':'Tagesdienst'):'');
    const attendanceType=kind==='probe'?(rule?.attendanceType||auto.attendanceType||(sessionType==='Probe'?'Allgemeine Probe':'Sonderprobe')):null;
-   const minimumParticipation=attendanceType==='Fitness'||sessionType==='Fitness'?(groups.groups.find(group=>g.PortalGroups.normalize(group.name)==='fitness')?.minimumParticipation??fields.minimumParticipation??DEFAULT_FITNESS_MINIMUM):null;
+   const fitness=attendanceType==='Fitness'||sessionType==='Fitness';
+   const configuredMinimum=fitnessGroup?.minimumParticipation??fields.minimumParticipation??DEFAULT_FITNESS_MINIMUM;
+   const maximumParticipation=fitnessGroup?.maximumParticipation??Math.max(configuredMinimum,g.PortalGroups.DEFAULT_FITNESS_MAXIMUM);
+   const minimumParticipation=Math.min(configuredMinimum,maximumParticipation);
    const tacticalStaffing=attendanceType==='Allgemeine Probe'&&groups.groups.some(group=>group.enabled&&group.general&&selectedGroupIds.includes(group.id));
    const staffingRequirements=kind==='probe'&&attendanceType!=='Fitness'?rule?.staffingRequirements??null:null;
    const organizerId=kind==='probe'&&attendanceType!=='Fitness'&&roster?.members.some(member=>member.id===rule?.organizerId&&member.leader===true&&member.fitnessTrainer!==true)?rule.organizerId:null;
-   return {...e,staffingRequirements,tacticalStaffing,organizerId,...(minimumParticipation?{minimumParticipation}:{}),observerIds:kind==='probe'&&!individual?(groups.observerIds||[]).filter(id=>roster?.members.some(member=>member.id===id&&member.fitnessTrainer!==true)):[],completedAt:meta.completedStart===e.start&&Number.isSafeInteger(meta.completedAt)?meta.completedAt:null,remindedAt:reminded.get(e.id)||null,...(googleColors.colors.get(g.GoogleCalendarColors.eventKey(e))?{googleColor:googleColors.colors.get(g.GoogleCalendarColors.eventKey(e)).color}:{}),description:source.note,note:g.CalendarPresentation.plain(meta.note??source.note),noteOverride:meta.note!=null,displayVersion:meta.version||0,infoVisible:kind==='info'&&meta.infoVisible===true,location:kind==='info'?'':rule?.location??(e.location||'GH Wasser'),kind,sessionType:kind==='probe'&&['Fitness','Veranstaltung'].includes(rule?.attendanceType||auto.attendanceType)?(rule?.attendanceType||auto.attendanceType):sessionType,clothing:clothingValue==='Tagdienst'?'Tagesdienst':clothingValue==='Einsatz'?'Einsatzkleidung':clothingValue,automatic:!rule,googleManaged:!rule,googleIssues:issues,approved:kind==='probe'&&(rule?rule.kind==='probe'&&rule.approved===true:fields.release!==false&&!issues.length),memberId:kind==='birthday'?(rule?rule.memberId||null:auto.memberId):null,recipientIds,recipientMode,groupIds:selectedGroupIds,...(recipientMode==='groups'?{includeIds:rule.includeIds||[],excludeIds:rule.excludeIds||[]}:{}),automaticRecipientIds:automaticAudience.recipientIds,attendanceType};
+   return {...e,staffingRequirements,tacticalStaffing,organizerId,...(fitness?{minimumParticipation,maximumParticipation}:{}),observerIds:kind==='probe'&&!individual?(groups.observerIds||[]).filter(id=>roster?.members.some(member=>member.id===id&&member.fitnessTrainer!==true)):[],completedAt:meta.completedStart===e.start&&Number.isSafeInteger(meta.completedAt)?meta.completedAt:null,remindedAt:reminded.get(e.id)||null,...(googleColors.colors.get(g.GoogleCalendarColors.eventKey(e))?{googleColor:googleColors.colors.get(g.GoogleCalendarColors.eventKey(e)).color}:{}),description:source.note,note:g.CalendarPresentation.plain(meta.note??source.note),noteOverride:meta.note!=null,displayVersion:meta.version||0,infoVisible:kind==='info'&&meta.infoVisible===true,location:kind==='info'?'':rule?.location??(e.location||'GH Wasser'),kind,sessionType:kind==='probe'&&['Fitness','Veranstaltung'].includes(rule?.attendanceType||auto.attendanceType)?(rule?.attendanceType||auto.attendanceType):sessionType,clothing:clothingValue==='Tagdienst'?'Tagesdienst':clothingValue==='Einsatz'?'Einsatzkleidung':clothingValue,automatic:!rule,googleManaged:!rule,googleIssues:issues,approved:kind==='probe'&&(rule?rule.kind==='probe'&&rule.approved===true:fields.release!==false&&!issues.length),memberId:kind==='birthday'?(rule?rule.memberId||null:auto.memberId):null,recipientIds,recipientMode,groupIds:selectedGroupIds,...(recipientMode==='groups'?{includeIds:rule.includeIds||[],excludeIds:rule.excludeIds||[]}:{}),automaticRecipientIds:automaticAudience.recipientIds,attendanceType};
   })};
  }
  async function calendarColors(env,data={}){
@@ -22755,20 +22763,39 @@ g.PortalHydrants={schema,route};
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
    ...(includeProposal?{proposal:{unit,assignments:planned.assignments.map(({memberId,...assignment})=>assignment)}}:{})};
  }
+ function fitnessParticipant(event,memberId,members,trainers){
+  return members.has(memberId)&&isRecipient(event,memberId)&&!trainers.has(memberId);
+ }
+ function fitnessTrainers(groups){
+  return new Set(groups.find(group=>g.PortalGroups.normalize(group.name)==='fitness')?.trainerIds||[]);
+ }
+ async function fitnessCapacityGuard(env,event,roster,trainers){
+  const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event=?').bind(event.id).all()).results;
+  const members=new Set(roster.members.map(member=>member.id));
+  let confirmed=0;
+  for(const row of rows){
+   if(row.updated_at>=event.start||!fitnessParticipant(event,row.member,members,trainers))continue;
+   if((await open(env,row,'portal-reply:'+event.id+':'+row.member)).status==='yes')confirmed++;
+  }
+  if(confirmed>=event.maximumParticipation)fail('Dieser Fitnesstermin ist ausgebucht.',409);
+  // Reply statuses are encrypted. Compare the snapshot in the write itself so
+  // that two requests reading the last available place cannot both claim it.
+  return {count:rows.length,versions:JSON.stringify(Object.fromEntries(rows.map(row=>[row.member,row.version])))};
+ }
  async function eventParticipation(env,events,roster,now=Date.now(),options={}){
   const tracked=new Map(events.filter(event=>event.minimumParticipation||event.tacticalStaffing||event.staffingRequirements).map(event=>[event.id,event]));
   const replies=new Map([...tracked.keys()].map(id=>[id,[]]));
   const members=new Map((roster?.members||[]).map(person=>[person.id,person]));
   const groups=events.some(event=>event.minimumParticipation)?(await audienceGroups(env)).groups:[];
-  const trainers=new Set(groups.filter(group=>g.PortalGroups.normalize(group.name)==='fitness').flatMap(group=>group.trainerIds||[]));
+  const trainers=fitnessTrainers(groups);
   const ids=[...tracked.keys()];
   for(let offset=0;offset<ids.length;offset+=75){
    const batch=ids.slice(offset,offset+75);
    const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event IN ('+batch.map(()=>'?').join(',')+')').bind(...batch).all()).results;
    for(const row of rows){
     const event=tracked.get(row.event),member=members.get(row.member);
-    if(row.updated_at>=event.start||!member||!isRecipient(event,row.member))continue;
-    if(event.minimumParticipation?trainers.has(row.member):member.fitnessTrainer===true||row.member===event.organizerId)continue;
+    if(row.updated_at>=event.start)continue;
+    if(event.minimumParticipation?!fitnessParticipant(event,row.member,members,trainers):!member||!isRecipient(event,row.member)||member.fitnessTrainer===true||row.member===event.organizerId)continue;
     const reply=await open(env,row,'portal-reply:'+row.event+':'+row.member);
     if(reply.status==='yes')replies.get(row.event).push(member);
    }
@@ -22778,7 +22805,7 @@ g.PortalHydrants={schema,route};
    if(!event.minimumParticipation)return [id,staffingSummary(event,people,options)];
    const required=event.minimumParticipation,confirmed=people.length,enough=confirmed>=required;
    const state=now<event.start?(enough?'ready':'pending'):(enough?'confirmed':'cancelled');
-   return [id,{required,confirmed,state}];
+   return [id,{required,maximum:event.maximumParticipation,confirmed,state,...(trainers.has(options.memberId)?{capacityExempt:true}:{})}];
   }));
  }
  function isObserver(event,memberId){return event.kind==='probe'&&(event.organizerId===memberId||event.observerIds?.includes(memberId)===true);}
@@ -23399,7 +23426,7 @@ g.PortalHydrants={schema,route};
    if(!isRecipient(event,record.memberId))fail('Dieser Termin betrifft dich nicht.',403);
    if(!['yes','excused','maybe','open'].includes(data.status)||!REV.test(data.requestId||'')||!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion<0)fail('Ungültige Rückmeldung.',400);
    const replyResult=async(status,version,updatedAt)=>{
-    const participation=(await eventParticipation(env,[event],roster,Date.now(),{memberId:status==='yes'?record.memberId:undefined})).get(event.id);
+    const participation=(await eventParticipation(env,[event],roster,Date.now(),{memberId:event.minimumParticipation||status==='yes'?record.memberId:undefined})).get(event.id);
     return {ok:true,status,version,updatedAt,...(participation?{participation}:{})};
    };
    const old=await env.DB.prepare('SELECT * FROM portal_replies WHERE event=? AND member=?').bind(event.id,record.memberId).first(),previous=await open(env,old,'portal-reply:'+event.id+':'+record.memberId);
@@ -23415,7 +23442,29 @@ g.PortalHydrants={schema,route};
    if(event.minimumParticipation&&updatedAt>=event.start)fail('Die Rückmeldefrist für diesen Fitnesstermin ist abgelaufen.');
    const payload=await L.seal(env,{status:data.status,source:'h2o',requestId:data.requestId,updatedAt},'portal-reply:'+event.id+':'+record.memberId);
    const guard='EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?)'+(record.widgetSession?' AND EXISTS(SELECT 1 FROM portal_identity_sessions WHERE token_hash=? AND expires_at>?)':''),proof=[record.alias,record.revision,...(record.widgetSession?[record.widgetSession,Date.now()]:[])];
-   const result=old?await env.DB.prepare('UPDATE portal_replies SET payload=?,updated_at=?,version=version+1 WHERE event=? AND member=? AND version=? AND '+guard).bind(payload,updatedAt,event.id,record.memberId,old.version,...proof).run():await env.DB.prepare('INSERT OR IGNORE INTO portal_replies(event,member,payload,updated_at) SELECT ?,?,?,? WHERE '+guard).bind(event.id,record.memberId,payload,updatedAt,...proof).run();if(!result.meta.changes)fail('Rückmeldung wurde gleichzeitig geändert. Bitte aktualisieren.');return replyResult(data.status,data.expectedVersion+1,updatedAt);
+   const save=(condition,bindings)=>old
+    ?env.DB.prepare('UPDATE portal_replies SET payload=?,updated_at=?,version=version+1 WHERE event=? AND member=? AND version=? AND '+condition).bind(payload,updatedAt,event.id,record.memberId,old.version,...bindings).run()
+    :env.DB.prepare('INSERT OR IGNORE INTO portal_replies(event,member,payload,updated_at) SELECT ?,?,?,? WHERE '+condition).bind(event.id,record.memberId,payload,updatedAt,...bindings).run();
+   if(event.maximumParticipation&&data.status==='yes'&&previous?.status!=='yes'){
+    const groups=await audienceGroups(env);
+    if(groups.version!==cal.groupsVersion)fail('Die Fitnessgruppe wurde geändert. Bitte aktualisieren.',409);
+    const trainers=fitnessTrainers(groups.groups);
+    const groupGuard=guard+' AND COALESCE((SELECT version FROM portal_groups WHERE id=1),0)=?';
+    if(trainers.has(record.memberId)){
+     if((await save(groupGuard,[...proof,groups.version])).meta.changes)return replyResult(data.status,data.expectedVersion+1,updatedAt);
+    }else{
+     const capacityGuard=groupGuard+' AND (SELECT COUNT(*) FROM portal_replies WHERE event=?)=?'
+      +' AND NOT EXISTS(SELECT 1 FROM json_each(?) snapshot LEFT JOIN portal_replies current ON current.event=? AND current.member=snapshot.key AND current.version=snapshot.value WHERE current.member IS NULL)';
+     for(let attempt=0;attempt<3;attempt++){
+      const snapshot=await fitnessCapacityGuard(env,event,roster,trainers);
+      const result=await save(capacityGuard,[...proof,groups.version,event.id,snapshot.count,snapshot.versions,event.id]);
+      if(result.meta.changes)return replyResult(data.status,data.expectedVersion+1,updatedAt);
+      const current=await replyFor(env,event.id,record.memberId);
+      if(current.version!==data.expectedVersion)break;
+     }
+    }
+   }else if((await save(guard,proof)).meta.changes)return replyResult(data.status,data.expectedVersion+1,updatedAt);
+   fail('Rückmeldung wurde gleichzeitig geändert. Bitte aktualisieren.');
   }
   fail('Nicht gefunden.',404);
  }
@@ -23973,7 +24022,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"412504818ac617df80fc20ba13739bde7f339865d86066dea040eb6ec5e37c7e",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"e4ec6ef15ace9d5aec6afbeaf2772e68611ae3e06566654fc834b57659fb5c32",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};
