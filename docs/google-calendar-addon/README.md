@@ -18,7 +18,9 @@ Die Mindestteilnahme wird in der Verwaltung unter **Gruppen → Fitness → Grup
 im Feld **Mindestteilnahme ohne Trainer** eingestellt. Die Vorgabe ist fünf. Der Wert
 gilt für alle Fitnesstermine und hat Vorrang vor einer Google-Steuerzeile.
 Zugeordnete Fitnesstrainer zählen nicht mit. Die Rückmeldefrist endet mit dem
-Terminbeginn. Den aktuellen Stand zeigt die Fitnesskarte in H₂O.
+Terminbeginn. In derselben Gruppe lässt sich die Höchstteilnahme einstellen (Standard: 14).
+Sind alle Plätze belegt, bleiben Absagen und das Zurücknehmen einer Zusage möglich.
+Den aktuellen Stand zeigt die Fitnesskarte in H₂O.
 Bei älteren Gruppen ohne gespeicherten Wert bleibt `Mindestteilnahme: 6` in der
 Google-Beschreibung als bisherige Vorgabe erhalten, andernfalls gelten fünf.
 Die mobile Vorgabe funktioniert ohne Öffnen des Add-ons. Für dieselbe Vorbelegung

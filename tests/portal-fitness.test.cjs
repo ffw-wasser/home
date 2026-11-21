@@ -3,8 +3,8 @@ const {fixture}=require('./helpers/portal-fixture.cjs');
 const {calendar,event}=require('./helpers/portal-fixture.cjs');
 const ics=stamp=>new Date(stamp).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 const raw=(start,fitness=true)=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:test-event\r\nDTSTART:${ics(start)}\r\nDTEND:${ics(start+3600000)}\r\nSUMMARY:${fitness?'Fitness':'Probe'}\r\nDESCRIPTION:Terminart: ${fitness?'Fitness':'Probe'}\\nGruppe: ${fitness?'Fitness':'Alle aktiven Mitglieder'}\\nFreigabe: Ja\r\nEND:VEVENT\r\nEND:VCALENDAR`;
-async function setup(){
- const f=await fixture();
+async function setup(options){
+ const f=await fixture(options);
  const roster=f.people.map((p,i)=>({id:p.memberId,name:'Synthetisch '+i,leader:i===0,fitnessTrainer:i===1}));
  assert.equal((await f.call('roster',{members:roster},null,true)).status,200);
  const state=(await f.call('groups',{},null,true)).value;const group=state.groups.find(g=>g.id==='fitness');group.memberIds=f.people.slice(1).map(p=>p.memberId);group.trainerIds=[f.people[1].memberId];
@@ -31,20 +31,20 @@ test('Fitness-Mindestteilnahme zählt eindeutige, berechtigte Zusagen bis zum Be
  const groups=(await f.call('groups',{},null,true)).value;groups.groups.find(group=>group.id==='fitness').trainerIds=[];
  assert.equal((await f.call('groups',{groups:groups.groups,expectedVersion:groups.version},null,true)).status,200);
  const participation=async person=>(await f.call('list',{},person)).value.events[0].participation;
- assert.deepEqual(await participation(trainer),{required:5,confirmed:0,state:'pending'});
+ assert.deepEqual(await participation(trainer),{required:5,maximum:14,confirmed:0,state:'pending'});
  assert.equal((await answer(leader,'yes')).status,404);
  for(const person of [trainer,...members])assert.equal((await answer(person,'yes')).status,200);
- assert.deepEqual(await participation(trainer),{required:5,confirmed:4,state:'pending'});
+ assert.deepEqual(await participation(trainer),{required:5,maximum:14,confirmed:4,state:'pending'});
  const cal=(await f.call('list',{},null,true)).value;
  assert.equal((await f.call('classify',{eventId,kind:'probe',approved:true,attendanceType:'Fitness',recipientMode:'groups',groupIds:['fitness'],includeIds:[leader.memberId],excludeIds:[],expectedGroupsVersion:cal.groupsVersion,expectedVersion:cal.rulesVersion},null,true)).status,200);
- assert.deepEqual((await answer(leader,'yes')).value.participation,{required:5,confirmed:5,state:'ready'});
- assert.deepEqual((await f.call('overview',job,leader)).value.event.participation,{required:5,confirmed:5,state:'ready'});
+ assert.deepEqual((await answer(leader,'yes')).value.participation,{required:5,maximum:14,confirmed:5,state:'ready'});
+ assert.deepEqual((await f.call('overview',job,leader)).value.event.participation,{required:5,maximum:14,confirmed:5,state:'ready'});
  for(const [version,status] of [[1,'maybe'],[2,'excused'],[3,'open']]){
-  assert.deepEqual((await answer(leader,status,version)).value.participation,{required:5,confirmed:4,state:'pending'});
+  assert.deepEqual((await answer(leader,status,version)).value.participation,{required:5,maximum:14,confirmed:4,state:'pending'});
  }
  f.clock.now=f.start;await f.c.PortalService.scheduled(f.env);
  const event=(await f.call('list',{},trainer)).value.events[0];
- assert.deepEqual(event.participation,{required:5,confirmed:4,state:'cancelled'});
+ assert.deepEqual(event.participation,{required:5,maximum:14,confirmed:4,state:'cancelled'});
  assert.equal(event.canReply,false);
  assert.equal((await answer(leader,'yes',4)).status,409);
  assert.equal(f.c.CalendarPresentation.widgetEvents([event],f.start).length,0);
@@ -56,26 +56,26 @@ test('Fitness-Mindestteilnahme kann im Kalender geändert werden und gilt nur f�
  f.raw(raw(f.start).replace('Freigabe: Ja','Freigabe: Ja\\nMindestteilnahme: 1'));
  f.clock.now+=310000;await f.c.PortalService.scheduled(f.env);
  const reply=await f.call('reply',{eventId,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()},person);
- assert.deepEqual(reply.value.participation,{required:1,confirmed:1,state:'ready'});
+ assert.deepEqual(reply.value.participation,{required:1,maximum:14,confirmed:1,state:'ready'});
  f.clock.now=f.start;await f.c.PortalService.scheduled(f.env);
- assert.deepEqual((await f.call('list',{},person)).value.events[0].participation,{required:1,confirmed:1,state:'confirmed'});
+ assert.deepEqual((await f.call('list',{},person)).value.events[0].participation,{required:1,maximum:14,confirmed:1,state:'confirmed'});
  const standard=await fixture();
  assert.equal((await standard.call('list')).value.events[0].participation,undefined);
 });
 test('Fitness-Mindestteilnahme schließt zugeordnete Trainer unabhängig vom Gast-Kennzeichen aus',async()=>{
  const f=await setup(),eventId=f.event.id,trainer=f.people[1],member=f.people[2];
  const answer=person=>f.call('reply',{eventId,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()},person);
- assert.deepEqual((await answer(trainer)).value.participation,{required:5,confirmed:0,state:'pending'});
- assert.deepEqual((await answer(member)).value.participation,{required:5,confirmed:1,state:'pending'});
+ assert.deepEqual((await answer(trainer)).value.participation,{required:5,maximum:14,confirmed:0,state:'pending',capacityExempt:true});
+ assert.deepEqual((await answer(member)).value.participation,{required:5,maximum:14,confirmed:1,state:'pending'});
  const state=(await f.call('groups',{},null,true)).value;
  state.groups.find(group=>group.id==='fitness').trainerIds.push(member.memberId);
  assert.equal((await f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true)).status,200);
- assert.deepEqual((await f.call('list',{},trainer)).value.events[0].participation,{required:5,confirmed:0,state:'pending'});
+ assert.deepEqual((await f.call('list',{},trainer)).value.events[0].participation,{required:5,maximum:14,confirmed:0,state:'pending',capacityExempt:true});
  assert.equal((await f.call('overview',{eventId},trainer)).value.members.filter(person=>person.status==='yes').length,2);
  state.groups.find(group=>group.id==='fitness').trainerIds=[];
  const current=(await f.call('groups',{},null,true)).value;
  assert.equal((await f.call('groups',{groups:state.groups,expectedVersion:current.version},null,true)).status,200);
- assert.deepEqual((await f.call('list',{},trainer)).value.events[0].participation,{required:5,confirmed:2,state:'pending'});
+ assert.deepEqual((await f.call('list',{},trainer)).value.events[0].participation,{required:5,maximum:14,confirmed:2,state:'pending'});
  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_replies WHERE event=?').get(eventId).n,2);
 });
 test('Fitnessgruppe speichert die Mindestteilnahme und übernimmt sie vor Kalenderangaben',async()=>{
@@ -95,6 +95,32 @@ test('Fitnessgruppe speichert die Mindestteilnahme und übernimmt sie vor Kalend
  assert.equal((await f.call('list',{},trainer)).value.events[0].participation.required,6);
  assert.equal((await f.call('overview',{eventId},trainer)).value.event.participation.required,6);
  assert.equal((await save(7)).status,409);
+});
+test('Fitness-Höchstteilnahme vergibt den letzten Platz nur einmal und gibt ihn bei Absage frei',async()=>{
+ const f=await setup({memberCount:17}),[,trainer,...members]=f.people,eventId=f.event.id;
+ const state=(await f.call('groups',{},null,true)).value,group=state.groups.find(g=>g.id==='fitness');
+ const save=()=>f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true);
+ assert.equal(group.maximumParticipation,14);
+ for(const invalid of [4,501,14.5,'14',null]){
+  group.maximumParticipation=invalid;assert.equal((await save()).status,400);
+ }
+ delete group.maximumParticipation;
+ assert.equal((await save()).status,200,'gespeicherte Gruppen ohne Höchstteilnahme bleiben gültig');
+ const answer=(person,status,expectedVersion=0)=>f.call('reply',{eventId,status,expectedVersion,requestId:crypto.randomUUID()},person);
+ const [existing,newcomer]=members.slice(13);
+ for(const person of members.slice(0,13))assert.equal((await answer(person,'yes')).status,200);
+ assert.equal((await answer(existing,'maybe')).status,200);
+ const attempts=await Promise.all([answer(existing,'yes',1),answer(newcomer,'yes')]);
+ assert.deepEqual(attempts.map(reply=>reply.status).sort(),[200,409]);
+ const rejected=attempts.findIndex(reply=>reply.status===409);
+ assert.match(attempts[rejected].value.error,/ausgebucht/);
+ const full=(await f.call('list',{},trainer)).value.events[0].participation;
+ assert.equal(full.confirmed,14);assert.equal(full.maximum,14);
+ assert.equal(f.c.CalendarPresentation.participationText(full),'Ausgebucht · 14 von 14 Plätzen belegt');
+ assert.equal((await answer(trainer,'yes')).value.participation.confirmed,14);
+ assert.equal((await answer(members[0],'excused',1)).value.participation.confirmed,13);
+ const replacement=await answer(rejected===0?existing:newcomer,'yes',rejected===0?1:0);
+ assert.equal(replacement.status,200);assert.equal(replacement.value.participation.confirmed,14);
 });
 test('Alte Fitness-Freigaben gruppieren Zusagen auch für Gruppenführer nur nach Antwortstatus',async()=>{
  const f=await setup(),job={eventId:f.event.id},leader=f.people[0];
