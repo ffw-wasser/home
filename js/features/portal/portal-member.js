@@ -211,17 +211,37 @@
   const capacity=event.participation;
   return !!capacity?.maximum&&capacity.confirmed>=capacity.maximum&&!capacity.capacityExempt;
  }
- function paintParticipation(notice,event,personal=false){
-  if(!notice||!event.participation)return;
+ function paintParticipation(notice,event){
+  const participation=event.participation;
+  if(!notice||!participation)return;
+  const {state,required,confirmed,maximum}=participation;
   notice.className='portal-fitness-participation';
-  notice.dataset.state=event.participation.state;
-  const requestReply=personal&&event.canReply!==false&&event.start>Date.now()&&event.status==='open';
-  notice.textContent=g.CalendarPresentation.participationText(event.participation,requestReply);
+  notice.dataset.state=state;
+  if(participation.minimum){
+   notice.textContent=g.CalendarPresentation.participationText(participation);
+   return;
+  }
+  const upcoming=state==='pending'||state==='ready';
+  const free=maximum?Math.max(0,maximum-confirmed):null;
+  const full=upcoming&&free===0;
+  const missing=Math.max(0,required-confirmed);
+  const headline=full?'Ausgebucht':{
+   pending:'Noch '+missing+(missing===1?' Zusage nötig':' Zusagen nötig'),
+   ready:'Mindestzahl erreicht',confirmed:'Findet statt',cancelled:'Fällt aus'
+  }[state];
+  if(!headline)return;
+  if(full)notice.dataset.state='full';
+  notice.dataset.fitness='';
+  const count=confirmed+(confirmed===1?' Zusage':' Zusagen');
+  const details=full?confirmed+' von '+maximum+' Plätzen belegt'
+   :upcoming&&free!==null?count+' · '+free+(free===1?' Platz frei':' Plätze frei')
+   :count;
+  notice.append(node('strong',headline),node('span',details));
  }
  function paintEventParticipation(box,event){
   if(!box||!event.participation)return;
   const notice=node('p');
-  paintParticipation(notice,event,true);
+  paintParticipation(notice,event);
   if(event.participation.minimum){
    box.dataset.staffing='';
    const [headline,...details]=notice.textContent.split(' · ');
@@ -241,6 +261,7 @@
   if(result.fitnessTrainer===true){if($('evidence'))$('evidence').hidden=true;evidencePriority([]);g.PortalEvidenceEditor?.clear();}
  syncNativeWidget(result);responseBadge(result.events);globalThis.H2OIdentity?.setMemberName?.(result.memberName||'');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=result.leader!==true;$('birthday').hidden=globalThis.H2OFeatures?.rewards===false||!result.birthday?.today;$('birthday').textContent=result.birthday?.today?'🎂 Alles Gute zum Geburtstag! '+(result.birthday.awarded?'Dein Geburtstagsbonus wurde gutgeschrieben: ':'Dein Geburtstagsbonus wird heute gutgeschrieben: ')+(result.birthday.awardUnits/150).toLocaleString('de-DE')+' Treuepunkt'+(result.birthday.awardUnits===150?'':'e')+'.':'';$('events').replaceChildren();const sections=eventSections(result.events),upcoming=sections.ordered;for(const event of upcoming){
   const card=node('article');card.className='portal-event'+(event.observerOnly===true?' portal-event-observer':'');card.dataset.status=event.participation?.state!=='cancelled'&&['yes','excused','maybe'].includes(event.status)?event.status:'open';card.id='portal-event-'+event.id;const info=node('div');info.className='portal-event-content';info.setAttribute('aria-label','Termininformationen');card.append(info);const month=node('span',eventMonthLabel(event));month.className='portal-month-tab';month.setAttribute('aria-hidden','true');card.append(month);const when=node('button');when.type='button';when.className='portal-event-date';when.setAttribute('aria-label',date(event)+' – Kalender öffnen');when.setAttribute('aria-haspopup','dialog');const time=node('time',date(event));time.setAttribute('datetime',new Date(event.start).toISOString());when.append(time);when.onclick=()=>g.H2OCalendar.show(event);const badges=node('div');badges.className='portal-event-badges';const topic=eventTopic(event);if(String(event.sessionType||'').trim()){badges.append(node('span',event.sessionType));}if(event.organizes)badges.append(node('span','Du organisierst'));if(String(event.sessionType||'').trim()||event.organizes)info.append(badges);info.append(node('h3',topic),when);
+  if(event.attendanceType==='Fitness'||event.sessionType==='Fitness')card.className+=' portal-event-fitness';
   const {day,data:weekData}=weekView(event,upcoming),clock=node('strong',event.allDay?'Ganztägig':new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(event.start))+' Uhr');clock.className='portal-event-clock';time.textContent='';time.append(day);if(weekData.otherCount)when.setAttribute('aria-label',date(event)+' – '+weekData.otherCount+' weitere Termine in dieser Woche – Kalender öffnen');
 
   if(event.participation){const box=node('div');box.className='portal-event-participation';box.setAttribute('role','status');paintEventParticipation(box,event);info.append(box);}
