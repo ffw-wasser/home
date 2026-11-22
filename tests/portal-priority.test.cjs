@@ -2,6 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync('js/features/portal/portal-member.js','utf8');
 class Node{
  constructor(tag='div',text=''){this.tagName=tag;this.textContent=text;this.children=[];this.dataset={};this.open=false;this.hidden=false;}
+ get childElementCount(){return this.children.length;}
  append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){(this.attributes??={})[name]=value;}focus(){this.focused=true;}scrollIntoView(){this.scrolled=true;}
  querySelectorAll(tag){return this.children.flatMap(n=>[...(n.tagName===tag?[n]:[]),...n.querySelectorAll(tag)]);}
@@ -87,14 +88,16 @@ test('Automatische Aktualisierung läuft auch auf der eigenen Nachweisseite und 
  vm.runInContext(source.slice(source.indexOf(' function schedule()'),source.indexOf(' const evidenceDate')),c);c.schedule();assert.equal(scheduled,1);views.get('portal-page-evidence').hidden=true;c.schedule();assert.equal(scheduled,1);
 });
 
-test('Nachweise erscheinen vollständig als sichtbare Karten; fällige Gruppen stehen zuerst und Kontrollangaben bleiben erhalten',async()=>{
+test('Nachweiskarten zeigen den Status in der Übersicht und die Frist beim Öffnen',async()=>{
  const f=fixture();for(const id of ['portal-evidence','portal-evidence-status','portal-evidence-details'])f.nodes.set(id,new Node());
 
  const E=require('../js/features/portal/member-evidence.js');f.c.G26Consent=require('../js/features/portal/g26-consent.js');f.c.generation=1;f.c.g={MemberEvidence:E};f.c.api=async()=>({consent:{granted:true,textVersion:f.c.G26Consent.version},evidence:E.project({g263ValidUntil:'2035-12-31',machinistVehicles:['LF','TSF'],driverLicenseCheckedOn:'2019-01-01',driverLicenseIntervalMonths:12}),syncedAt:1792148400000});f.c.navigator={onLine:true};
  vm.runInContext(source.slice(source.indexOf(' async function refreshEvidence'),source.indexOf(' async function refresh(')),f.c);await f.c.refreshEvidence(1);
  assert.match(f.nodes.get('portal-evidence-status').textContent,/Datenstand: [^\n]+\nVorwarnung: 60 Tage\./);
- const area=f.nodes.get('portal-evidence-details'),sections=area.children.filter(n=>n.tagName==='section');assert.equal(sections.length,2);assert.equal(sections[0].dataset.group,'Führerscheinkontrolle');assert.equal(area.querySelectorAll('details').length,0);assert.equal(area.querySelectorAll('article').length,2);assert.ok(area.querySelectorAll('p').some(n=>n.textContent==='✓ G26.2 durch gültige G26.3 abgedeckt.'));
- const paragraphs=area.querySelectorAll('p').map(n=>n.textContent);assert.ok(paragraphs.some(t=>/Abgelaufen am 01.01.2020/.test(t)));assert.ok(paragraphs.some(t=>/Letzte Kontrolle: 01.01.2019/.test(t)));assert.ok(paragraphs.some(t=>/Kontrollintervall: 12 Monate/.test(t)));assert.ok(paragraphs.some(t=>/LF · TSF/.test(t)));assert.ok(paragraphs.some(t=>t.includes('keine zusätzliche G26.2 erforderlich.')));
+ const area=f.nodes.get('portal-evidence-details'),sections=area.querySelectorAll('details');assert.equal(sections.length,2);assert.equal(sections[0].dataset.group,'Führerscheinkontrolle');assert.equal(area.querySelectorAll('article').length,3);assert.ok(area.querySelectorAll('p').some(n=>n.textContent==='Eine gültige G26.3 ersetzt die zusätzliche G26.2.'));
+ const driver=sections[0],summary=driver.querySelector('summary');assert.equal(driver.open,false);
+ assert.ok(summary.querySelectorAll('span').some(n=>n.textContent==='× Abgelaufen'));assert.equal(summary.querySelectorAll('p').length,0);
+ const notes=driver.querySelectorAll('p').map(n=>n.textContent);assert.ok(notes.some(t=>/Abgelaufen am 01.01.2020/.test(t)));assert.ok(notes.some(t=>/Letzte bestätigte Kontrolle: 01.01.2019/.test(t)));assert.ok(notes.some(t=>/Kontrollintervall: 12 Monate/.test(t)));assert.ok(notes.some(t=>/LF · TSF/.test(t)));
  assert.ok(area.querySelectorAll('span').some(n=>n.textContent==='× Abgelaufen'));assert.ok(area.querySelectorAll('span').some(n=>n.textContent==='✓ Gültig'));assert.equal(sections[0].querySelectorAll('h4').length,0);assert.equal(f.nodes.get('portal-priority').dataset.state,'expired');
 });
 
