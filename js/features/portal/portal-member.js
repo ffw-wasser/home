@@ -49,8 +49,8 @@
  function schedule(){clearTimeout(timer);if(visible&&!document.hidden&&(!document.getElementById('portal-page-terms')?.hidden||!document.getElementById('portal-page-evidence')?.hidden))timer=setTimeout(refresh,60000);}
  const evidenceDate=(value,medical=false)=>!value?'':medical&&globalThis.MemberEvidence?.displayMonth?globalThis.MemberEvidence.displayMonth(value):new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(value+'T12:00:00Z'));
  const evidenceOrder={expired:0,missing:1,soon:2,valid:3,covered:4,optional:5};
- const evidenceItemLabel={covered:'✓ Durch G26.3 abgedeckt',optional:'Nicht zusätzlich erforderlich',valid:'✓ Gültig',soon:'! Bald fällig',expired:'× Abgelaufen',missing:'? Nachweis fehlt'};
- const evidenceLabel={valid:'✓ Alle hinterlegten Nachweise gültig',soon:'Bald fällig',expired:'Nachweis abgelaufen',missing:'Nachweis fehlt / Daten unvollständig'};
+ const evidenceItemLabel={optional:'Optional',valid:'✓ Gültig',soon:'! Bald fällig',expired:'× Abgelaufen',missing:'? Fehlt'};
+ const evidenceShortLabel={g262:'G26.2',g263:'G26.3',instruction:'Unterricht',ffi:'FFI'};
  function evidenceText(item){if(item.status==='covered')return 'Eine gültige G26.3 ersetzt die zusätzliche G26.2.';if(item.status==='optional')return item.until?'Hinterlegte Gültigkeit: '+evidenceDate(item.until,true):'Kein zusätzlicher Nachweis erforderlich.';if(item.invalidFuture)return 'Kontrolldatum liegt in der Zukunft – bitte korrigieren lassen.';if(item.status==='missing')return item.label==='Führerscheinkontrolle'?'Kontrolle nicht hinterlegt':'Nachweis fehlt';return (item.status==='expired'?'Abgelaufen am ':item.label==='Führerscheinkontrolle'?'Nächste Kontrolle bis ':'Gültig bis ')+evidenceDate(item.until,item.label!=='Führerscheinkontrolle');}
  // Portal grouping only: keep the shared clearance assessment and stored expiry dates intact.
  function evidenceGroups(e,now=Date.now()){
@@ -98,21 +98,36 @@
   try{const result=await api('evidence');if(version!==generation||request!==evidenceRequest||latestResult?.fitnessTrainer===true)return;
    if(!result.evidence){details.replaceChildren();globalThis.PortalEvidenceEditor?.consent?.(result,details);evidencePriority([],'Noch keine persönlichen Nachweisdaten übertragen. Bitte die Verwaltung um einen Mitgliederabgleich bitten.');status.textContent='Noch keine persönlichen Nachweisdaten übertragen. Bitte die Verwaltung um einen Mitgliederabgleich bitten.';return;}
    const medicalAllowed=result.consent?.granted===true&&result.consent.textVersion===globalThis.G26Consent?.version;
-   const groups=evidenceGroups(result.evidence).map(group=>{if(medicalAllowed)return group;const items=group.items.filter(item=>!/^G26/.test(item.label));return {...group,items,status:items.some(item=>item.status==='expired')?'expired':items.some(item=>item.status==='missing')?'missing':items.some(item=>item.status==='soon')?'soon':'valid'};}).filter(group=>group.items.length).sort((a,b)=>evidenceOrder[a.status]-evidenceOrder[b.status]);evidencePriority(groups);details.replaceChildren();if(!medicalAllowed)globalThis.PortalEvidenceEditor?.consent?.(result,details);
+   const groups=evidenceGroups(result.evidence).map(group=>{if(medicalAllowed)return group;const items=group.items.filter(item=>!/^G26/.test(item.label));return {...group,items,status:items.some(item=>item.status==='expired')?'expired':items.some(item=>item.status==='missing')?'missing':items.some(item=>item.status==='soon')?'soon':'valid'};}).filter(group=>group.items.length).sort((a,b)=>evidenceOrder[a.status]-evidenceOrder[b.status]);evidencePriority(groups);
+   const openGroups=new Set([...details.querySelectorAll('.portal-evidence-extra[open]')].map(panel=>panel.parentElement.dataset.group));
+   details.replaceChildren();if(!medicalAllowed)globalThis.PortalEvidenceEditor?.consent?.(result,details);
    for(const group of groups){
     const section=node('section');section.className='portal-evidence-group';section.dataset.group=group.title;section.dataset.state=group.status;
-    const heading=node('header'),title=node('h3',group.title),badge=node('p',group.title==='Führerscheinkontrolle'&&group.status==='valid'?'✓ Kontrolle dokumentiert':evidenceLabel[group.status]);badge.className='portal-evidence-group-status';heading.append(title);if(group.items.length>1)heading.append(badge);section.append(heading);
+    section.append(node('h3',group.title));
+    const extra=node('details');extra.className='portal-evidence-extra';extra.open=openGroups.has(group.title);
+    const summary=node('summary','Details');summary.setAttribute('aria-label','Details zu '+group.title);extra.append(summary);
     for(const item of [...group.items].sort((a,b)=>evidenceOrder[a.status]-evidenceOrder[b.status])){
      if(item.status==='covered'){const note=node('p','✓ G26.2 durch gültige G26.3 abgedeckt.');note.className='portal-evidence-covered';section.append(note);continue;}
+     const label=evidenceShortLabel[item.field]||item.label;
      const card=node('article');card.className='portal-evidence-item';card.dataset.state=item.status;
-     const row=node('div');row.className='portal-evidence-item-heading';const state=node('span',evidenceItemLabel[item.status]);state.className='portal-evidence-item-status';if(group.items.length>1||item.label!==group.title)row.append(node('h4',item.label));row.append(state);card.append(row);
-     if(item.description){const description=node('p',item.description);description.className='portal-evidence-meta';card.append(description);}const until=node('p',evidenceText(item));until.className='portal-evidence-date';card.append(until);
-     for(const text of [item.checkedOn?'Letzte Kontrolle: '+evidenceDate(item.checkedOn):'',item.intervalMonths?'Kontrollintervall: '+item.intervalMonths+' Monate':'',item.substitution||''].filter(Boolean)){const meta=node('p',text);meta.className='portal-evidence-meta';card.append(meta);}
-     if(item.field&&result.entries){const origin=node('p',globalThis.PortalEvidenceEditor?.source(result.entries[item.field])||'Verwaltung');origin.className='portal-evidence-source';card.append(origin);}
-     if(item.field==='driver'&&result.entries?.driver.status==='pending')card.append(node('p','Neu gemeldete Kontrolle vom '+evidenceDate(result.entries.driver.checkedOn)+' · noch nicht bestätigt. Die letzte bestätigte Kontrolle bleibt maßgeblich.'));
+     const row=node('div');row.className='portal-evidence-item-heading';
+     if(label!==group.title)row.append(node('h4',label));
+     const state=node('span',evidenceItemLabel[item.status]);state.className='portal-evidence-item-status';row.append(state);card.append(row);
+     if((item.until&&item.status!=='missing')||item.invalidFuture){const until=node('p',evidenceText(item));until.className='portal-evidence-date';card.append(until);}
+     if(item.field==='driver'&&result.entries?.driver?.status==='pending'){const pending=node('p','Kontrolle vom '+evidenceDate(result.entries.driver.checkedOn)+' · Bestätigung ausstehend.');pending.className='portal-evidence-meta';card.append(pending);}
      section.append(card);
+     const facts=[item.description,item.checkedOn?'Letzte Kontrolle: '+evidenceDate(item.checkedOn):'',item.intervalMonths?'Kontrollintervall: '+item.intervalMonths+' Monate':'',item.substitution].filter(Boolean);
+     const source=item.field&&result.entries&&(globalThis.PortalEvidenceEditor?.source(result.entries[item.field])||'Verwaltung');
+     if(source||facts.length||label!==item.label){
+      const record=node('div');record.className='portal-evidence-record';
+      if(item.label!==group.title)record.append(node('h4',item.label));
+      for(const text of facts){const meta=node('p',text);meta.className='portal-evidence-meta';record.append(meta);}
+      if(source){const origin=node('p',source);origin.className='portal-evidence-source';record.append(origin);}
+      extra.append(record);
+     }
     }
-    if(group.vehicles){const vehicles=node('p','Hinterlegte Fahrberechtigung: '+group.vehicles.join(' · '));vehicles.className='portal-evidence-meta';section.append(vehicles);}
+    if(group.vehicles){const vehicles=node('p','Hinterlegte Fahrberechtigung: '+group.vehicles.join(' · '));vehicles.className='portal-evidence-meta';extra.append(vehicles);}
+    if(extra.childElementCount>1)section.append(extra);
     details.append(section);
    }
    globalThis.PortalEvidenceEditor?.render(result,details);
