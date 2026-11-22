@@ -61,7 +61,13 @@
  }
  function jump(month=Number($('month')?.value||0)){
   updateToolsOffset();const epoch=generation,selected=year;
-  requestAnimationFrame(()=>{if(epoch!==generation||selected!==year||document.getElementById(portal?'portal-page-more-year-plan':'yearPlanView')?.hidden)return;if($('month'))$('month').value=month;const card=document.getElementById('year-plan-month-'+month);if(card){const tools=document.querySelector(portal?'#more-year-plan>.year-plan-controls':'#yearPlanView>.year-plan-controls'),offset=portal?0:parseFloat(getComputedStyle(tools).top)||0;card.style.scrollMarginTop=(tools.getBoundingClientRect().height+offset+(portal?32:16))+'px';}card?.scrollIntoView({block:'start',behavior:'auto'});});
+  requestAnimationFrame(()=>{
+   if(epoch!==generation||selected!==year||document.getElementById(portal?'portal-page-more-year-plan':'yearPlanView')?.hidden)return;
+   if($('month'))$('month').value=month;
+   const card=document.getElementById('year-plan-month-'+month);if(!card)return;
+   if(!portal){const tools=document.querySelector('#yearPlanView>.year-plan-controls'),offset=parseFloat(getComputedStyle(tools).top)||0;card.style.scrollMarginTop=(tools.getBoundingClientRect().height+offset+16)+'px';}
+   card.scrollIntoView({block:'start',behavior:'auto'});
+  });
  }
  async function load(scroll=false,{openPdfOnLoad=false,force=false}={}){
   if(scroll){const today=dayKey(Date.now());year=Number(today.slice(0,4));if($('month'))$('month').value=Number(today.slice(5,7))-1;}
@@ -69,7 +75,7 @@
   const epoch=++generation,selected=year,keep=loaded&&loadedYear===year&&privateData&&accessCurrent();
   if(!keep){events=[];privateData=false;loaded=false;}
   message=keep?'Vorhandene Termine werden angezeigt · Kalender wird aktualisiert …':'Jahresplan wird geladen …';render();
-  if(!directPdf)jump();
+  if(!portal)jump();
   try{
    const privateAccess=authorized(),deadline=Date.now()+35000;let result;
    const remaining=()=>{const ms=deadline-Date.now();if(ms<=0)throw Object.assign(Error('Die Kalenderaktualisierung hat zu lange gedauert. Bitte erneut versuchen.'),{name:'TimeoutError'});return ms;};
@@ -98,7 +104,7 @@
     message=!result.configured?'Google-Kalender noch nicht eingerichtet.':(result.stale?'Kalenderstand veraltet. ':'')+(portal?'Deine freigegebenen Proben, Kalenderinformationen und dein Geburtstag. ':'Vollständiger Jahresplan für das Gerätehaus. ')+(result.fetchedAt?'Stand: '+format(result.fetchedAt,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'');
     render();
    };
-   apply(result);if(directPdf)await openPdf();jump();
+   apply(result);if(directPdf)await openPdf();if(!portal||scroll)jump();
    if(result.refreshing){
     message='Vorhandene Termine werden angezeigt · Google-Kalender wird aktualisiert …';$('status').textContent=message;
     const fresh=portal?await g.H2OPortal.api('year',{year:selected,background:false},{signal:AbortSignal.timeout(remaining())}):await g.DrinksCentral.connection().then(c=>{if(!c||c.source!==source)throw Error('Der Datenordner wurde gewechselt.');return g.DrinksPush.request(c,'/admin/portal/year',{source:c.source,year:selected,background:false},remaining());});
@@ -107,7 +113,7 @@
     apply(fresh);
    }
   }catch(e){if(epoch!==generation)return;if(!authorized()||!portal&&source!==g.DrinksStore.sourceKey()||[401,403].includes(e.status)){lock();message=g.ConnectionStatus?.message(e)||e.message;render();return;}
-   if(loaded&&loadedYear===selected){message='Aktualisierung nicht möglich · Zuletzt geladene Termine werden angezeigt. '+(g.ConnectionStatus?.message(e)||e.message);$('status').textContent=message;}else{events=[];privateData=false;message=g.ConnectionStatus?.message(e)||e.message;render();jump();}}finally{if(epoch===generation)section?.classList.remove('year-plan-opening');}
+   if(loaded&&loadedYear===selected){message='Aktualisierung nicht möglich · Zuletzt geladene Termine werden angezeigt. '+(g.ConnectionStatus?.message(e)||e.message);$('status').textContent=message;}else{events=[];privateData=false;message=g.ConnectionStatus?.message(e)||e.message;render();if(!portal)jump();}}finally{if(epoch===generation)section?.classList.remove('year-plan-opening');}
  }
  function eventDeleted(){if(!portal&&loaded&&accessCurrent()){events=g.PortalCalendar.withoutDeleted(events,g.DrinksStore.sourceKey());render();}}
  function lock(){document.getElementById('more-year-plan')?.classList.remove('year-plan-opening');generation++;events=[];privateData=false;loaded=false;loadedYear=null;source='';message=portal?'Bitte den persönlichen Portalzugang erneut öffnen.':'Bitte den Jahresplan über die Gerätehaus-Verbindung erneut laden.';render();}

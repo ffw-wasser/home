@@ -17,7 +17,8 @@
 #portal-more-grid [data-portal-tile="more-year-plan"] strong{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15;word-break:normal;overflow-wrap:normal}
 /* Both applications use the same annual-plan controls and responsive month grid. */
 #deckel-main:has(#portal-page-more-year-plan:not([hidden])){max-width:1440px}
-#more-year-plan>.year-plan-controls{top:0}
+#more-year-plan>.year-plan-controls{position:static}
+#more-year-plan .year-plan-month{scroll-margin-top:8px}
 .year-plan-tools button{background:#fff;color:#18344c;border:1px solid #a6b6c4;border-radius:9px;padding:8px 12px;font:inherit;min-width:44px;width:auto!important;margin:0}
 .year-plan-tools label{min-width:0}.year-plan-tools select{min-width:0;max-width:100%}
 @media(max-width:600px){
