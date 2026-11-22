@@ -85,6 +85,8 @@ async function load(pageId='radio-device'){
     for(const n of parsed.querySelectorAll('*'))for(const a of [...n.attributes])if(/^on/i.test(a.name)||['srcdoc','action','formaction'].includes(a.name)||['href','src','xlink:href'].includes(a.name)&&(!/^(?:https:\/\/|assets\/|#)/.test(a.value)||/javascript:/i.test(a.value)))n.removeAttribute(a.name);
     page.replaceChildren(...[...parsed.body.childNodes].map(n=>document.importNode(n,true)));
    }
+   // The protected markup adds its back buttons after the initial navigation.
+   g.DeckelMobile?.sync();
   }
   for(const span of document.querySelectorAll('#radio-device .radio-daily-steps li>span'))originalSteps.push({span,title:span.querySelector('strong').textContent,children:[...span.childNodes].map(n=>n.cloneNode(true))});
   const raw=atob(material.image.base64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
