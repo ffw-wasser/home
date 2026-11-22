@@ -68,6 +68,8 @@
 .portal-evidence-date{font-size:var(--portal-support-size,.875rem);font-weight:650;line-height:1.4;margin:4px 0 0}
 .portal-evidence-meta{font-size:var(--portal-support-size,.875rem);line-height:1.5;color:var(--portal-muted,#385270);margin:4px 0 0}
 .portal-evidence-extra{border-top:1px solid #10284326;padding:4px 14px 12px}
+#portal-evidence-details .portal-evidence-extra>#g26-consent{margin:8px 0 0;padding:0;border:0;border-top:1px solid #10284326;border-radius:0;background:transparent;box-shadow:none}
+#portal-evidence-details .portal-evidence-extra>#g26-consent>summary{align-content:center}
 .portal-nav-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* Actionable warnings and full records belong to the evidence page. */

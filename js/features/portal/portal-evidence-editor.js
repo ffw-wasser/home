@@ -12,11 +12,12 @@
   return label+(entry.updatedAt?' · '+new Date(entry.updatedAt).toLocaleString('de-DE'):'');
  }
  function clear(){epoch++;snapshot=null;editing=false;pending=null;busy=false;}
- function consent(result,root){
+ function consent(result,root,{open=false}={}){
   const model=g.G26Consent,approval=result.consent;
   if(!model)return;
   const granted=approval?.granted===true&&approval.textVersion===model.version;
   const section=node(granted?'details':'section');section.className='portal-evidence-editor';section.id='g26-consent';section.append(node(granted?'summary':'h3',model.title+(granted?' · bestätigt':'')),node('p','Freiwillig: G26-Fristen anzeigen und den Nachweisstatus berechtigten Führungskräften bereitstellen. Keine Befunde oder Diagnosen.'));const explanation=node(granted?'div':'details');if(!granted)explanation.append(node('summary','Datennutzung und Widerruf'));explanation.append(node('p',model.controller),node('p',model.text),node('p',model.notice));section.append(explanation);
+  if(granted)section.open=open;
   const policy=node('a','Datenschutzhinweise');policy.href='privacy.html';policy.target='_blank';policy.rel='noopener noreferrer';explanation.append(policy);
   const status=node('p');status.setAttribute('role','status');
   if(!approval||approval.textVersion!==model.version){section.append(node('p','Die Einwilligung benötigt das aktuelle Portal-Update. G26-Fristen werden bis dahin nicht angezeigt.'));root.append(section);return;}

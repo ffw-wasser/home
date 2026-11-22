@@ -99,6 +99,7 @@
    const medicalAllowed=result.consent?.granted===true&&result.consent.textVersion===globalThis.G26Consent?.version;
    const groups=evidenceGroups(result.evidence).map(group=>{if(medicalAllowed)return group;const items=group.items.filter(item=>!/^G26/.test(item.label));return {...group,items,status:items.some(item=>item.status==='expired')?'expired':items.some(item=>item.status==='missing')?'missing':items.some(item=>item.status==='soon')?'soon':'valid'};}).filter(group=>group.items.length).sort((a,b)=>evidenceOrder[a.status]-evidenceOrder[b.status]);evidencePriority(groups);
    const openGroups=new Set([...details.querySelectorAll('.portal-evidence-group[open]')].map(card=>card.dataset.group));
+   const consentOpen=Boolean(details.querySelector('#g26-consent[open]'));
    details.replaceChildren();if(!medicalAllowed)globalThis.PortalEvidenceEditor?.consent?.(result,details);
    for(const group of groups){
     const section=node('details');section.className='portal-evidence-group';section.dataset.group=group.title;section.dataset.state=group.status;section.open=openGroups.has(group.title);
@@ -127,6 +128,7 @@
      extra.append(card);
     }
     if(group.vehicles){const vehicles=node('p','Hinterlegte Fahrberechtigung: '+group.vehicles.join(' · '));vehicles.className='portal-evidence-meta';extra.append(vehicles);}
+    if(medicalAllowed&&group.items.some(item=>item.field==='g263'))globalThis.PortalEvidenceEditor?.consent?.(result,extra,{open:consentOpen});
     section.append(extra);
     details.append(section);
    }
@@ -134,7 +136,6 @@
    if(!groups.length)details.append(node('p',medicalAllowed?'Für dich sind derzeit weder Atemschutz noch Fahrzeugberechtigungen hinterlegt.':'G26-Fristen werden erst nach deiner freiwilligen Einwilligung angezeigt.'));
    status.textContent='Datenstand: '+(result.syncedAt?new Date(result.syncedAt).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}):'nicht hinterlegt')+'\nVorwarnung: 60 Tage.';
    if(groups.some(group=>group.title==='Atemschutz'))details.append(node('p','Angezeigt werden die hinterlegten Nachweise. Die konkrete Einsatzfreigabe prüft die verantwortliche Führungskraft.'));
-   if(medicalAllowed)globalThis.PortalEvidenceEditor?.consent?.(result,details);
   }catch(e){if(version===generation){evidencePriority([],'Nachweise konnten nicht aktuell geprüft werden. Bitte den Datenstand unter „Meine Nachweise“ beachten.');status.textContent=e.status===404?'Die Nachweisanzeige benötigt das aktuelle Portal-Update. Bitte die Verwaltung informieren.':(navigator.onLine===false?'Offline. ':'')+'Nachweise konnten nicht aktuell geprüft werden. '+(details.children.length?'Angezeigt bleibt der zuletzt geladene Stand.':'Bitte erneut aktualisieren.');}}
  }
  async function refresh(onReady){if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{const result=await api('list',globalThis.webkit?.messageHandlers?.h2oWidget?{widget:true}:{});if(version!==generation)return;loaded=true;paint(result);if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady();}await evidence;}}
