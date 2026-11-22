@@ -24,11 +24,20 @@ const root=path.resolve(__dirname,'..');
    const tile=page.locator('[data-portal-tile="more-year-plan"]');assert.equal(await tile.isVisible(),true);assert.equal(await tile.locator('strong').textContent(),'Jahresplan');
    assert.deepEqual((await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile))).slice(0,3),['more-water','more-hydrants','more-help'],'existing custom order is preserved');
    const pdfDialog=page.locator('#year-plan-pdf-dialog');
+   const back=page.locator('#more-year-plan > .portal-more-back'),filters=page.locator('#more-year-plan > .year-plan-controls');
    await tile.click();await firstYear;
    assert.equal(await page.locator('#year-plan-year').isVisible(),true,'year selection is visible before the PDF');assert.equal(await page.locator('#year-plan-print').isEnabled(),false);assert.equal(yearCalls,1);
    for(const scale of [100,200]){await page.evaluate(s=>document.documentElement.style.fontSize=s+'%',scale);assert.equal(await page.locator('#portal-page-more-year-plan').evaluate(n=>n.scrollWidth>n.clientWidth+1),false,'year controls fit at enlarged text');assert.equal(await page.locator('#year-plan-months').isVisible(),false,'no empty calendar while loading');}
    await page.evaluate(()=>document.documentElement.style.fontSize='100%');
-   yearMode='success';releaseYear();await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();
+   yearMode='success';releaseYear();await page.locator('#year-plan-print:enabled').waitFor();
+   assert.equal(await back.evaluate(button=>button.getBoundingClientRect().top>=document.querySelector('#deckel-main').getBoundingClientRect().top),true,'return is in view after the annual plan loads');
+   assert.equal(await filters.evaluate(node=>getComputedStyle(node).position),'static');
+   await page.locator('#year-plan-month').selectOption('11');
+   await page.waitForFunction(()=>document.querySelector('#more-year-plan > .year-plan-controls').getBoundingClientRect().bottom<document.querySelector('#deckel-main').getBoundingClientRect().top);
+   await page.waitForFunction(()=>{const heading=document.querySelector('#year-plan-month-11 h2').getBoundingClientRect(),viewport=document.querySelector('#deckel-main').getBoundingClientRect();return heading.top>=viewport.top-1&&heading.bottom<=viewport.bottom+1;});
+   await page.evaluate(()=>document.querySelector('#deckel-main').scrollTo(0,0));
+   await back.click();await tile.click();
+   await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();
    assert.equal(await pdfDialog.isVisible(),true);assert.equal(await pdfDialog.evaluate(n=>n.scrollWidth>n.clientWidth),false);
    const pdfText=await page.evaluate(async()=>{const lib=await import('./js/vendor/pdfjs/pdf-5.4.624.min.mjs'),bytes=new Uint8Array(await testPdfBlobs.get(document.querySelector('#year-plan-pdf-dialog a').href).arrayBuffer()),doc=await lib.getDocument({data:bytes,isEvalSupported:false,useWasm:false}).promise,text=[];for(let i=1;i<=doc.numPages;i++)text.push((await(await doc.getPage(i)).getTextContent()).items.map(n=>n.str).join(' '));await doc.destroy();return text;});
    const openLink=pdfDialog.getByRole('link',{name:'PDF öffnen ↗',exact:true}),saveLink=pdfDialog.getByRole('link',{name:'Speichern',exact:true});
@@ -47,7 +56,7 @@ const root=path.resolve(__dirname,'..');
    // Escape uses the same return route; a pinned tile returns to the actual source page.
    await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await tile.click();await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();await page.keyboard.press('Escape');await page.locator('#more-year-plan').waitFor();await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
    await page.locator('#portal-layout-open').click();await page.locator('#portal-layout-item').selectOption('more-year-plan');await page.locator('#portal-layout-transfer').click();await page.locator('#portal-layout-close').click();
-   await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await tile.click();await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();await pdfDialog.getByRole('button',{name:'Schließen',exact:true}).click();assert.equal(await page.locator('#more-year-plan').isVisible(),true,'pinned annual plan returns to its year controls');await page.evaluate(()=>DeckelMobile.jump('portal-section'));
+   await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await tile.click();assert.equal(await back.isVisible(),false);await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();await pdfDialog.getByRole('button',{name:'Schließen',exact:true}).click();assert.equal(await page.locator('#more-year-plan').isVisible(),true,'pinned annual plan returns to its year controls');await page.evaluate(()=>DeckelMobile.jump('portal-section'));
    // Leaving during a delayed response must not reopen a personal PDF.
    yearMode='wait';const before=yearCalls;await tile.click();await page.waitForTimeout(50);assert.equal(yearCalls,before+1);await page.evaluate(()=>DeckelMobile.jump('deckel-more'));yearMode='success';releaseYear();await page.waitForTimeout(50);assert.equal(await pdfDialog.isVisible(),false);
    await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await tile.click();await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();const pdfUrl=await pdfDialog.locator('a').first().getAttribute('href');
