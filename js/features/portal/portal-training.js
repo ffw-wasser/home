@@ -2,9 +2,9 @@
 (function(g){
 'use strict';
 const $=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-let epoch=0,url='',busy=false,dialog=null,syncing=false,lastSync=0,syncSource='';let videoUrl='',videoRequest=null;const originalSteps=[],shells=new Map();const trainingPages=new Set(['more-training','training-breathing','breathing-basics','breathing-emergency','training-competition','competition-bronze','competition-silver','competition-gold','training-radio','radio-device','radio-status','radio-examples','radio-videos']);
+let epoch=0,url='',dialog=null,syncing=false,lastSync=0,syncSource='';let materialRequest=null,videoUrl='',videoRequest=null;const originalSteps=[],shells=new Map();const trainingPages=new Set(['more-training','training-breathing','breathing-basics','breathing-emergency','training-competition','competition-bronze','competition-silver','competition-gold','training-radio','radio-device','radio-status','radio-examples','radio-videos']);
 function clear(){
- epoch++;busy=false;videoRequest?.abort();videoRequest=null;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl='';if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null;}
+ epoch++;materialRequest?.abort();materialRequest=null;videoRequest?.abort();videoRequest=null;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl='';if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null;}
  originalSteps.length=0;for(const [id,shell] of shells){const page=$('portal-page-'+id);page?.replaceChildren(shell.cloneNode(true));}
  $('radio-private-content')?.replaceChildren();if(url)URL.revokeObjectURL(url);url='';
  if($('radio-private-status'))$('radio-private-status').textContent='';
@@ -56,16 +56,28 @@ function renderRadioVideos(){
    stage.append(player,expand);status.hidden=true;loadVideo.replaceWith(stage);player.focus();
   }catch(error){
    if(current!==epoch)return;
-   loadVideo.disabled=false;status.textContent=error.name==='TimeoutError'?'Das Laden dauert zu lange. Bitte erneut versuchen.':error.message||'Das Video konnte nicht geladen werden.';
+   loadVideo.disabled=false;status.textContent=error.name==='TimeoutError'?'Das Laden dauert zu lange. Bitte erneut versuchen.':error.name==='TypeError'?'Die Verbindung beim Laden des Videos wurde unterbrochen. Bitte erneut versuchen.':error.message||'Das Video konnte nicht geladen werden.';
   }finally{if(videoRequest===request)videoRequest=null;}
  };
  card.append(loadVideo,status);page.replaceChildren(back,node('h2','Lernvideos'),card);
 }
+async function fetchMaterial(signal){
+ const read=()=>g.H2OPortal.api('training',{},{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+ for(let attempt=0;attempt<2;attempt++){
+  try{return await read();}
+  catch(error){
+   if(signal.aborted||(error.name!=='TypeError'&&error.name!=='TimeoutError'))throw error;
+   if(attempt===1)throw Error('Die Ausbildungsunterlagen sind gerade nicht erreichbar. Bitte öffne „Ausbildung“ erneut.',{cause:error});
+  }
+ }
+}
 async function load(pageId='radio-device'){
- clear();const status=$('portal-page-'+pageId)?.querySelector('[role=status]');if(!g.H2OPortal?.hasAccess()||g.H2OPortal.isFitnessTrainer?.())return;
- const current=epoch;busy=true;if(status)status.textContent='Örtliche Unterlagen werden geschützt geladen …';
+ clear();if(!g.H2OPortal?.hasAccess()||g.H2OPortal.isFitnessTrainer?.())return;
+ const page=$('portal-page-'+pageId),status=page?.querySelector('[role=status]');
+ const current=epoch,request=new AbortController();materialRequest=request;
+ if(status)status.textContent='Örtliche Unterlagen werden geschützt geladen …';
  try{
-  const {material}=await g.H2OPortal.api('training');if(current!==epoch)return;
+  const {material}=await fetchMaterial(request.signal);if(current!==epoch)return;
   if(!material||!material.library||material.schemaVersion!==1||!Array.isArray(material.steps)||material.steps.length!==6||!Array.isArray(material.groups)||!Array.isArray(material.notes)||material.image?.mime!=='image/jpeg')throw Error('Die Ausbildungsunterlagen werden noch vom Gerätehaus bereitgestellt. Bitte die Gerätehaus-App aktualisieren.');
   if(material.library){
    for(const [id,html] of Object.entries(material.library)){if(!trainingPages.has(id)||id==='radio-videos')continue;const page=$('portal-page-'+id);if(!page)continue;const parsed=new DOMParser().parseFromString(html,'text/html');
@@ -101,8 +113,12 @@ async function load(pageId='radio-device'){
   document.querySelectorAll('#radio-device .training-source-card, #radio-private > .radio-manual-link').forEach(card=>card.remove());
   content.append(original);$('radio-private-status').textContent='';
   renderRadioVideos();
- }catch(e){if(current===epoch&&status){status.textContent=e.message||'Unterlagen konnten nicht geladen werden.';}}
- finally{if(current===epoch)busy=false;}
+ }catch(error){
+  if(current!==epoch)return;
+  clear();
+  const failure=page?.querySelector('[role=status]');
+  if(failure)failure.textContent=error.message||'Unterlagen konnten nicht geladen werden.';
+ }finally{if(materialRequest===request)materialRequest=null;}
 }
 async function sync(){
  if(!g.oneDriveAdministrationReady?.()||!g.oneDriveReadTraining||syncing)return;
