@@ -5,7 +5,12 @@
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  let snapshot=null,editing=false,pending=null,busy=false,epoch=0;
  const date=value=>value?new Date(value+'T12:00:00Z').toLocaleDateString('de-DE'):'';
- function source(entry){if(!entry)return 'Verwaltung';const name=entry.source==='self'?'Eigenangabe':'Verwaltung';return name+(entry.status==='pending'?' · Bestätigung ausstehend':entry.status==='rejected'?' · abgelehnt':'')+(entry.updatedAt?' · '+new Date(entry.updatedAt).toLocaleString('de-DE'):'');}
+ function source(entry){
+  if(!entry)return 'Verwaltung';
+  const labels={reported:'Eigenangabe · gemeldet',pending:'Eigenangabe · Bestätigung ausstehend',rejected:'Eigenangabe · abgelehnt'};
+  const label=labels[entry.status]||(entry.source==='self'?'Eigenangabe':entry.checkedOn&&entry.status==='confirmed'?'Verwaltung · bestätigt':'Verwaltung');
+  return label+(entry.updatedAt?' · '+new Date(entry.updatedAt).toLocaleString('de-DE'):'');
+ }
  function clear(){epoch++;snapshot=null;editing=false;pending=null;busy=false;}
  function consent(result,root){
   const model=g.G26Consent,approval=result.consent;

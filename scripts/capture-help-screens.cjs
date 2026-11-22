@@ -104,7 +104,7 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
    syncedAt:stamp
   }}));
   await page.evaluate(async()=>{DeckelMobile.jump('portal-evidence');await H2OPortal.refreshEvidence();});
-  await page.locator('.portal-evidence-extra summary').first().waitFor({state:'visible'});await shot('h2o-nachweise');
+  await page.locator('.portal-evidence-group > summary').first().waitFor({state:'visible'});await shot('h2o-nachweise');
   await page.unroute(evidenceRoute);
  }
  await page.evaluate(()=>DeckelMobile.jump('account'));await page.locator('#balance').filter({hasText:'4,50'}).waitFor();await shot('h2o-deckel');
