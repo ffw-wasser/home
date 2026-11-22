@@ -49,17 +49,27 @@
 /* Help uses only original repository artwork and stays within small screens. */
 .help-figure{margin:16px 0;max-width:100%}.help-figure img{display:block;width:auto;height:auto;max-width:100%;max-height:180px;margin:0 auto;object-fit:contain}.help-figure figcaption{font-size:var(--portal-support-size,.875rem);line-height:1.5;text-align:center;color:var(--portal-muted,#46607e);margin-top:8px}.help-section ol{padding-left:24px;line-height:1.6}.help-section li{margin:10px 0}.portal-help{margin:24px 0;padding:16px;border:1px solid #c4d0df;border-radius:16px;background:#fff}.portal-help summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.portal-help p{line-height:1.6;overflow-wrap:anywhere}
 
-/* Evidence is presented as readable cards, with no collapsed records. */
+/* Each evidence card opens from its title and status. */
 .portal-evidence{padding:18px;background:#fff;border:1px solid #c4d0df;border-radius:18px;margin:0 0 26px}.portal-evidence h2{margin-top:0}.portal-evidence>p{font-size:var(--portal-support-size,.875rem);color:var(--portal-muted,#385270);line-height:1.6}
-.portal-evidence-group{margin:0 0 16px;padding:16px;border:1px solid #c4d0df;border-left:5px solid #748297;border-radius:16px;background:#f4f6f9}
+.portal-evidence-group{margin:0 0 10px;padding:0;border:1px solid #c4d0df;border-left:4px solid #748297;border-radius:14px;background:#f4f6f9;overflow-wrap:anywhere}
 .portal-evidence-group[data-state=valid]{border-left-color:#26724a;background:#eef7f1}.portal-evidence-group[data-state=soon],.portal-evidence-group[data-state=missing]{border-left-color:#a67316;background:#fff7e5}.portal-evidence-group[data-state=expired]{border-left-color:#ad3543;background:#fff0f1}
-.portal-evidence-group h3{font-size:1.25rem;line-height:1.3;margin:0 0 8px}.portal-evidence-group-status{font-size:var(--portal-support-size,.875rem);font-weight:600;line-height:1.5;margin:0 0 14px}
+.portal-evidence-group>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;padding:12px 14px;list-style:none;cursor:pointer;border-radius:inherit}
+.portal-evidence-group>summary::-webkit-details-marker{display:none}
+.portal-evidence-group>summary::after{content:"";width:.45em;height:.45em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
+.portal-evidence-group[open]>summary::after{transform:rotate(45deg)}
+.portal-evidence-group h3{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px 10px;font-size:1.0625rem;line-height:1.3;margin:0}
 #portal-evidence-status{white-space:pre-line}
-.portal-evidence-covered{margin:10px 0 0;color:#205f3e;font-size:var(--portal-support-size,.875rem);line-height:1.5}
-.portal-evidence-item{margin:12px 0 0;padding:14px 0 0;background:transparent;border:0;border-top:1px solid #10284326;border-radius:0;overflow-wrap:anywhere}
-.portal-evidence-item-heading{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}.portal-evidence-item h4{font-size:var(--portal-body-size,1rem);line-height:1.4;margin:0}.portal-evidence-item-status{font-size:var(--portal-support-size,.875rem);font-weight:800;line-height:1.4;padding:5px 9px;border-radius:20px;background:#e9edf3;color:var(--portal-muted,#385270)}
-.portal-evidence-item[data-state=valid] .portal-evidence-item-status{background:#e2f3e9;color:#205f3e}.portal-evidence-item[data-state=soon] .portal-evidence-item-status,.portal-evidence-item[data-state=missing] .portal-evidence-item-status{background:#fff0c9;color:#78500d}.portal-evidence-item[data-state=expired] .portal-evidence-item-status{background:#ffe1e4;color:#932b39}
-.portal-evidence-date{font-size:var(--portal-body-size,1rem);font-weight:700;line-height:1.5;margin:12px 0 0}.portal-evidence-meta{font-size:var(--portal-support-size,.875rem);line-height:1.6;color:var(--portal-muted,#385270);margin:8px 0 0}
+.portal-evidence-item{margin:0;padding:6px 0;background:transparent;border:0;border-radius:0}
+.portal-evidence-item+.portal-evidence-item{border-top:1px solid #10284326}
+.portal-evidence-item-heading{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:3px;justify-content:space-between}
+.portal-evidence-group h4{font-size:var(--portal-body-size,1rem);line-height:1.35;margin:0}
+.portal-evidence-item-status{font-size:var(--portal-support-size,.875rem);font-weight:750;line-height:1.35;padding:2px 8px;border-radius:20px;background:#e9edf3;color:var(--portal-muted,#385270)}
+.portal-evidence-item-status:is([data-state=valid],[data-state=covered]){background:#e2f3e9;color:#205f3e}.portal-evidence-item-status:is([data-state=soon],[data-state=missing]){background:#fff0c9;color:#78500d}.portal-evidence-item-status[data-state=expired]{background:#ffe1e4;color:#932b39}
+.portal-evidence-date{font-size:var(--portal-support-size,.875rem);font-weight:650;line-height:1.4;margin:4px 0 0}
+.portal-evidence-meta{font-size:var(--portal-support-size,.875rem);line-height:1.5;color:var(--portal-muted,#385270);margin:4px 0 0}
+.portal-evidence-extra{border-top:1px solid #10284326;padding:4px 14px 12px}
+#portal-evidence-details .portal-evidence-extra>#g26-consent{margin:8px 0 0;padding:0;border:0;border-top:1px solid #10284326;border-radius:0;background:transparent;box-shadow:none}
+#portal-evidence-details .portal-evidence-extra>#g26-consent>summary{align-content:center}
 .portal-nav-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* Actionable warnings and full records belong to the evidence page. */
@@ -415,7 +425,7 @@
 /* Larger screens reserve room for longer save confirmations. */
 @media(min-width:601px){#portal-events .portal-answer{min-height:3.4em}}
 
-.portal-evidence-item[data-state=covered] .portal-evidence-item-status{background:#e2f3e9;color:#205f3e}.portal-evidence-item[data-state=optional] .portal-evidence-item-status{background:#edf1f5;color:#48576b}
+.portal-evidence-item-status[data-state=optional]{background:#edf1f5;color:#48576b}
 
 /* Keep dates readable: grow with the user’s text size and wrap instead of shrinking below the supporting type size. */
 @supports (font-size:1cqi){
@@ -522,7 +532,7 @@
 .identity-actions h3{margin:0 0 4px;font-size:1.05rem;color:#16365a}
 #identity-list p{padding:8px 0;border-bottom:1px solid #e1e8f0}
 
-.portal-evidence-source{font-size:var(--portal-support-size,.875rem);line-height:1.5;color:var(--portal-muted,#4b6074)}
+.portal-evidence-source{font-size:var(--portal-support-size,.875rem);line-height:1.5;color:var(--portal-muted,#4b6074);margin:4px 0 0}
 .portal-evidence-editor,.portal-evidence-history{margin:16px 0;padding:16px;background:#fff;border:1px solid #cbdceb;border-radius:16px;min-width:0}
 .portal-evidence-editor h3,.portal-evidence-editor h4{margin:0 0 10px;color:#16365a}
 .portal-evidence-editor p,.portal-evidence-history p{line-height:1.5;overflow-wrap:anywhere}
