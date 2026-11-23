@@ -195,10 +195,12 @@
    seats.className='portal-staffing-seats';
    equipment.className='portal-staffing-equipment';
    body.append(seats,equipment);
-   section.append(node('h4',(vehicle==='LF10'?'LF 10':'TSF')+' · '+(group?'Gruppe':'Staffel')),body);
    const crewRows=group?[['ATF','Melder','ATM'],['STF','WTF','WTM','STM']]:
     [vehicle==='LF10'?['ATF','WTF','WTM','ATM']:['ATF','ATM','WTF','WTM']];
    const rows=[['Maschinist','GF'],...crewRows];
+   const capacity=rows.flat().length;
+   const progress=crew.length<capacity?' · '+crew.length+' von '+capacity+' besetzt':'';
+   section.append(node('h4',(vehicle==='LF10'?'LF 10':'TSF')+' · '+(group?'Gruppe':'Staffel')+progress),body);
    for(const [index,roles] of rows.entries()){
     const row=node('dl');
     row.className='portal-staffing-row';

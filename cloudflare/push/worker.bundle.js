@@ -22794,9 +22794,28 @@ g.PortalHydrants={schema,route};
   }
   const goal=event.tacticalStaffing?level(tacticalRoles,'LF10'):null;
   let planned=goal?.summary.ready?goal:first,unit=goal?.summary.ready?'Gruppe':goal?'Staffel':null;
-  if((goal?.summary.ready||first.summary.ready&&vehicle==='LF10')&&people.length>=planned.assignments.length+staffRoles.length){
+  if((goal?.summary.ready||first.summary.ready&&vehicle==='LF10')&&people.length>planned.assignments.length){
    const combined=level(goal?.summary.ready?tacticalRoles:staffRoles,'LF10',true);
-   if(combined.summary.ready){planned=combined;unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';}
+   if(combined.summary.ready){
+    planned=combined;
+    unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';
+   }else{
+    const twoStaffs=goal?.summary.ready&&people.length>=2*staffRoles.length?level(staffRoles,'LF10',true):null;
+    if(twoStaffs?.summary.ready){
+     planned=twoStaffs;
+     unit='Zwei Staffeln';
+    }else{
+     const primary=combined.assignments.filter(assignment=>assignment.vehicle!=='TSF');
+     const breathingCount=assignments=>assignments.filter(assignment=>assignment.vehicle==='LF10'&&assignment.withoutBreathing===false).length;
+     if(primary.length===planned.assignments.length&&breathingCount(primary)>=breathingCount(planned.assignments))planned=combined;
+     else{
+      const primaryIds=new Set(planned.assignments.map(assignment=>assignment.memberId));
+      const remaining=candidates.filter(candidate=>!primaryIds.has(candidate.member.id));
+      const extra=staffingLevel(remaining,0,{},staffRoles,'TSF');
+      planned={...planned,assignments:[...planned.assignments,...extra.assignments]};
+     }
+    }
+   }
   }
   const own=memberId&&planned.assignments.find(assignment=>assignment.memberId===memberId);
   const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{}),...(own.withoutBreathing!==undefined?{withoutBreathing:own.withoutBreathing}:{})}:
@@ -24064,7 +24083,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"5f1afe5b71ab32857a09fd5294d749095b8c95d3655313d44268fea6309d4978",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"8ee8369d0ef4ae6269852727002a69bfde305f8a945f7e92ad6505f8a802ef9b",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};
