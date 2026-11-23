@@ -168,6 +168,9 @@ test('LF10 und TSF können gleichzeitig verschiedene Personen einteilen',async()
  const f=await setup('Allgemeine Probe',15),[lfDriver, ,leader,tsfDriver]=f.people;
  f.members[0].leader=false;
  f.members[3].staffingProfile.vehicles=['TSF'];
+ Object.assign(f.members[0],{name:'Becker Nina',firstName:'Nina'});
+ Object.assign(f.members[3],{name:'Bender Nina',firstName:'Nina'});
+ Object.assign(f.members[6],{name:'Öztürk Anna-Maria',firstName:'Anna-Maria'});
  f.members[2].staffingProfile.vehicles=['LF'];
  f.members[2].agt=true;
  f.members[7].leader=true;
@@ -179,6 +182,10 @@ test('LF10 und TSF können gleichzeitig verschiedene Personen einteilen',async()
  assert.equal(staffingProposal.assignments.filter(item=>item.vehicle==='LF10').length,9);
  assert.equal(staffingProposal.assignments.filter(item=>item.vehicle==='TSF').length,6);
  assert.equal(new Set(staffingProposal.assignments.map(item=>item.name)).size,15);
+ assert.equal(staffingProposal.assignments.find(item=>item.vehicle==='LF10'&&item.role==='Maschinist').shortName,'Nina Bec.');
+ assert.equal(staffingProposal.assignments.find(item=>item.vehicle==='TSF'&&item.role==='Maschinist').shortName,'Nina Ben.');
+ assert.equal(staffingProposal.assignments.find(item=>item.name==='Öztürk Anna-Maria').shortName,'Anna-Maria Ö.');
+ assert.equal(staffingProposal.assignments.find(item=>item.name==='Testperson 2').shortName,undefined);
  const dual = staffingProposal.assignments.find(item=>item.name===f.members[2].name);
  assert.equal(dual.role,'GF');
  assert.deepEqual(dual.additionalRoles,['Maschinist','AGT']);

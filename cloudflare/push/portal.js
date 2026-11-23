@@ -253,6 +253,35 @@
    return {member:candidate,name:member.name,breathingActive:member.agt===true&&member.ageDepartment!==true,options,preferred:options[0]};
   });
  }
+ function staffingProposalAssignments(assignments,people){
+  const byId=new Map(people.map(member=>[member.id,member]));
+  const surnamesByFirstName=new Map();
+  const records=assignments.map(assignment=>{
+   const firstName=byId.get(assignment.memberId)?.firstName?.trim();
+   const fullName=assignment.name.trim();
+   if(!firstName||!fullName.endsWith(' '+firstName))return {assignment};
+   const surname=fullName.slice(0,-firstName.length).trim().normalize('NFC');
+   const key=firstName.normalize('NFC').toLocaleLowerCase('de');
+   const surnameLetters=Array.from(surname);
+   const letters=Array.from(surname.toLocaleLowerCase('de'));
+   if(!surnamesByFirstName.has(key))surnamesByFirstName.set(key,[]);
+   const peers=surnamesByFirstName.get(key);
+   peers.push(letters);
+   return {assignment,firstName,surnameLetters,letters,peers};
+  });
+  return records.map(({assignment:{memberId,...assignment},firstName,surnameLetters,letters,peers})=>{
+   if(!firstName)return assignment;
+   let length=1;
+   for(const peer of peers){
+    if(peer===letters)continue;
+    let shared=0;
+    while(shared<letters.length&&letters[shared]===peer[shared])shared++;
+    length=Math.max(length,shared+1);
+   }
+   const shortName=firstName+' '+surnameLetters.slice(0,length).join('')+(length<surnameLetters.length?'.':'');
+   return {...assignment,shortName};
+  });
+ }
  function staffingLevel(people,required,roles,standard=[],vehicle=null,addStaffel=false){
   const standardCrew=g.TacticsEngine.STANDARD_CREW_ROLES;
   const vehicleSlots=(crew,vehicle)=>crew.map(role=>({role,vehicle,requirement:standardCrew.includes(role)?null:role}));
@@ -321,7 +350,7 @@
    memberId&&event.tacticalStaffing&&people.some(person=>person.id===memberId)?{role:'Reserve'}:null;
   return {confirmed:people.length,state:first.summary.ready?'ready':'pending',minimum:first.summary,
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
-   ...(includeProposal?{proposal:{unit,assignments:planned.assignments.map(({memberId,...assignment})=>assignment)}}:{})};
+   ...(includeProposal?{proposal:{unit,assignments:staffingProposalAssignments(planned.assignments,people)}}:{})};
  }
  function fitnessParticipant(event,memberId,members,trainers){
   return members.has(memberId)&&isRecipient(event,memberId)&&!trainers.has(memberId);

@@ -146,7 +146,8 @@
   const {role,withoutBreathing}=g.CalendarPresentation.crewAssignmentParts({
    ...assignment,requirement:additions.includes(assignment.requirement)?undefined:assignment.requirement
   });
-  const seat=node('div'),post=node('dt',role),person=node('dd'),name=node('strong',assignment.name||'Offen');
+  const seat=node('div'),post=node('dt',role),person=node('dd'),name=node('strong',assignment.shortName||assignment.name||'Offen');
+  if(assignment.shortName)name.title=assignment.name;
   seat.className='portal-staffing-seat';
   seat.dataset.role=assignment.role;
   if(!assignment.name)seat.dataset.open='true';

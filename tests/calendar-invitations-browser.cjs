@@ -89,6 +89,7 @@ const root=path.resolve(__dirname,'..');
   const plannedRoles=['GF','Maschinist','ATF','ATM','WTF','WTM','STF','STM','Melder'];
   const crews=['LF10','TSF'].flatMap(vehicle=>plannedRoles.slice(0,vehicle==='TSF'?6:9).map((role,index)=>({
    role,vehicle,name:vehicle+' Testperson '+index,
+   ...(role==='WTF'?{name:vehicle==='LF10'?'Becker Nina':'Bender Nina',shortName:vehicle==='LF10'?'Nina Bec.':'Nina Ben.'}:{}),
    ...(index===0?{additionalRoles:['Maschinist','AGT']}:index===1?{additionalRoles:['GF']}:{}),
    withoutBreathing:index===5
   })));
@@ -108,6 +109,8 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await lf.locator('.portal-staffing-row').last().getAttribute('data-position'),'rear-center');
   assert.deepEqual(await lf.locator('[data-role="GF"] .portal-staffing-additions > span').allTextContents(),['+ Maschinist','+ AGT']);
   assert.equal(await tsf.locator('[data-role="Maschinist"]').getByText('+ GF',{exact:true}).count(),1);
+  assert.equal(await lf.getByText('Nina Bec.',{exact:true}).getAttribute('title'),'Becker Nina');
+  assert.equal(await tsf.getByText('Nina Ben.',{exact:true}).count(),1);
   assert.equal(await lf.locator('[data-role="WTM"]').getByText('Ohne Atemschutz',{exact:true}).count(),1);
   for(const width of [320,390])for(const scale of [100,200]){
    await page.setViewportSize({width,height:900});
