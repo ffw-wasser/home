@@ -45,23 +45,52 @@ function assignmentPriority(roles) {
   const ordered = ["GF", "Maschinist", "ATF", "ATM", "WTF", "WTM", "STF", "STM", "Melder"];
   return ordered.filter(role => roles.includes(role));
 }
-function assignVehicleFromPeople(people, roles, vehicle) {
-  const available=people.filter(person=>!person.assigned),ordered=assignmentPriority(roles);
-  const crew=TacticsEngine.assignCrew(ordered,available,
-    (person,role)=>person.options.some(option=>option.role===role)&&breathingRoleAllowed(person.member,role)&&(role!=="Maschinist"||canDriveVehicle(person.member,vehicle)),
-    (a,b,role)=>TacticsEngine.compareCrewCandidates(a,b,role,vehicle,true),
-    role=>!TacticsEngine.STANDARD_CREW_ROLES.includes(role));
-  const assignments=new Map(ordered.map((role,index)=>[role,crew[index]]));
-  for(const [role,person] of assignments)if(person)person.assigned={vehicle,role};
-  return roles.map(role=>({role,member:assignments.get(role)?.member||null}));
+function matchTacticsVehicles(people, lfRoles, tsfRoles) {
+  const slots=[
+    ...assignmentPriority(lfRoles).map(role=>({vehicle:"LF10",role})),
+    ...assignmentPriority(tsfRoles).map(role=>({vehicle:"TSF",role}))
+  ];
+  const crew=TacticsEngine.assignCrew(slots,people,
+    (person,slot)=>person.options.some(option=>option.role===slot.role)&&memberMayFillSlot(person.member,slot.vehicle,slot.role),
+    (a,b,slot)=>TacticsEngine.compareCrewCandidates(a,b,slot.role,slot.vehicle,true),
+    slot=>!TacticsEngine.STANDARD_CREW_ROLES.includes(slot.role));
+  return slots.map((slot,index)=>({...slot,member:crew[index]?.member||null}));
 }
-function vehicleHasMinimumUnit(slots) {
-  const filled=new Set(slots.filter(slot=>slot.member).map(slot=>slot.role));
-  const completeTeam=(filled.has("ATF")&&filled.has("ATM")) || (filled.has("WTF")&&filled.has("WTM")) || (filled.has("STF")&&filled.has("STM"));
-  return filled.has("GF") && filled.has("Maschinist") && completeTeam;
-}
-function returnVehicleCrewToPool(people, crew) {
-  crew.filter(item=>item.member).forEach(item=>{const person=people.find(entry=>entry.member.id===item.member.id);if(person)person.assigned=null;});
+function planTacticsVehicles(people) {
+  const match=(lf,tsf=[])=>matchTacticsVehicles(people,lf,tsf);
+  const complete=slots=>slots.every(slot=>slot.member);
+  if(people.length>=GROUP_ROLES.length+STAFF_ROLES.length) {
+    const both=match(GROUP_ROLES,STAFF_ROLES);
+    if(complete(both))return {slots:both,recommendation:"LF10 als Gruppe 1/8 und TSF als Staffel 1/5 vollständig besetzt."};
+  }
+  if(people.length>=2*STAFF_ROLES.length) {
+    const both=match(STAFF_ROLES,STAFF_ROLES);
+    if(complete(both))return {slots:both,recommendation:"LF10 und TSF sind jeweils als Staffel 1/5 vollständig besetzt."};
+  }
+  if(people.length<4)return {slots:[],recommendation:"Keine kleinste Einheit 1/3 möglich. Besetzung und offene Positionen prüfen."};
+
+  const group=match(GROUP_ROLES);
+  const primary=complete(group)?group:match(STAFF_ROLES);
+  if(complete(primary)) {
+    const lfRoles=primary.map(slot=>slot.role);
+    const combined=match(lfRoles,STAFF_ROLES);
+    const combinedLF=combined.filter(slot=>slot.vehicle==="LF10");
+    const breathingById=new Map(people.map(person=>[person.member.id,person.breathingActive]));
+    const activeBreathing=slots=>slots.filter(slot=>TacticsEngine.STANDARD_CREW_ROLES.includes(slot.role)&&breathingById.get(slot.member?.id)).length;
+    let slots=combined;
+    if(!complete(combinedLF)||activeBreathing(combinedLF)<activeBreathing(primary)) {
+      const used=new Set(primary.map(slot=>slot.member.id));
+      const extra=matchTacticsVehicles(people.filter(person=>!used.has(person.member.id)),[],STAFF_ROLES);
+      slots=[...primary,...extra];
+    }
+    const hasExtra=slots.some(slot=>slot.vehicle==="TSF"&&slot.member);
+    const unit=lfRoles.length===GROUP_ROLES.length?"Gruppe 1/8":"Staffel 1/5";
+    return {slots,recommendation:`LF10 als ${unit} vollständig besetzt. ${hasExtra?"TSF teilweise besetzt. Offene Positionen prüfen.":"Die TSF-Plätze sind offen."}`};
+  }
+
+  const tsf=match([],STAFF_ROLES);
+  if(complete(tsf))return {slots:tsf,recommendation:"TSF als Staffel 1/5 vollständig besetzt. Offene Positionen am LF10 prüfen."};
+  return {slots:group,recommendation:"LF10 teilweise besetzt. Einheitsstärke und offene Positionen prüfen."};
 }
 function protectCriticalVehicleSlots(slots) {
   const criticalOrder = [
@@ -230,7 +259,7 @@ function fillOpenSlotsWithoutReordering(people) {
   };
   fillVehicle("LF10",true);
   const lfFull=currentTacticsSlots.filter(slot=>slot.vehicle==="LF10").every(slot=>slot.member);
-  fillVehicle("TSF",lfFull && currentTacticsSlots.some(slot=>slot.vehicle==="TSF"&&slot.member));
+  fillVehicle("TSF",lfFull);
 }
 function vehicleIsFullyStaffed(vehicle){
   const slots=currentTacticsSlots.filter(slot=>slot.vehicle===vehicle);
@@ -261,7 +290,6 @@ function renderTactics() {
   breathingProtectionPlanned=Boolean(byId("breathingProtectionPlanned")?.checked);
   const present=tacticsPresentMembers(), counts=tacticsYearRoleCounts(), targets=getRoleTargets();
   const people=buildPersonRecommendations(present,counts,targets);
-  let group=[], staff=[], recommendation="";
   if(canKeepCurrentTactics(present)) {
     fillOpenSlotsWithoutReordering(people);
     refreshTacticsManualView();
@@ -269,29 +297,12 @@ function renderTactics() {
     byId("tacticsRecommendation").innerHTML=`<strong>Empfehlung</strong><p>Bestehende Fahrzeugbesetzung beibehalten. Nachzügler werden nur auf noch freie, passende Positionen gesetzt; bereits zugeteilte Personen werden nicht umgesetzt.</p>`;
     return;
   }
-  if(present.length>=9) {
-    group=assignVehicleFromPeople(people,GROUP_ROLES,"LF10");
-    const remaining=people.filter(person=>!person.assigned).length;
-    if(remaining>=4) {
-      const proposedStaff=assignVehicleFromPeople(people,STAFF_ROLES,"TSF");
-      if(vehicleHasMinimumUnit(proposedStaff)) staff=proposedStaff;
-      else returnVehicleCrewToPool(people,proposedStaff);
-    }
-    recommendation=staff.length
-      ? "Das LF10 ist als Gruppe 1/8 besetzt. Das TSF fährt zusätzlich, weil aus den übrigen Kräften mindestens eine eigenständige Einheit 1/3 gebildet werden kann."
-      : "Das LF10 wird zuerst bis zur Gruppe 1/8 gefüllt. Das TSF bleibt stehen, solange aus den übrigen Kräften keine zusätzliche Einheit 1/3 möglich ist.";
-  } else if(present.length>=4) {
-    group=assignVehicleFromPeople(people,GROUP_ROLES,"LF10");
-    group=protectCriticalVehicleSlots(group.map(item=>({vehicle:"LF10",role:item.role,member:item.member}))).map(item=>({role:item.role,member:item.member}));
-    recommendation=vehicleHasMinimumUnit(group)
-      ? present.length>=6
-        ? "Das LF10 wird als Staffel beziehungsweise Teilgruppe besetzt. Das TSF bleibt stehen, bis das LF10 zur Gruppe 1/8 aufgefüllt ist."
-        : "Das LF10 wird als kleinste taktische Einheit ab 1/3 besetzt. Das TSF bleibt stehen."
-      : "Auf dem LF10 kann keine einsatzfähige Einheit 1/3 gebildet werden. Besetzung und offene Positionen prüfen.";
-  } else recommendation="Keine kleinste Einheit 1/3 möglich. Besetzung und offene Positionen prüfen.";
-  if(!group.length)group=GROUP_ROLES.map(role=>({role,member:null}));
-  if(!staff.length)staff=STAFF_ROLES.map(role=>({role,member:null}));
-  currentTacticsSlots=protectCriticalVehicleSlots([...group.map(item=>({vehicle:"LF10",role:item.role,member:item.member})),...staff.map(item=>({vehicle:"TSF",role:item.role,member:item.member}))]);
+  const plan=planTacticsVehicles(people);
+  const vehicles=[["LF10",GROUP_ROLES],["TSF",STAFF_ROLES]];
+  currentTacticsSlots=protectCriticalVehicleSlots(vehicles.flatMap(([vehicle,roles])=>roles.map(role=>
+    plan.slots.find(slot=>slot.vehicle===vehicle&&slot.role===role)||{vehicle,role,member:null}
+  )));
+  let recommendation=plan.recommendation;
   refreshTacticsManualView();
   byId("tacticsSummary").textContent=`${present.length} anwesende Einsatzkräfte · ${sessionType}`;const presentationButton=byId("openTacticsPresentation");if(presentationButton)presentationButton.hidden=sessionType!=="Allgemeine Probe";
   if(sessionType==="Allgemeine Probe" && !hasCompleteStaffelOnAnyVehicle()) recommendation="Auf keinem Fahrzeug kann eine vollständige Staffel 1/5 besetzt werden. Offene Positionen bleiben unbesetzt.";
