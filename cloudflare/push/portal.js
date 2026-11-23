@@ -341,9 +341,28 @@
   }
   const goal=event.tacticalStaffing?level(tacticalRoles,'LF10'):null;
   let planned=goal?.summary.ready?goal:first,unit=goal?.summary.ready?'Gruppe':goal?'Staffel':null;
-  if((goal?.summary.ready||first.summary.ready&&vehicle==='LF10')&&people.length>=planned.assignments.length+staffRoles.length){
+  if((goal?.summary.ready||first.summary.ready&&vehicle==='LF10')&&people.length>planned.assignments.length){
    const combined=level(goal?.summary.ready?tacticalRoles:staffRoles,'LF10',true);
-   if(combined.summary.ready){planned=combined;unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';}
+   if(combined.summary.ready){
+    planned=combined;
+    unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';
+   }else{
+    const twoStaffs=goal?.summary.ready&&people.length>=2*staffRoles.length?level(staffRoles,'LF10',true):null;
+    if(twoStaffs?.summary.ready){
+     planned=twoStaffs;
+     unit='Zwei Staffeln';
+    }else{
+     const primary=combined.assignments.filter(assignment=>assignment.vehicle!=='TSF');
+     const breathingCount=assignments=>assignments.filter(assignment=>assignment.vehicle==='LF10'&&assignment.withoutBreathing===false).length;
+     if(primary.length===planned.assignments.length&&breathingCount(primary)>=breathingCount(planned.assignments))planned=combined;
+     else{
+      const primaryIds=new Set(planned.assignments.map(assignment=>assignment.memberId));
+      const remaining=candidates.filter(candidate=>!primaryIds.has(candidate.member.id));
+      const extra=staffingLevel(remaining,0,{},staffRoles,'TSF');
+      planned={...planned,assignments:[...planned.assignments,...extra.assignments]};
+     }
+    }
+   }
   }
   const own=memberId&&planned.assignments.find(assignment=>assignment.memberId===memberId);
   const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{}),...(own.withoutBreathing!==undefined?{withoutBreathing:own.withoutBreathing}:{})}:

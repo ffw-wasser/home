@@ -8,3 +8,38 @@ function fixture(){
 test('Abgelehnter Wechsel lässt beide Fahrzeugplätze unverändert',()=>{const f=fixture();f.c.manualMoveTacticsMember('a','LF10','GF');assert.equal(f.sourceSlot.member,f.a);assert.equal(f.slot.member,f.b);});
 test('Tausch prüft die Berechtigung der verdrängten Person',()=>{const f=fixture();f.c.memberMayFillSlot=m=>m.id==='a';f.c.manualMoveTacticsMember('a','LF10','GF');assert.equal(f.sourceSlot.member,f.a);assert.equal(f.slot.member,f.b);});
 test('Erlaubter Tausch übernimmt beide Fahrzeugzuordnungen',()=>{const f=fixture();f.c.memberMayFillSlot=()=>true;f.c.manualMoveTacticsMember('a','LF10','GF');assert.equal(f.slot.member,f.a);assert.equal(f.sourceSlot.member,f.b);});
+
+function planFixture(count,tsfDriver=true){
+ const TacticsEngine=require('../js/features/tactics/tactics-engine.js');
+ const {GROUP_ROLES,STAFF_ROLES,STANDARD_CREW_ROLES}=TacticsEngine;
+ const c=vm.createContext({TacticsEngine,GROUP_ROLES,STAFF_ROLES,
+  memberMayFillSlot:(member,vehicle,role)=>role!=='Maschinist'||TacticsEngine.canDriveVehicle(member,vehicle)});
+ vm.runInContext(source.slice(source.indexOf('function assignmentPriority('),source.indexOf('function protectCriticalVehicleSlots(')),c);
+ const people=Array.from({length:count},(_,i)=>{
+  const machinistVehicles=i===0?['LF']:i===1&&tsfDriver?['TSF']:[];
+  const extraRole=['STF','STM','Melder'][i-4];
+  const roles=[...STANDARD_CREW_ROLES];
+  if(i>=1&&i<=3)roles.push('GF');
+  if(machinistVehicles.length)roles.push('Maschinist');
+  if(extraRole)roles.push(extraRole);
+  return {member:{id:String(i),machinistVehicles},name:'Testperson '+i,breathingActive:i>=8,
+   options:roles.map(role=>({role,score:0}))};
+ });
+ return c.planTacticsVehicles(people);
+}
+test('Gerätehaus nutzt einen GF als TSF-Maschinisten für zwei vollständige Staffeln',()=>{
+ const {slots}=planFixture(14);
+ assert.equal(slots.filter(s=>s.vehicle==='LF10'&&s.member).length,6);
+ assert.equal(slots.filter(s=>s.vehicle==='TSF'&&s.member).length,6);
+ assert.equal(new Set(slots.map(s=>s.member.id)).size,12);
+ assert.equal(slots.find(s=>s.vehicle==='TSF'&&s.role==='Maschinist').member.id,'1');
+});
+test('Gerätehaus priorisiert Gruppe plus Staffel und zeigt ohne zweiten Fahrer offene TSF-Plätze',()=>{
+ const full=planFixture(15).slots;
+ assert.equal(full.filter(s=>s.vehicle==='LF10'&&s.member).length,9);
+ assert.equal(full.filter(s=>s.vehicle==='TSF'&&s.member).length,6);
+ const partial=planFixture(14,false).slots;
+ assert.equal(partial.filter(s=>s.vehicle==='LF10'&&s.member).length,9);
+ assert.equal(partial.filter(s=>s.vehicle==='TSF'&&s.member).length,5);
+ assert.equal(partial.find(s=>s.vehicle==='TSF'&&s.role==='Maschinist').member,null);
+});

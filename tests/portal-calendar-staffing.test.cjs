@@ -193,6 +193,38 @@ test('LF10 und TSF können gleichzeitig verschiedene Personen einteilen',async()
  assert.deepEqual((await f.list(tsfDriver)).participation.ownRole,{role:'Maschinist',vehicle:'TSF'});
 });
 
+test('14 Zusagen nutzen einen GF als Maschinisten für zwei vollständige Staffeln',async()=>{
+ const f=await setup('Allgemeine Probe',14),[lfDriver,,leader,tsfDriver]=f.people;
+ f.members[0].leader=false;
+ Object.assign(f.members[3],{leader:true,name:'A Testperson 4'});
+ f.members[3].staffingProfile.vehicles=['TSF'];
+ f.members[7].leader=true;
+ f.members.at(-1).fitnessTrainer=false;
+ assert.equal((await f.call('roster',{members:f.members,replyFunctionsVersion:1},null,true)).status,200);
+ for(const person of f.people)assert.equal((await f.answer(person)).status,200);
+ const {staffingProposal}=(await f.call('overview',{eventId:f.eventId},leader)).value;
+ const {assignments}=staffingProposal;
+ assert.equal(staffingProposal.unit,'Zwei Staffeln');
+ assert.equal(assignments.filter(item=>item.vehicle==='LF10').length,6);
+ assert.equal(assignments.filter(item=>item.vehicle==='TSF').length,6);
+ assert.equal(new Set(assignments.map(item=>item.name)).size,12);
+ assert.deepEqual(assignments.find(item=>item.vehicle==='TSF'&&item.role==='Maschinist'),{
+  vehicle:'TSF',role:'Maschinist',name:f.members[3].name,additionalRoles:['GF']
+ });
+ assert.ok(assignments.some(item=>item.vehicle==='TSF'&&item.role==='GF'));
+ assert.deepEqual((await f.list(lfDriver)).participation.ownRole,{role:'Maschinist',vehicle:'LF10'});
+ assert.deepEqual((await f.list(tsfDriver)).participation.ownRole,{role:'Maschinist',vehicle:'TSF'});
+ f.members[3].staffingProfile.vehicles=[];
+ assert.equal((await f.call('roster',{members:f.members,replyFunctionsVersion:1},null,true)).status,200);
+ const {staffingProposal:partial}=(await f.call('overview',{eventId:f.eventId},leader)).value;
+ assert.equal(partial.unit,'Gruppe');
+ assert.equal(partial.assignments.filter(item=>item.vehicle==='LF10').length,9);
+ const tsf=partial.assignments.filter(item=>item.vehicle==='TSF');
+ assert.equal(tsf.length,5);
+ assert.ok(tsf.some(item=>item.role==='GF'));
+ assert.ok(tsf.every(item=>item.role!=='Maschinist'));
+});
+
 test('Angriffs- und Wassertrupp bevorzugen aktive AGT vor den Funktionszielen',async()=>{
  const f=await setup('Allgemeine Probe',9),leader=f.people[2];
  const active=[0,1,4,5];
@@ -207,7 +239,7 @@ test('Angriffs- und Wassertrupp bevorzugen aktive AGT vor den Funktionszielen',a
   return staffingProposal.assignments;
  };
  const crewRoles=new Set(['ATF','ATM','WTF','WTM']);
- const crew=plan=>plan.filter(position=>crewRoles.has(position.role));
+ const crew=plan=>plan.filter(position=>position.vehicle==='LF10'&&crewRoles.has(position.role));
  const first=await assignments();
  assert.equal(first.find(position=>position.role==='GF').name,f.members[2].name);
  assert.equal(first.find(position=>position.role==='Maschinist').name,f.members[3].name);

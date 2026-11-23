@@ -92,19 +92,20 @@ const root=path.resolve(__dirname,'..');
    ...(role==='WTF'?{name:vehicle==='LF10'?'Becker Nina':'Bender Nina',shortName:vehicle==='LF10'?'Nina Bec.':'Nina Ben.'}:{}),
    ...(index===0?{additionalRoles:['Maschinist','AGT']}:index===1?{additionalRoles:['GF']}:{}),
    withoutBreathing:index===5
-  })));
+  }))).filter(assignment=>assignment.vehicle!=='TSF'||assignment.role!=='WTM');
   assert.equal(overviewFixture.status,200);
   await page.route(overviewUrl,route=>route.fulfill({
    headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},
-   json:{...overviewFixture.value,staffingProposal:{unit:'Gruppe + Staffel',assignments:crews}}
+   json:{...overviewFixture.value,staffingProposal:{unit:'Gruppe',assignments:crews}}
   }));
   await eventCard.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).click();
   await proposal.locator('summary').click();
   const lf=proposal.locator('[data-vehicle="LF10"]'),tsf=proposal.locator('[data-vehicle="TSF"]');
   assert.equal(await lf.getByRole('heading',{name:'LF 10 · Gruppe'}).count(),1);
-  assert.equal(await tsf.getByRole('heading',{name:'TSF · Staffel'}).count(),1);
+  assert.equal(await tsf.getByRole('heading',{name:'TSF · Staffel · 5 von 6 besetzt',exact:true}).count(),1);
   assert.equal(await lf.locator('.portal-staffing-seat').count(),9);
   assert.equal(await tsf.locator('.portal-staffing-seat').count(),6);
+  assert.equal(await tsf.locator('[data-role="WTM"][data-open="true"]').getByText('Offen',{exact:true}).count(),1);
   assert.deepEqual(await lf.locator('.portal-staffing-row').last().locator('[data-role]').evaluateAll(seats=>seats.map(seat=>seat.dataset.role)),['STF','WTF','WTM','STM']);
   assert.equal(await lf.locator('.portal-staffing-row').last().getAttribute('data-position'),'rear-center');
   assert.deepEqual(await tsf.locator('.portal-staffing-row').last().locator('[data-role]').evaluateAll(seats=>seats.map(seat=>seat.dataset.role)),['ATF','ATM','WTF','WTM']);
