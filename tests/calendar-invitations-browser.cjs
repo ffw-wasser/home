@@ -83,6 +83,32 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await proposal.locator('dl').isVisible(),false);
   await proposal.locator('summary').click();
   await proposal.getByText('Testperson 1',{exact:true}).waitFor();
+  await overview.getByRole('button',{name:'Schließen',exact:true}).click();
+  const overviewUrl='**/portal/overview';
+  const overviewFixture=await f.call('overview',{eventId:job.event},person);
+  const plannedRoles=['GF','Maschinist','ATF','ATM','WTF','WTM','STF','STM','Melder'];
+  const crews=['LF10','TSF'].flatMap(vehicle=>plannedRoles.slice(0,vehicle==='TSF'?6:9).map((role,index)=>({
+   role,vehicle,name:vehicle+' Testperson '+index,
+   ...(index===0?{additionalRoles:['Maschinist','AGT']}:index===1?{additionalRoles:['GF']}:{}),
+   withoutBreathing:index===5
+  })));
+  assert.equal(overviewFixture.status,200);
+  await page.route(overviewUrl,route=>route.fulfill({
+   headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},
+   json:{...overviewFixture.value,staffingProposal:{unit:'Gruppe + Staffel',assignments:crews}}
+  }));
+  await eventCard.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).click();
+  await proposal.locator('summary').click();
+  const lf=proposal.locator('[data-vehicle="LF10"]'),tsf=proposal.locator('[data-vehicle="TSF"]');
+  assert.equal(await lf.getByRole('heading',{name:'LF 10 · Gruppe'}).count(),1);
+  assert.equal(await tsf.getByRole('heading',{name:'TSF · Staffel'}).count(),1);
+  assert.equal(await lf.locator('.portal-staffing-seat').count(),9);
+  assert.equal(await tsf.locator('.portal-staffing-seat').count(),6);
+  assert.deepEqual(await lf.locator('.portal-staffing-row').last().locator('[data-role]').evaluateAll(seats=>seats.map(seat=>seat.dataset.role)),['WTF','WTM']);
+  assert.equal(await lf.locator('.portal-staffing-row').last().getAttribute('data-position'),'rear-center');
+  assert.deepEqual(await lf.locator('[data-role="GF"] .portal-staffing-additions > span').allTextContents(),['+ Maschinist','+ AGT']);
+  assert.equal(await tsf.locator('[data-role="Maschinist"]').getByText('+ GF',{exact:true}).count(),1);
+  assert.equal(await lf.locator('[data-role="WTM"]').getByText('Ohne Atemschutz',{exact:true}).count(),1);
   for(const width of [320,390])for(const scale of [100,200]){
    await page.setViewportSize({width,height:900});
    await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
@@ -91,6 +117,7 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>document.documentElement.style.fontSize='100%');
   await page.setViewportSize({width:390,height:844});
   await overview.getByRole('button',{name:'Schließen',exact:true}).click();
+  await page.unroute(overviewUrl);
   const ownRole=eventCard.locator('.portal-own-role');
   await ownRole.getByText('Gruppenführer',{exact:true}).waitFor();
   await eventCard.locator('[data-reply="yes"]').click();

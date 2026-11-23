@@ -141,6 +141,68 @@
  async function refresh(onReady){if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{const result=await api('list',globalThis.webkit?.messageHandlers?.h2oWidget?{widget:true}:{});if(version!==generation)return;loaded=true;paint(result);if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady();}await evidence;}}
  let overviewDialog=null,overviewRequest=0;
  function closeOverview(){overviewRequest++;overviewDialog?.close();}
+ function staffingSeat(assignment){
+  const additions=assignment.additionalRoles||[];
+  const {role,withoutBreathing}=g.CalendarPresentation.crewAssignmentParts({
+   ...assignment,requirement:additions.includes(assignment.requirement)?undefined:assignment.requirement
+  });
+  const seat=node('div'),post=node('dt',role),person=node('dd'),name=node('strong',assignment.name||'Offen');
+  seat.className='portal-staffing-seat';
+  seat.dataset.role=assignment.role;
+  if(!assignment.name)seat.dataset.open='true';
+  person.append(name);
+  if(additions.length){
+   const badges=node('span');
+   badges.className='portal-staffing-additions';
+   for(const extra of additions)badges.append(node('span','+ '+extra));
+   person.append(badges);
+  }
+  if(assignment.name&&withoutBreathing){
+   const note=node('span','Ohne Atemschutz');
+   note.className='portal-staffing-warning';
+   person.append(note);
+  }
+  seat.append(post,person);
+  return seat;
+ }
+ function staffingProposal({unit,assignments}){
+  const proposal=node('details');
+  proposal.className='portal-overview-note portal-staffing-proposal';
+  proposal.append(node('summary','Besetzungsvorschlag'+(unit?' · '+unit:'')));
+  const unassigned=assignments.filter(assignment=>!assignment.vehicle);
+  const vehicles=['LF10','TSF'].filter(vehicle=>assignments.some(assignment=>assignment.vehicle===vehicle));
+  if(vehicles.length){
+   const caption=node('p','Schematische Draufsicht · vorne oben');
+   caption.className='portal-staffing-caption';
+   proposal.append(caption);
+  }
+  for(const vehicle of vehicles){
+   const crew=assignments.filter(assignment=>assignment.vehicle===vehicle);
+   const group=vehicle==='LF10'&&(unit==='Gruppe'||unit==='Gruppe + Staffel');
+   const section=node('section'),seats=node('div');
+   section.className='portal-staffing-vehicle';
+   section.dataset.vehicle=vehicle;
+   seats.className='portal-staffing-seats';
+   section.append(node('h4',(vehicle==='LF10'?'LF 10':'TSF')+' · '+(group?'Gruppe':'Staffel')),seats);
+   const rows=[['GF','Maschinist'],...(group?[['Melder']]:[]),['ATF','ATM'],...(group?[['STF','STM']]:[]),['WTF','WTM']];
+   for(const roles of rows){
+    const row=node('dl');
+    row.className='portal-staffing-row';
+    if(roles[0]==='WTF'&&vehicle==='LF10')row.dataset.position='rear-center';
+    for(const role of roles)row.append(staffingSeat(crew.find(assignment=>assignment.role===role)||{role}));
+    seats.append(row);
+   }
+   proposal.append(section);
+  }
+  if(unassigned.length){
+   const list=node('dl');
+   list.className='portal-staffing-functions';
+   for(const assignment of unassigned)list.append(staffingSeat(assignment));
+   if(vehicles.length)proposal.append(node('h4','Weitere Posten'));
+   proposal.append(list);
+  }
+  return proposal;
+ }
  async function showOverview(event){
   if(!overviewDialog){overviewDialog=node('dialog');overviewDialog.className='portal-calendar-dialog portal-overview-dialog';overviewDialog.setAttribute('aria-labelledby','portal-overview-title');document.body.append(overviewDialog);overviewDialog.addEventListener('close',()=>{overviewRequest++;});}
   const request=++overviewRequest,version=generation,heading=node('h2','Rückmeldungen'),title=node('p',event.title),content=node('div','Rückmeldungen werden geladen …'),close=node('button','Schließen');heading.id='portal-overview-title';close.type='button';close.className='portal-overview-close';close.textContent='×';close.setAttribute('aria-label','Schließen');close.onclick=closeOverview;const header=node('div');header.className='portal-overview-heading';header.append(heading,close);title.className='portal-overview-topic';const meta=node('p',date(event));meta.className='portal-overview-date';overviewDialog.replaceChildren(header,title,meta,content);if(!overviewDialog.open)overviewDialog.showModal();
@@ -148,16 +210,7 @@
    const summary=node('div');summary.className='portal-overview-summary';content.append(summary);
    const currentEvent=result.event||event;
    if(currentEvent.participation){const notice=node('p');paintParticipation(notice,currentEvent);summary.append(notice);}
-   if(result.staffingProposal?.assignments.length){
-    const {unit,assignments}=result.staffingProposal;
-    const proposal=node('details'),list=node('dl');
-    proposal.className='portal-overview-note portal-staffing-proposal';
-    for(const assignment of assignments){
-     list.append(node('dt',g.CalendarPresentation.crewAssignmentLabel(assignment)),node('dd',assignment.name));
-    }
-    proposal.append(node('summary','Besetzungsvorschlag'+(unit?' · '+unit:'')),list);
-    summary.append(proposal);
-   }
+   if(result.staffingProposal?.assignments.length)summary.append(staffingProposal(result.staffingProposal));
    const groupByFunction=result.functionsVersion===2&&currentEvent.attendanceType!=='Fitness'&&currentEvent.sessionType!=='Fitness';
    if(result.stale)summary.append(node('p','Die Terminangaben konnten gerade nicht aktualisiert werden. Die Rückmeldungen sind aktuell.'));
    for(const [value,label] of [['yes','Zugesagt'],['excused','Absage'],['maybe','Noch unsicher'],['open','Ohne Rückmeldung']]){

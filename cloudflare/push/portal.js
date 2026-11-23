@@ -279,7 +279,20 @@
   const missing=new Map(),assignments=[];
   for(const [index,{role,requirement,vehicle}] of slots.entries()){
    const person=crew[index];
-   if(person)assignments.push({memberId:person.member.id,role,name:person.name,...(vehicle?{vehicle}:{}),...(requirement&&requirement!==role?{requirement}:{})});
+   if(person){
+    const additionalRoles=['GF','Maschinist','AGT'].filter(extra=>{
+     if(extra===role)return false;
+     if(extra==='AGT')return person.breathingActive;
+     return person.options.some(option=>option.role===extra);
+    });
+    assignments.push({
+     memberId:person.member.id,role,name:person.name,
+     ...(vehicle?{vehicle}:{}),
+     ...(requirement&&requirement!==role?{requirement}:{}),
+     ...(additionalRoles.length?{additionalRoles}:{}),
+     ...(standardCrew.includes(role)?{withoutBreathing:!person.breathingActive}:{})
+    });
+   }
    else if(requirement)missing.set(requirement,(missing.get(requirement)||0)+1);
   }
   const shortfall=Math.max(0,Math.max(required,slots.length)-people.length);
@@ -304,7 +317,7 @@
    if(combined.summary.ready){planned=combined;unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';}
   }
   const own=memberId&&planned.assignments.find(assignment=>assignment.memberId===memberId);
-  const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{})}:
+  const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{}),...(own.withoutBreathing!==undefined?{withoutBreathing:own.withoutBreathing}:{})}:
    memberId&&event.tacticalStaffing&&people.some(person=>person.id===memberId)?{role:'Reserve'}:null;
   return {confirmed:people.length,state:first.summary.ready?'ready':'pending',minimum:first.summary,
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
