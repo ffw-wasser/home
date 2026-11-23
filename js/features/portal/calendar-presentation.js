@@ -70,11 +70,11 @@
   STM:['Schlauchtruppmann','Schlauchtruppleute']
  };
  function crewRoleLabel(role,count=1){return (staffingRoles[role]||tacticalPostLabels[role])[count===1?0:1];}
- function crewAssignmentParts({role,requirement,vehicle}){
+ function crewAssignmentParts({role,requirement,vehicle,withoutBreathing}){
   return {
    role:crewRoleLabel(role)+(requirement?' ('+crewRoleLabel(requirement)+')':''),
    vehicle,
-   withoutBreathing:['ATF','ATM','WTF','WTM'].includes(role)&&requirement!=='AGT'
+   withoutBreathing:withoutBreathing??(['ATF','ATM','WTF','WTM'].includes(role)&&requirement!=='AGT')
   };
  }
  function crewAssignmentLabel(assignment){

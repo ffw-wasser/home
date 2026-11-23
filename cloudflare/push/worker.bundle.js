@@ -20556,11 +20556,11 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
   STM:['Schlauchtruppmann','Schlauchtruppleute']
  };
  function crewRoleLabel(role,count=1){return (staffingRoles[role]||tacticalPostLabels[role])[count===1?0:1];}
- function crewAssignmentParts({role,requirement,vehicle}){
+ function crewAssignmentParts({role,requirement,vehicle,withoutBreathing}){
   return {
    role:crewRoleLabel(role)+(requirement?' ('+crewRoleLabel(requirement)+')':''),
    vehicle,
-   withoutBreathing:['ATF','ATM','WTF','WTM'].includes(role)&&requirement!=='AGT'
+   withoutBreathing:withoutBreathing??(['ATF','ATM','WTF','WTM'].includes(role)&&requirement!=='AGT')
   };
  }
  function crewAssignmentLabel(assignment){
@@ -22706,6 +22706,35 @@ g.PortalHydrants={schema,route};
    return {member:candidate,name:member.name,breathingActive:member.agt===true&&member.ageDepartment!==true,options,preferred:options[0]};
   });
  }
+ function staffingProposalAssignments(assignments,people){
+  const byId=new Map(people.map(member=>[member.id,member]));
+  const surnamesByFirstName=new Map();
+  const records=assignments.map(assignment=>{
+   const firstName=byId.get(assignment.memberId)?.firstName?.trim();
+   const fullName=assignment.name.trim();
+   if(!firstName||!fullName.endsWith(' '+firstName))return {assignment};
+   const surname=fullName.slice(0,-firstName.length).trim().normalize('NFC');
+   const key=firstName.normalize('NFC').toLocaleLowerCase('de');
+   const surnameLetters=Array.from(surname);
+   const letters=Array.from(surname.toLocaleLowerCase('de'));
+   if(!surnamesByFirstName.has(key))surnamesByFirstName.set(key,[]);
+   const peers=surnamesByFirstName.get(key);
+   peers.push(letters);
+   return {assignment,firstName,surnameLetters,letters,peers};
+  });
+  return records.map(({assignment:{memberId,...assignment},firstName,surnameLetters,letters,peers})=>{
+   if(!firstName)return assignment;
+   let length=1;
+   for(const peer of peers){
+    if(peer===letters)continue;
+    let shared=0;
+    while(shared<letters.length&&letters[shared]===peer[shared])shared++;
+    length=Math.max(length,shared+1);
+   }
+   const shortName=firstName+' '+surnameLetters.slice(0,length).join('')+(length<surnameLetters.length?'.':'');
+   return {...assignment,shortName};
+  });
+ }
  function staffingLevel(people,required,roles,standard=[],vehicle=null,addStaffel=false){
   const standardCrew=g.TacticsEngine.STANDARD_CREW_ROLES;
   const vehicleSlots=(crew,vehicle)=>crew.map(role=>({role,vehicle,requirement:standardCrew.includes(role)?null:role}));
@@ -22732,7 +22761,20 @@ g.PortalHydrants={schema,route};
   const missing=new Map(),assignments=[];
   for(const [index,{role,requirement,vehicle}] of slots.entries()){
    const person=crew[index];
-   if(person)assignments.push({memberId:person.member.id,role,name:person.name,...(vehicle?{vehicle}:{}),...(requirement&&requirement!==role?{requirement}:{})});
+   if(person){
+    const additionalRoles=['GF','Maschinist','AGT'].filter(extra=>{
+     if(extra===role)return false;
+     if(extra==='AGT')return person.breathingActive;
+     return person.options.some(option=>option.role===extra);
+    });
+    assignments.push({
+     memberId:person.member.id,role,name:person.name,
+     ...(vehicle?{vehicle}:{}),
+     ...(requirement&&requirement!==role?{requirement}:{}),
+     ...(additionalRoles.length?{additionalRoles}:{}),
+     ...(standardCrew.includes(role)?{withoutBreathing:!person.breathingActive}:{})
+    });
+   }
    else if(requirement)missing.set(requirement,(missing.get(requirement)||0)+1);
   }
   const shortfall=Math.max(0,Math.max(required,slots.length)-people.length);
@@ -22757,11 +22799,11 @@ g.PortalHydrants={schema,route};
    if(combined.summary.ready){planned=combined;unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';}
   }
   const own=memberId&&planned.assignments.find(assignment=>assignment.memberId===memberId);
-  const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{})}:
+  const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{}),...(own.withoutBreathing!==undefined?{withoutBreathing:own.withoutBreathing}:{})}:
    memberId&&event.tacticalStaffing&&people.some(person=>person.id===memberId)?{role:'Reserve'}:null;
   return {confirmed:people.length,state:first.summary.ready?'ready':'pending',minimum:first.summary,
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
-   ...(includeProposal?{proposal:{unit,assignments:planned.assignments.map(({memberId,...assignment})=>assignment)}}:{})};
+   ...(includeProposal?{proposal:{unit,assignments:staffingProposalAssignments(planned.assignments,people)}}:{})};
  }
  function fitnessParticipant(event,memberId,members,trainers){
   return members.has(memberId)&&isRecipient(event,memberId)&&!trainers.has(memberId);
@@ -24022,7 +24064,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"e4ec6ef15ace9d5aec6afbeaf2772e68611ae3e06566654fc834b57659fb5c32",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"5f1afe5b71ab32857a09fd5294d749095b8c95d3655313d44268fea6309d4978",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};
