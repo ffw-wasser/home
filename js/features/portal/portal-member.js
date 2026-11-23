@@ -141,12 +141,20 @@
  async function refresh(onReady){if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{const result=await api('list',globalThis.webkit?.messageHandlers?.h2oWidget?{widget:true}:{});if(version!==generation)return;loaded=true;paint(result);if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady();}await evidence;}}
  let overviewDialog=null,overviewRequest=0;
  function closeOverview(){overviewRequest++;overviewDialog?.close();}
- function staffingSeat(assignment){
+ function staffingSeat(assignment,compact=false){
   const additions=assignment.additionalRoles||[];
   const {role,withoutBreathing}=g.CalendarPresentation.crewAssignmentParts({
    ...assignment,requirement:additions.includes(assignment.requirement)?undefined:assignment.requirement
   });
-  const seat=node('div'),post=node('dt',role),person=node('dd'),name=node('strong',assignment.shortName||assignment.name||'Offen');
+  const shortRole=compact&&['ATF','ATM','WTF','WTM','STF','STM'].includes(assignment.role)&&!assignment.requirement;
+  const seat=node('div'),post=node('dt'),person=node('dd'),name=node('strong',assignment.shortName||assignment.name||'Offen');
+  if(shortRole){
+   const full=node('span',role),short=node('span',assignment.role);
+   full.className='portal-staffing-role-full';
+   short.className='portal-staffing-role-short';
+   short.setAttribute('aria-hidden','true');
+   post.append(full,short);
+  }else post.textContent=role;
   if(assignment.shortName)name.title=assignment.name;
   seat.className='portal-staffing-seat';
   seat.dataset.role=assignment.role;
@@ -173,27 +181,39 @@
   const unassigned=assignments.filter(assignment=>!assignment.vehicle);
   const vehicles=['LF10','TSF'].filter(vehicle=>assignments.some(assignment=>assignment.vehicle===vehicle));
   if(vehicles.length){
-   const caption=node('p','Schematische Draufsicht · vorne oben');
+   const caption=node('p','Draufsicht ohne Dach · Fahrzeugfront oben');
    caption.className='portal-staffing-caption';
    proposal.append(caption);
   }
   for(const vehicle of vehicles){
    const crew=assignments.filter(assignment=>assignment.vehicle===vehicle);
    const group=vehicle==='LF10'&&(unit==='Gruppe'||unit==='Gruppe + Staffel');
-   const section=node('section'),seats=node('div');
+   const section=node('section'),body=node('div'),seats=node('div'),equipment=node('div','Geräteraum');
    section.className='portal-staffing-vehicle';
    section.dataset.vehicle=vehicle;
+   body.className='portal-staffing-vehicle-body';
    seats.className='portal-staffing-seats';
-   section.append(node('h4',(vehicle==='LF10'?'LF 10':'TSF')+' · '+(group?'Gruppe':'Staffel')),seats);
-   const rows=[['Maschinist','GF'],...(group?[['Melder']]:[]),['ATF','ATM'],...(group?[['STF','STM']]:[]),['WTF','WTM']];
-   for(const roles of rows){
+   equipment.className='portal-staffing-equipment';
+   body.append(seats,equipment);
+   section.append(node('h4',(vehicle==='LF10'?'LF 10':'TSF')+' · '+(group?'Gruppe':'Staffel')),body);
+   const crewRows=group?[['ATF','Melder','ATM'],['STF','WTF','WTM','STM']]:
+    [vehicle==='LF10'?['ATF','WTF','WTM','ATM']:['ATF','ATM','WTF','WTM']];
+   const rows=[['Maschinist','GF'],...crewRows];
+   for(const [index,roles] of rows.entries()){
     const row=node('dl');
     row.className='portal-staffing-row';
-    if(roles[0]==='WTF'&&vehicle==='LF10')row.dataset.position='rear-center';
-    for(const role of roles)row.append(staffingSeat(crew.find(assignment=>assignment.role===role)||{role}));
+    row.classList.add('portal-staffing-row-'+roles.length);
+    if(index===0)row.dataset.position='front';
+    if(vehicle==='LF10'&&roles.length===4)row.dataset.position='rear-center';
+    for(const role of roles)row.append(staffingSeat(crew.find(assignment=>assignment.role===role)||{role},index>0));
     seats.append(row);
    }
    proposal.append(section);
+  }
+  if(vehicles.length){
+   const legend=node('p','AT Angriffstrupp · WT Wassertrupp'+(unit==='Gruppe'||unit==='Gruppe + Staffel'?' · ST Schlauchtrupp':''));
+   legend.className='portal-staffing-caption portal-staffing-legend';
+   proposal.append(legend);
   }
   if(unassigned.length){
    const list=node('dl');

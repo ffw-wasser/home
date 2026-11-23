@@ -300,29 +300,56 @@
 .portal-overview-summary>.portal-fitness-participation{margin:0}
 .portal-staffing-proposal h4{margin:10px 0 5px;font-size:1rem;color:var(--ink,#193047)}
 .portal-staffing-proposal .portal-staffing-caption{margin:0;font-size:.8125rem}
-.portal-staffing-seats{
- display:grid;gap:5px;padding:6px 7px 8px;border:2px solid #8c3947;
- border-radius:22px 22px 10px 10px;background:#f9eff1;
+.portal-staffing-vehicle-body{
+ position:relative;isolation:isolate;margin:0 5px;padding:6px;
+ border:2px solid #6e2132;border-radius:22px 22px 13px 13px;background:#a93448;
+ box-shadow:inset 0 0 0 2px #d25b66;
 }
+.portal-staffing-vehicle[data-vehicle="TSF"] .portal-staffing-vehicle-body{margin-inline:10px}
+.portal-staffing-vehicle-body::before,.portal-staffing-vehicle-body::after{
+ content:"";position:absolute;z-index:-1;inset-block:22% 18%;width:7px;
+ border-radius:3px;background:linear-gradient(#26333e 0 19%,transparent 19% 80%,#26333e 80%);
+}
+.portal-staffing-vehicle-body::before{left:-7px}
+.portal-staffing-vehicle-body::after{right:-7px}
+.portal-staffing-seats{display:grid;gap:4px;padding:4px;background:#344553;border-radius:14px 14px 8px 8px}
 .portal-staffing-seats::before{
- content:"";display:block;height:7px;width:70%;margin:0 auto 1px;
- border-radius:8px 8px 3px 3px;background:#8daabc;
+ content:"";display:block;height:19px;border:2px solid #536c7e;border-radius:10px 10px 5px 5px;
+ background:linear-gradient(90deg,transparent 49%,#476276 49% 51%,transparent 51%),linear-gradient(135deg,#7598ad 10%,#adcad8 10% 16%,#7598ad 16%);
+}
+.portal-staffing-equipment{
+ margin-top:5px;padding:10px 4px;border:1px solid #b1bec7;border-radius:6px;
+ background:repeating-linear-gradient(#536571 0 4px,#697a86 4px 5px);color:#fff;
+ text-align:center;font-size:.75rem;font-weight:700;text-shadow:0 1px 2px #162b3b;
 }
 .portal-staffing-row,.portal-staffing-functions{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0;
 }
-.portal-staffing-row:has(> :only-child){grid-template-columns:minmax(0,1fr);width:56%;justify-self:center}
-.portal-staffing-row[data-position="rear-center"]{width:88%;justify-self:center}
+.portal-staffing-row-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portal-staffing-row-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portal-staffing-row[data-position="front"]{column-gap:19px;padding-inline:3%}
 .portal-staffing-seat{
  min-width:0;padding:5px 6px;border:1px solid #d9dfe5;border-radius:7px;
  background:#fff;color:#193047;line-height:1.25;overflow-wrap:anywhere;hyphens:auto;
 }
+.portal-staffing-row .portal-staffing-seat{
+ padding:4px 2px 7px;text-align:center;border-bottom:4px solid #a8b9c4;background:#f9fbfd;
+}
+.portal-staffing-row[data-position="rear-center"] :is([data-role="WTF"],[data-role="WTM"]){
+ background:#e4eff6;border-color:#90b9cf;
+}
 .portal-staffing-seat[data-open="true"]{border-style:dashed;background:#f7f4f5}
 .portal-staffing-seat dt{font-size:.75rem;color:#475e70}
 .portal-staffing-seat dd{margin:2px 0 0;font-size:.875rem}
+.portal-staffing-row-4 dd{font-size:.8125rem}
 .portal-staffing-additions{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
 .portal-staffing-additions>span{padding:1px 4px;border-radius:4px;background:#e8f0f7;color:#26465f;font-size:.75rem;font-weight:700}
+.portal-staffing-row .portal-staffing-additions{justify-content:center}
+.portal-staffing-row-4 .portal-staffing-additions>span{font-size:.6875rem;padding-inline:2px}
 .portal-staffing-warning{display:block;margin-top:2px;color:#8a4100;font-size:.75rem;font-weight:700}
+.portal-staffing-role-full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.portal-staffing-role-short{font-weight:700}
+.portal-staffing-proposal .portal-staffing-legend{margin-top:6px}
 
 
 /* Practical details on the left, poll-style reply rows on the right. */
