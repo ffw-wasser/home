@@ -13,6 +13,7 @@ function planFixture(count,tsfDriver=true){
  const TacticsEngine=require('../js/features/tactics/tactics-engine.js');
  const {GROUP_ROLES,STAFF_ROLES,STANDARD_CREW_ROLES}=TacticsEngine;
  const c=vm.createContext({TacticsEngine,GROUP_ROLES,STAFF_ROLES,
+  hasTacticalUnit:slots=>TacticsEngine.vehicleHasMinimumUnit(slots.filter(slot=>slot.member)),
   memberMayFillSlot:(member,vehicle,role)=>role!=='Maschinist'||TacticsEngine.canDriveVehicle(member,vehicle)});
  vm.runInContext(source.slice(source.indexOf('function assignmentPriority('),source.indexOf('function protectCriticalVehicleSlots(')),c);
  const people=Array.from({length:count},(_,i)=>{
@@ -27,19 +28,20 @@ function planFixture(count,tsfDriver=true){
  });
  return c.planTacticsVehicles(people);
 }
-test('Gerätehaus nutzt einen GF als TSF-Maschinisten für zwei vollständige Staffeln',()=>{
+test('Gerätehaus füllt das LF10 zuerst und nutzt einen GF als TSF-Maschinisten',()=>{
  const {slots}=planFixture(14);
- assert.equal(slots.filter(s=>s.vehicle==='LF10'&&s.member).length,6);
- assert.equal(slots.filter(s=>s.vehicle==='TSF'&&s.member).length,6);
- assert.equal(new Set(slots.map(s=>s.member.id)).size,12);
+ assert.equal(slots.filter(s=>s.vehicle==='LF10'&&s.member).length,9);
+ assert.equal(slots.filter(s=>s.vehicle==='TSF'&&s.member).length,5);
+ assert.equal(new Set(slots.filter(s=>s.member).map(s=>s.member.id)).size,14);
  assert.equal(slots.find(s=>s.vehicle==='TSF'&&s.role==='Maschinist').member.id,'1');
 });
-test('Gerätehaus priorisiert Gruppe plus Staffel und zeigt ohne zweiten Fahrer offene TSF-Plätze',()=>{
+test('Gerätehaus priorisiert Gruppe plus Staffel und wartet ohne taktische Einheit mit dem TSF',()=>{
  const full=planFixture(15).slots;
  assert.equal(full.filter(s=>s.vehicle==='LF10'&&s.member).length,9);
  assert.equal(full.filter(s=>s.vehicle==='TSF'&&s.member).length,6);
  const partial=planFixture(14,false).slots;
  assert.equal(partial.filter(s=>s.vehicle==='LF10'&&s.member).length,9);
- assert.equal(partial.filter(s=>s.vehicle==='TSF'&&s.member).length,5);
- assert.equal(partial.find(s=>s.vehicle==='TSF'&&s.role==='Maschinist').member,null);
+ assert.equal(partial.filter(s=>s.vehicle==='TSF'&&s.member).length,0);
+ assert.equal(planFixture(12).slots.filter(s=>s.vehicle==='TSF'&&s.member).length,0);
+ assert.equal(planFixture(13).slots.filter(s=>s.vehicle==='TSF'&&s.member).length,4);
 });

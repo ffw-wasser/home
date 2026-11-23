@@ -56,41 +56,42 @@ function matchTacticsVehicles(people, lfRoles, tsfRoles) {
     slot=>!TacticsEngine.STANDARD_CREW_ROLES.includes(slot.role));
   return slots.map((slot,index)=>({...slot,member:crew[index]?.member||null}));
 }
+function matchTacticsTsfUnit(people,lfRoles=[],accept=()=>true) {
+  const alternateRoles=STAFF_ROLES.filter(role=>role!=="ATF"&&role!=="ATM");
+  for(const roles of [STAFF_ROLES,alternateRoles]) {
+    const slots=matchTacticsVehicles(people,lfRoles,roles);
+    const tsf=slots.filter(slot=>slot.vehicle==="TSF");
+    if(accept(slots)&&hasTacticalUnit(tsf))return slots;
+  }
+  return [];
+}
 function planTacticsVehicles(people) {
-  const match=(lf,tsf=[])=>matchTacticsVehicles(people,lf,tsf);
-  const complete=slots=>slots.every(slot=>slot.member);
-  if(people.length>=GROUP_ROLES.length+STAFF_ROLES.length) {
-    const both=match(GROUP_ROLES,STAFF_ROLES);
-    if(complete(both))return {slots:both,recommendation:"LF10 als Gruppe 1/8 und TSF als Staffel 1/5 vollständig besetzt."};
-  }
-  if(people.length>=2*STAFF_ROLES.length) {
-    const both=match(STAFF_ROLES,STAFF_ROLES);
-    if(complete(both))return {slots:both,recommendation:"LF10 und TSF sind jeweils als Staffel 1/5 vollständig besetzt."};
-  }
-  if(people.length<4)return {slots:[],recommendation:"Keine kleinste Einheit 1/3 möglich. Besetzung und offene Positionen prüfen."};
+  const minTsf=TacticsEngine.MINIMUM_UNIT_ROLES.length;
+  if(people.length<minTsf)return {slots:[],recommendation:"Keine kleinste Einheit 1/3 möglich. Besetzung und offene Positionen prüfen."};
 
-  const group=match(GROUP_ROLES);
-  const primary=complete(group)?group:match(STAFF_ROLES);
-  if(complete(primary)) {
-    const lfRoles=primary.map(slot=>slot.role);
-    const combined=match(lfRoles,STAFF_ROLES);
-    const combinedLF=combined.filter(slot=>slot.vehicle==="LF10");
-    const breathingById=new Map(people.map(person=>[person.member.id,person.breathingActive]));
-    const activeBreathing=slots=>slots.filter(slot=>TacticsEngine.STANDARD_CREW_ROLES.includes(slot.role)&&breathingById.get(slot.member?.id)).length;
-    let slots=combined;
-    if(!complete(combinedLF)||activeBreathing(combinedLF)<activeBreathing(primary)) {
-      const used=new Set(primary.map(slot=>slot.member.id));
-      const extra=matchTacticsVehicles(people.filter(person=>!used.has(person.member.id)),[],STAFF_ROLES);
-      slots=[...primary,...extra];
+  const group=matchTacticsVehicles(people,GROUP_ROLES,[]);
+  if(group.some(slot=>!slot.member))return {slots:group,recommendation:"LF10 teilweise besetzt. Einheitsstärke und offene Positionen prüfen."};
+
+  const breathingById=new Map(people.map(person=>[person.member.id,person.breathingActive]));
+  const activeBreathing=slots=>slots.filter(slot=>TacticsEngine.STANDARD_CREW_ROLES.includes(slot.role)&&breathingById.get(slot.member?.id)).length;
+  const preservesLF=slots=>{
+    const primary=slots.filter(slot=>slot.vehicle==="LF10");
+    return primary.every(slot=>slot.member)&&(slots.length===GROUP_ROLES.length+STAFF_ROLES.length&&slots.every(slot=>slot.member)||activeBreathing(primary)>=activeBreathing(group));
+  };
+  let slots=group;
+  if(people.length>=GROUP_ROLES.length+minTsf) {
+    const combined=matchTacticsTsfUnit(people,GROUP_ROLES,preservesLF);
+    if(combined.length)slots=combined;
+    else{
+      const used=new Set(group.map(slot=>slot.member.id));
+      const extra=matchTacticsTsfUnit(people.filter(person=>!used.has(person.member.id)));
+      slots=[...group,...extra];
     }
-    const hasExtra=slots.some(slot=>slot.vehicle==="TSF"&&slot.member);
-    const unit=lfRoles.length===GROUP_ROLES.length?"Gruppe 1/8":"Staffel 1/5";
-    return {slots,recommendation:`LF10 als ${unit} vollständig besetzt. ${hasExtra?"TSF teilweise besetzt. Offene Positionen prüfen.":"Die TSF-Plätze sind offen."}`};
   }
-
-  const tsf=match([],STAFF_ROLES);
-  if(complete(tsf))return {slots:tsf,recommendation:"TSF als Staffel 1/5 vollständig besetzt. Offene Positionen am LF10 prüfen."};
-  return {slots:group,recommendation:"LF10 teilweise besetzt. Einheitsstärke und offene Positionen prüfen."};
+  const tsfCount=slots.filter(slot=>slot.vehicle==="TSF"&&slot.member).length;
+  const tsfStatus=tsfCount===STAFF_ROLES.length?"TSF als Staffel 1/5 vollständig besetzt.":
+    tsfCount?"TSF mindestens in Stärke 1/3 besetzt. Weitere Positionen sind offen.":"TSF wartet auf eine taktische Einheit 1/3.";
+  return {slots,recommendation:`LF10 als Gruppe 1/8 vollständig besetzt. ${tsfStatus}`};
 }
 function protectCriticalVehicleSlots(slots) {
   const criticalOrder = [
@@ -259,7 +260,16 @@ function fillOpenSlotsWithoutReordering(people) {
   };
   fillVehicle("LF10",true);
   const lfFull=currentTacticsSlots.filter(slot=>slot.vehicle==="LF10").every(slot=>slot.member);
-  fillVehicle("TSF",lfFull);
+  if(currentTacticsSlots.some(slot=>slot.vehicle==="TSF"&&slot.member))fillVehicle("TSF",false);
+  else if(lfFull) {
+    const available=people.filter(person=>!person.assigned);
+    const minimum=TacticsEngine.MINIMUM_UNIT_ROLES.length;
+    const proposed=available.length>=minimum?matchTacticsTsfUnit(available):[];
+    for(const slot of proposed) {
+      const target=currentTacticsSlots.find(item=>item.vehicle==="TSF"&&item.role===slot.role);
+      if(target)target.member=slot.member;
+    }
+  }
 }
 function vehicleIsFullyStaffed(vehicle){
   const slots=currentTacticsSlots.filter(slot=>slot.vehicle===vehicle);

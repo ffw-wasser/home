@@ -332,35 +332,28 @@
   const candidates=staffingCandidates(people,Number(berlinDay(event.start).slice(0,4)));
   const level=(posts,vehicle,extra=false)=>staffingLevel(candidates,minimum,roles,posts,vehicle,extra);
   const staffRoles=g.TacticsEngine.STAFF_REQUIRED_ROLES;
-  let first=event.tacticalStaffing?level(staffRoles,'LF10'):level([]);
-  let vehicle=event.tacticalStaffing?'LF10':null;
-  if(event.tacticalStaffing&&!first.summary.ready){
-   const tsf=level(staffRoles,'TSF');
-   const openPosts=plan=>plan.summary.missing.reduce((sum,{count})=>sum+count,0);
-   if(tsf.summary.ready||openPosts(tsf)<openPosts(first)){first=tsf;vehicle='TSF';}
-  }
+  const first=event.tacticalStaffing?level(staffRoles,'LF10'):level([]);
   const goal=event.tacticalStaffing?level(tacticalRoles,'LF10'):null;
   let planned=goal?.summary.ready?goal:first,unit=goal?.summary.ready?'Gruppe':goal?'Staffel':null;
-  if((goal?.summary.ready||first.summary.ready&&vehicle==='LF10')&&people.length>planned.assignments.length){
-   const combined=level(goal?.summary.ready?tacticalRoles:staffRoles,'LF10',true);
-   if(combined.summary.ready){
-    planned=combined;
-    unit=goal.summary.ready?'Gruppe + Staffel':'Zwei Staffeln';
+  const minimumTsfRoles=g.TacticsEngine.MINIMUM_UNIT_ROLES;
+  if(goal?.summary.ready&&people.length>=goal.assignments.length+minimumTsfRoles.length){
+   const tsfReady=assignments=>minimumTsfRoles.every(role=>assignments.some(assignment=>assignment.role===role));
+   const combined=level(tacticalRoles,'LF10',true);
+   const primary=combined.assignments.filter(assignment=>assignment.vehicle!=='TSF');
+   const breathingCount=assignments=>assignments.filter(assignment=>assignment.vehicle==='LF10'&&assignment.withoutBreathing===false).length;
+   if(primary.length===goal.assignments.length&&(combined.summary.ready||breathingCount(primary)>=breathingCount(goal.assignments))){
+    const tsf=combined.assignments.filter(assignment=>assignment.vehicle==='TSF');
+    if(tsfReady(tsf)){
+     planned=combined;
+     if(combined.summary.ready)unit='Gruppe + Staffel';
+    }
    }else{
-    const twoStaffs=goal?.summary.ready&&people.length>=2*staffRoles.length?level(staffRoles,'LF10',true):null;
-    if(twoStaffs?.summary.ready){
-     planned=twoStaffs;
-     unit='Zwei Staffeln';
-    }else{
-     const primary=combined.assignments.filter(assignment=>assignment.vehicle!=='TSF');
-     const breathingCount=assignments=>assignments.filter(assignment=>assignment.vehicle==='LF10'&&assignment.withoutBreathing===false).length;
-     if(primary.length===planned.assignments.length&&breathingCount(primary)>=breathingCount(planned.assignments))planned=combined;
-     else{
-      const primaryIds=new Set(planned.assignments.map(assignment=>assignment.memberId));
-      const remaining=candidates.filter(candidate=>!primaryIds.has(candidate.member.id));
-      const extra=staffingLevel(remaining,0,{},staffRoles,'TSF');
-      planned={...planned,assignments:[...planned.assignments,...extra.assignments]};
-     }
+    const primaryIds=new Set(goal.assignments.map(assignment=>assignment.memberId));
+    const remaining=candidates.filter(candidate=>!primaryIds.has(candidate.member.id));
+    const extra=staffingLevel(remaining,0,{},staffRoles,'TSF');
+    if(tsfReady(extra.assignments)){
+     planned={...goal,assignments:[...goal.assignments,...extra.assignments]};
+     if(extra.summary.ready)unit='Gruppe + Staffel';
     }
    }
   }
