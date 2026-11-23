@@ -184,7 +184,7 @@
    section.dataset.vehicle=vehicle;
    seats.className='portal-staffing-seats';
    section.append(node('h4',(vehicle==='LF10'?'LF 10':'TSF')+' · '+(group?'Gruppe':'Staffel')),seats);
-   const rows=[['GF','Maschinist'],...(group?[['Melder']]:[]),['ATF','ATM'],...(group?[['STF','STM']]:[]),['WTF','WTM']];
+   const rows=[['Maschinist','GF'],...(group?[['Melder']]:[]),['ATF','ATM'],...(group?[['STF','STM']]:[]),['WTF','WTM']];
    for(const roles of rows){
     const row=node('dl');
     row.className='portal-staffing-row';
