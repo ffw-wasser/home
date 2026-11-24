@@ -22,13 +22,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-code'){personalRequests++;return route.fulfill({json:{code:'FFW-CHECKIN:1:synthetic-floating-code'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('#portal-events .portal-event').waitFor();
- // Two-digit days and weekdays must remain inside separate cells at larger system text sizes.
+ // At enlarged text sizes, the week cells fit or give way to a full date.
  for(const width of [320,390,768])for(const scale of [150,200,250]){
   await portal.setViewportSize({width,height:1024});await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const problems=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{
+   const date=n.querySelector('.portal-calendar-single-day'),week=n.querySelector('.portal-calendar-week-grid');
+   if(getComputedStyle(week).display==='none'){
+    const label=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(n.querySelector('time').dateTime));
+    return date.offsetHeight>0&&date.textContent===label&&date.scrollWidth<=date.clientWidth+1?[]:['full date missing or clipped'];
+   }
    const cells=[...n.querySelectorAll('.portal-calendar-week-cell')];const old=cells.map(c=>c.querySelector('strong').textContent);cells.forEach((c,i)=>c.querySelector('strong').textContent=String(25+i));
    const failures=[];
-   for(const cell of cells){const bounds=cell.getBoundingClientRect();for(const text of cell.children){const range=document.createRange();range.selectNodeContents(text);const r=range.getBoundingClientRect();if(r.left<bounds.left-1||r.right>bounds.right+1||r.height>text.getBoundingClientRect().height+1)failures.push(text.textContent);}}
+   for(const cell of cells){const bounds=cell.getBoundingClientRect();for(const text of cell.children){const range=document.createRange();range.selectNodeContents(text);const r=range.getBoundingClientRect();if(r.left<bounds.left-1||r.right>bounds.right+1)failures.push(text.textContent);}}
    cells.forEach((c,i)=>c.querySelector('strong').textContent=old[i]);return failures;
   });assert.deepEqual(problems,[],'separate readable calendar days '+width+'/'+scale);
  }
@@ -58,6 +63,33 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   for(const card of await portal.locator('#portal-events .portal-event').all()){
    await card.evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}));
    assert.ok(await card.evaluate(n=>{const r=n.getBoundingClientRect(),m=document.getElementById('deckel-main').getBoundingClientRect();return r.top>=m.top-1&&r.bottom<=m.bottom;}),'later and leader cards fit '+JSON.stringify(viewport));
+  }
+ }
+ // Large type gets full-width details and reply rows, including at short phone heights.
+ for(const [width,height,scale] of [[320,568,200],[390,844,200],[430,932,250],[768,1024,250]]){
+  await portal.setViewportSize({width,height});
+  await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  for(const card of await portal.locator('#portal-events .portal-event').all()){
+   const layout=await card.evaluate(n=>{
+    const details=n.querySelector('.portal-event-details'),practical=n.querySelector('.portal-event-practical');
+    const replies=n.querySelector('.portal-reply-switch'),month=n.querySelector('.portal-month-tab'),badges=n.querySelector('.portal-event-badges');
+    const text=[n.querySelector('h3'),n.querySelector('.portal-overview-open span'),...n.querySelectorAll('.portal-event-meta > :last-child'),...replies.querySelectorAll('button')];
+    return {stacked:replies.getBoundingClientRect().top>=practical.getBoundingClientRect().bottom&&replies.clientWidth===details.clientWidth,
+     monthClear:month.getBoundingClientRect().bottom<=badges.getBoundingClientRect().top,
+     clothingVisible:n.querySelector('.portal-clothing-full').getClientRects().length>0,
+     overflow:[...[n,details].filter(el=>el.scrollWidth>el.clientWidth+1),...text.filter(el=>{
+      const bounds=el.getBoundingClientRect(),range=document.createRange();
+      range.selectNodeContents(el);
+      return el.scrollWidth>el.clientWidth+1||[...range.getClientRects()].some(r=>r.left<bounds.left-1||r.right>bounds.right+1);
+     })].map(el=>el.className||el.textContent)};
+   });
+   assert.deepEqual(layout,{stacked:true,monthClear:true,clothingVisible:true,overflow:[]},'room for enlarged text '+width+'/'+scale);
+   const overview=card.getByRole('button',{name:'Rückmeldungen ansehen'});
+   await overview.scrollIntoViewIfNeeded();
+   assert.ok(await overview.evaluate(n=>{
+    const button=n.getBoundingClientRect(),main=document.getElementById('deckel-main').getBoundingClientRect();
+    return button.top>=main.top-1&&button.bottom<=main.bottom+1;
+   }),'last action remains reachable by scrolling');
   }
  }
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.headerTop&&boxes.buttonBottom<=boxes.headerBottom+1&&boxes.buttonBottom<=boxes.mainTop,'integrated header action avoids covering appointments and navigation '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
