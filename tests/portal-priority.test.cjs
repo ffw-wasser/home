@@ -47,7 +47,7 @@ test('Nur der erste Termin erhält eine Überschrift, unsichere Antwort bleibt a
 });
 test('Kurze Beschriftung der Rückmeldeübersicht behält die Gruppenführer-Berechtigung',()=>{
  const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('details').length,0);
- f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').textContent,'Rückmeldungen ansehen');
+ f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').querySelector('span').textContent,'Rückmeldungen ansehen');
 });
 
 test('Nachweishinweis zeigt nur Handlungsbedarf und kennzeichnet einen nicht bestätigten Datenstand',()=>{
@@ -103,7 +103,7 @@ test('Nachweiskarten zeigen den Status in der Übersicht und die Frist beim Öff
 
 test('Terminkarte ordnet Thema vor Datum an und zeigt Ort und Kleidung kompakt',()=>{
  const f=fixture();f.c.paint({events:[{...event('test',Date.now()+60000),title:'Technische Hilfe',location:'GH Wasser',clothing:'Einsatz'}]});
- const info=f.events.querySelector('article').children[0];
+ const info=f.events.querySelector('article').querySelector('div');
  assert.equal(info.children[0].className,'portal-event-badges');assert.equal(info.children[1].tagName,'h3');assert.equal(info.children[1].textContent,'Technische Hilfe');assert.equal(info.children[2].className,'portal-event-date');
  const rows=info.querySelectorAll('p').filter(n=>n.className==='portal-event-meta');assert.deepEqual(rows.map(n=>n.children[1].children[0]?.textContent||n.children[1].textContent),['GH Wasser','Einsatzkleidung']);
 });
@@ -142,7 +142,7 @@ test('G26.2 reicht weiterhin nicht für Atemschutz; optionale G26.3 erzeugt bei 
 test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztägig',()=>{
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
- const when=f.events.querySelector('article').children[0].children[2];assert.match(when.children[0].children[0].children[0].textContent,/^Heute · /);assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
+ const when=f.events.querySelector('article').querySelector('div').children[2];assert.match(when.children[0].children[0].children[0].textContent,/^Heute · /);assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
 test('Heute richtet sich nach dem Berliner Kalendertag, auch über die UTC-Tagesgrenze',()=>{
@@ -198,11 +198,13 @@ test('Zusage wird allein durch Auswahl angezeigt; die Uhrzeit bleibt die Startze
 
 test('Wochenblatt zeigt wieder den Wochenzeitraum und hebt genau einen Termintag ohne Zusatzbeschriftung hervor',()=>{
  const {c}=fixture(),current=event('current',Date.parse('2026-11-24T15:30:00Z'));
+ c.Date=class extends Date{static now(){return Date.parse('2026-11-23T08:00Z');}};
  const others=[current,event('monday',Date.parse('2026-11-23T18:00:00Z')),event('saturday',Date.parse('2026-11-28T18:00:00Z'))];
  for(const status of ['open','yes','excused','maybe']){
   current.status=status;const {day}=c.weekView(current,others),heading=day.children[0],cells=day.children[1].children;
   assert.equal(heading.textContent,c.calendarWeek(current,others).heading);
   assert.equal(heading.dataset.compact,c.calendarWeek(current,others).compact);
+  assert.equal(day.children[2].textContent,'Dienstag, 24. November 2026');
   assert.equal(cells.filter(cell=>cell.className.includes('is-event-day')).length,1);
   assert.equal(cells[1].querySelector('strong').textContent,'24');
   assert.equal(cells[1].children.length,2);assert.equal(day.querySelectorAll('span').some(n=>n.className==='portal-calendar-event-marker'),false);
