@@ -22471,6 +22471,9 @@ g.PortalHydrants={schema,route};
   'CREATE TABLE IF NOT EXISTS portal_bonus_policy (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)',
   'CREATE TABLE IF NOT EXISTS portal_rules (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)',
   'CREATE TABLE IF NOT EXISTS portal_birthdays (member TEXT NOT NULL,year INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(member,year))',
+  'CREATE TABLE IF NOT EXISTS portal_checkin_windows (id TEXT PRIMARY KEY, source TEXT NOT NULL, type TEXT NOT NULL, expires_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS portal_checkin_windows_expires ON portal_checkin_windows(expires_at)',
+  "CREATE TABLE IF NOT EXISTS portal_checkin_requests (window TEXT NOT NULL REFERENCES portal_checkin_windows(id) ON DELETE CASCADE, member TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', PRIMARY KEY(window,member))",
   'CREATE TABLE IF NOT EXISTS portal_devices (id TEXT PRIMARY KEY)',
   'CREATE TABLE IF NOT EXISTS portal_roster (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portal_regulations (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL)',
@@ -22974,10 +22977,68 @@ g.PortalHydrants={schema,route};
   async function actor(env,data,auth,path){
   if(!ALIAS.test(data.alias||'')||!REV.test(data.revision||''))fail('Ungültiger Portalzugang.',400);
   const row=await env.DB.prepare('SELECT a.* FROM ledger_access a JOIN accounts c ON c.alias=a.alias AND c.revision=a.revision WHERE a.alias=? AND a.revision=?').bind(data.alias,data.revision).first();
-  if(!row)fail('Portalzugang wurde geändert. Bitte den persönlichen QR-Code erneut öffnen.',401);
+  if(!row)fail('Portalzugang wurde geändert. Bitte erneut in H₂O anmelden.',401);
    const identity=await g.WhatsAppPasskeys?.session(env,auth);
    if(identity){if(identity.record.alias!==data.alias||identity.record.revision!==data.revision)fail('Falsches Mitglied.',401);return identity.record;}
    fail('Bitte mit deinem H₂O-Passkey anmelden.',401);
+ }
+ const CHECKIN_LEASE=20000,CHECKIN_SLOT=60000,CHECKIN_RETENTION=300000;
+ const checkinWindow=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+ const checkinStates=new Set(['recorded','manual']);
+ const checkinMember=(window,member)=>hash('attendance-request-v1:'+window+':'+member);
+ const checkinEligible=(person,type)=>person&&person.fitnessTrainer!==true&&(type!=='Einsatz'||!person.ageDepartment)&&(type!=='Ausschuss Sitzung'||person.committeeMember);
+ function purgeCheckins(env){return env.DB.prepare('DELETE FROM portal_checkin_windows WHERE expires_at<=?').bind(Date.now()-CHECKIN_RETENTION).run();}
+ async function adminCheckin(action,data,env,source,roster){
+  const now=Date.now(),db=env.DB;
+  if(action==='checkin-open'){
+   if(!roster?.members.length)fail('Bitte zuerst die Mitglieder synchronisieren.',409);
+   if(typeof data.type!=='string'||!data.type||data.type.length>80)fail('Terminart fehlt.',400);
+   const window=crypto.randomUUID();
+   await db.prepare('INSERT INTO portal_checkin_windows(id,source,type,expires_at) VALUES(?,?,?,?)').bind(window,source,data.type,now+CHECKIN_LEASE).run();
+   return {window};
+  }
+  const {window}=data;
+  if(!checkinWindow.test(window||''))fail('Ungültiger Check-in.',400);
+  const receipts=data.receipts??[];
+  if(!Array.isArray(receipts)||receipts.length>20||receipts.some(r=>!r||!/^[A-Za-z0-9_-]{43}$/.test(r.member||'')||!checkinStates.has(r.state)))fail('Ungültige Check-in-Bestätigung.',400);
+  // Confirm locally saved rows even when the window has just closed or expired.
+  const receipt=({member,state})=>db.prepare("UPDATE portal_checkin_requests SET state=? WHERE window=? AND member=? AND state='pending' AND EXISTS(SELECT 1 FROM portal_checkin_windows WHERE id=? AND source=?)").bind(state,window,member,window,source);
+  if(action==='checkin-close'){
+   const close=db.prepare('UPDATE portal_checkin_windows SET expires_at=MIN(expires_at,?) WHERE id=? AND source=?').bind(now,window,source);
+   await db.batch([close,...receipts.map(receipt)]);
+   return {ok:true};
+  }
+  const renew=db.prepare('UPDATE portal_checkin_windows SET expires_at=MAX(expires_at,?) WHERE id=? AND source=? AND expires_at>?').bind(now+CHECKIN_LEASE,window,source,now);
+  const [active]=receipts.length?await db.batch([renew,...receipts.map(receipt)]):[await renew.run()];
+  if(!active.meta.changes)fail('Check-in beendet. Bitte einen neuen Code anzeigen.',410);
+  const rows=(await db.prepare("SELECT member,payload FROM portal_checkin_requests WHERE window=? AND state='pending' LIMIT 20").bind(window).all()).results;
+  const requests=await Promise.all(rows.map(async row=>{
+   const ticket=await L.open(env,row.payload,'attendance-request:'+window+':'+row.member);
+   const access=await db.prepare('SELECT a.alias FROM ledger_access a JOIN accounts c ON c.alias=a.alias AND c.revision=a.revision WHERE a.alias=? AND a.revision=?').bind(ticket.alias,ticket.revision).first();
+   return {member:row.member,memberId:access&&roster?.members.some(person=>person.id===ticket.memberId&&person.fitnessTrainer!==true)?ticket.memberId:null};
+  }));
+  const slot=String(Math.floor(now/CHECKIN_SLOT)),signature=await capability(env,window,slot,'attendance-window');
+  return {code:window+'.'+slot+'.'+signature,requests};
+ }
+ async function memberCheckin(action,data,env,source,record,person){
+  const now=Date.now(),db=env.DB;
+  if(!person)fail('Dieser Portalzugang ist nicht mehr freigegeben.',403);
+  if(action==='checkin-status'){
+   if(!checkinWindow.test(data.window||''))fail('Ungültiger Check-in.',400);
+   const member=await checkinMember(data.window,record.memberId);
+   const row=await db.prepare('SELECT r.state,w.expires_at FROM portal_checkin_requests r JOIN portal_checkin_windows w ON w.id=r.window WHERE r.window=? AND r.member=? AND w.source=?').bind(data.window,member,source).first();
+   return {state:!row||row.state==='pending'&&row.expires_at<=now?'closed':row.state};
+  }
+  const parsed=typeof data.code==='string'&&/^([\da-f-]{36})\.(\d{1,10})\.([\w-]{43})$/.exec(data.code);
+  if(!parsed||!checkinWindow.test(parsed[1]))fail('Bitte den QR-Code am Gerätehaus scannen.',400);
+  const [,window,slot,signature]=parsed,currentSlot=Math.floor(now/CHECKIN_SLOT);
+  if(![currentSlot,currentSlot-1].includes(Number(slot))||!equal(signature,await capability(env,window,slot,'attendance-window')))fail('QR-Code abgelaufen oder ungültig. Bitte den aktuellen Gerätehaus-Code scannen.',410);
+  const active=await db.prepare('SELECT type FROM portal_checkin_windows WHERE id=? AND source=? AND expires_at>?').bind(window,source,now).first();
+  if(!active)fail('Check-in beendet. Bitte den aktuellen Gerätehaus-Code scannen.',410);
+  if(!checkinEligible(person,active.type))return {window,state:'manual'};
+  const member=await checkinMember(window,record.memberId),payload=await L.seal(env,{memberId:record.memberId,alias:record.alias,revision:record.revision},'attendance-request:'+window+':'+member);
+  await db.prepare('INSERT OR IGNORE INTO portal_checkin_requests(window,member,payload) SELECT id,?,? FROM portal_checkin_windows WHERE id=? AND source=? AND expires_at>?').bind(member,payload,window,source,Date.now()).run();
+  return {window,...await memberCheckin('checkin-status',{window},env,source,record,person)};
  }
  // A widget receives a sealed, session-bound grant for at most three visible appointments.
  // It is not an identity session and cannot authorize list, administration or other APIs.
@@ -23108,7 +23169,7 @@ g.PortalHydrants={schema,route};
   }
  }
  async function scheduled(env){
-  await ready(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
+  await ready(env);await purgeCheckins(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
   await pruneFinishedEvents(env,cal);
   await env.DB.prepare('DELETE FROM portal_sends WHERE created_at<?').bind(Date.now()-30*DAY).run();
   await env.DB.prepare('DELETE FROM portal_replies WHERE updated_at<?').bind(Date.now()-400*DAY).run();
@@ -23183,21 +23244,9 @@ g.PortalHydrants={schema,route};
   }
   if(path.startsWith('/portal/hydrants/')||path.startsWith('/admin/portal/hydrants/'))return g.PortalHydrants.route(path,data,env,admin);
   const rosterRow=await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first(),roster=await open(env,rosterRow,'portal-roster');
-  if(path==='/portal/checkin-code'){
-   await assertMember(env,record);
-   const expiresAt=Date.now()+90000;
-   const sealed=await L.seal(env,{alias:record.alias,revision:record.revision,source:m.source,expiresAt},'attendance-checkin-v1');
-   return {code:'FFW-CHECKIN:1:'+btoa(sealed),expiresAt};
-  }
   if(path==='/admin/portal/subscriptions')return g.PortalCalendarSubscriptions.overview(env,roster,m.source);
-  if(path==='/admin/portal/checkin-resolve'){
-   if(typeof data.code!=='string'||data.code.length>4096||!data.code.startsWith('FFW-CHECKIN:1:'))fail('Kein gültiger Anwesenheitscode.',400);
-   let ticket;try{ticket=await L.open(env,atob(data.code.slice(14)),'attendance-checkin-v1');}catch{fail('Anwesenheitscode ungültig. Bitte neu öffnen.',400);}
-   if(!Number.isFinite(ticket.expiresAt)||ticket.expiresAt<=Date.now()||ticket.expiresAt>Date.now()+90000||ticket.source!==m.source)fail('Code abgelaufen. Bitte im Portal neu öffnen.',400);
-   const active=await assertAlias(env,ticket.alias,false);
-   if(!active||active.revision!==ticket.revision||!roster?.members.some(person=>person.id===active.memberId))fail('Mitgliedszugang nicht mehr freigegeben.',403);
-   return {memberId:active.memberId};
-  }
+  if(['/admin/portal/checkin-open','/admin/portal/checkin-poll','/admin/portal/checkin-close'].includes(path))return adminCheckin(path.split('/').pop(),data,env,m.source,roster);
+  if(path==='/portal/checkin-submit'||path==='/portal/checkin-status')return memberCheckin(path.split('/').pop(),data,env,m.source,record,roster?.members.find(person=>person.id===record.memberId));
   if(path.startsWith('/portal/theater/')||path.startsWith('/admin/portal/theater/'))return g.TheaterService.route(path,data,env,admin,record,roster);
   if(path==='/admin/portal/groups'){
    const current=await audienceGroups(env);
@@ -24076,7 +24125,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"e108ae0f82b8d3d7bf9db22eb6a9597c9c267436e9bf81d5add30c2dda27498d",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"417d984ff602fdff88ab9102ab1d8a8066fca35b7da39c8af9cf9705e1ef7b20",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

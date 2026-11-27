@@ -316,11 +316,43 @@ function saveQuickMemberStatus(id,status){
   updateSelection();updateProbeWorkflow();
   return true;
 }
+function attendanceEntry(member,status,time){
+  const operation=sessionType==="Einsatz";
+  return {
+    id:makeId(),date:today(),time,displayName:nameForTile(member),storedName:nameForStorage(member),
+    role:status==="Orga"?"Orga":sessionType==="Ausschuss Sitzung"&&status==="Anwesend"?"Ausschuss Sitzung":sessionType==="Unterricht"&&status==="Anwesend"?"Unterricht":"",
+    status:status==="Orga"?"Anwesend":status,sessionType,
+    sessionId:operation?"":ensureCurrentSessionId(),operationId:operation?currentOperationId:""
+  };
+}
+function recordQrAttendance(requests){
+  const time=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  const current=todayEntries(),added=[],selected=[];
+  const people=new Map(members.map(member=>[String(member.id),member]));
+  const receipts=requests.map(({member,memberId})=>{
+    const state={member,state:"manual"},person=people.get(memberId);
+    if(!person||person.fitnessTrainer===true||(sessionType==="Einsatz"&&person.ageDepartment)||(sessionType==="Ausschuss Sitzung"&&!person.committeeMember))return state;
+    const existing=current.find(entry=>entry.storedName===nameForStorage(person)||entry.displayName===nameForTile(person));
+    if(existing)return existing.status==="Anwesend"?{member,state:"recorded"}:state;
+    const pending=pendingMemberStatuses.get(person.id);
+    if(pending&&pending!=="Anwesend")return state;
+    const entry=attendanceEntry(person,"Anwesend",time);
+    added.push(entry);current.push(entry);selected.push(person.id);
+    return {member,state:"recorded"};
+  });
+  if(!added.length)return receipts;
+  entries.unshift(...added.reverse());
+  try{saveEntries();}catch(error){entries.splice(0,added.length);throw error;}
+  for(const id of selected){pendingMemberStatuses.delete(id);chosenMemberIds.delete(id);}
+  window.WorkflowUX?.clearSelectionUndo();
+  persistAttendanceDraft();renderMembers();renderEntries();updateSelection();updateProbeWorkflow();updatePrimaryAction();
+  return receipts;
+}
 function commitPendingMemberStatuses(){
   if(!pendingMemberStatuses.size)return false;
-  const time=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),isOperation=sessionType==="Einsatz";
+  const time=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
   let count=0;
-  pendingMemberStatuses.forEach((status,id)=>{const member=members.find(item=>item.id===id);if(!member||member.fitnessTrainer===true)return;entries.unshift({id:makeId(),date:today(),time,displayName:nameForTile(member),storedName:nameForStorage(member),role:status==="Orga"?"Orga":sessionType==="Ausschuss Sitzung"&&status==="Anwesend"?"Ausschuss Sitzung":sessionType==="Unterricht"&&status==="Anwesend"?"Unterricht":"",status:status==="Orga"?"Anwesend":status,sessionType,sessionId:isOperation?"":ensureCurrentSessionId(),operationId:isOperation?currentOperationId:""});count++;});
+  pendingMemberStatuses.forEach((status,id)=>{const member=members.find(item=>item.id===id);if(!member||member.fitnessTrainer===true)return;entries.unshift(attendanceEntry(member,status,time));count++;});
   saveEntries();window.WorkflowUX?.clearSelectionUndo();pendingMemberStatuses.clear();chosenMemberIds.clear();chosenMemberId="";
   renderMembers();renderEntries();renderAdmin();updateSelection();updateProbeWorkflow();updatePrimaryAction();
   const scrollToActiveDepartment=()=>{

@@ -1,25 +1,54 @@
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
-(async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage();await page.setContent('<button id="attendanceScanButton">Scan</button><section id="attendanceView"></section>');await page.evaluate(()=>{
- Object.assign(window,{currentOperationId:'',currentSessionId:'test-session',sessionType:'Allgemeine Probe',homeFlowStage:2,members:[{id:'test',firstName:'Anna',lastName:'Beispiel'}],entries:[],pendingMemberStatuses:new Map(),chosenMemberIds:new Set(),today:()=> '2026-10-24',nameForTile:()=> 'Anna Beispiel',nameForStorage:()=> 'Beispiel, Anna',todayEntries:()=>entries,ensureCurrentSessionId:()=>currentSessionId,makeId:()=> 'test-entry',oneDriveAdministrationReady:()=>true,saveEntries:()=>{},persistAttendanceDraft:()=>{},qaRenderMembers:0,renderMembers:()=>{window.qaRenderMembers++;},renderEntries:()=>{},updateSelection:()=>{},showToast:()=>{},PortalAdmin:{checkinContext:()=>({source:'synthetic',eventId:'test',replies:{replies:[{memberId:'test',status:'yes'}]}}),resolveCheckin:()=>new Promise(resolve=>{window.qaResolveCheckin=resolve;})},jsQR:()=>window.qaScanData?{data:window.qaScanData,location:{topLeftCorner:{x:8,y:8},topRightCorner:{x:56,y:8},bottomRightCorner:{x:56,y:56},bottomLeftCorner:{x:8,y:56}}}:null,qaScanData:null});
- const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;canvas.getContext('2d').fillRect(0,0,64,64);const stream=canvas.captureStream(10);setInterval(()=>canvas.getContext('2d').fillRect(0,0,64,64),100);Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>canvas.captureStream(10)}});
- });await page.addStyleTag({path:path.resolve('css/core/application.css')});await page.addScriptTag({path:path.resolve('js/features/attendance/qr-checkin.js')});await page.click('#attendanceScanButton');for(const width of [768,1024,1366]){await page.setViewportSize({width,height:900});assert.ok(await page.locator('.checkin-scanner-dialog').evaluate(n=>Math.abs(innerWidth-n.getBoundingClientRect().right-16)<2),'scanner is aligned near the right edge at '+width);}await page.setViewportSize({width:390,height:844});assert.ok(await page.locator('.checkin-scanner-dialog').evaluate(n=>{const r=n.getBoundingClientRect();return Math.abs(r.left-(innerWidth-r.right))<2;}),'phone scanner remains centered');await page.setViewportSize({width:1366,height:900});assert.equal(await page.locator('.checkin-camera').getAttribute('data-state'),'waiting');await page.evaluate(()=>qaScanData='unrelated-qr');await page.waitForFunction(()=>document.querySelector('.checkin-guide').dataset.state==='error');assert.equal(await page.locator('.checkin-success').isVisible(),false,'unrelated QR never shows a green confirmation');assert.equal(await page.evaluate(()=>typeof qaResolveCheckin),'undefined');await page.evaluate(()=>qaScanData='FFW-CHECKIN:1:synthetic-checkin');assert.equal(await page.getByRole('button',{name:'Ton an',exact:true}).getAttribute('aria-pressed'),'true');await page.getByRole('button',{name:'Ton an',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Ton aus',exact:true}).getAttribute('aria-pressed'),'false');await page.getByRole('button',{name:'Ton aus',exact:true}).click();await page.waitForFunction(()=>typeof qaResolveCheckin==='function');assert.equal(await page.locator('.checkin-guide').getAttribute('data-state'),'checking');assert.equal(await page.locator('.checkin-success').isVisible(),false,'no green tick before verification and save');await page.evaluate(()=>{qaResolveCheckin({memberId:'test'});PortalAdmin.resolveCheckin=async()=>({memberId:'test'});});await page.waitForFunction(()=>entries.length===1);assert.equal(await page.locator('.checkin-result').textContent(),'Anna Beispiel – anwesend ✓');assert.equal(await page.evaluate(()=>qaRenderMembers),1,'successful QR save refreshes the actual participant selection');assert.equal(await page.locator('.checkin-guide').getAttribute('data-state'),'success');assert.equal(await page.locator('.checkin-success').isVisible(),true,'large green tick follows confirmed attendance');assert.ok(await page.locator('.checkin-tracking polygon').getAttribute('points'));await page.screenshot({path:'/tmp/qr-scan-preview.png'});await page.locator('.checkin-success').waitFor({state:'hidden',timeout:2500});assert.equal(await page.evaluate(()=>entries.length),1);assert.equal(await page.locator('video').evaluate(n=>n.style.transform),'scaleX(-1)','front preview is mirrored');await page.getByRole('button',{name:'Kamera wechseln',exact:true}).click();await page.waitForFunction(()=>document.querySelector('video').style.transform==='none');await page.getByRole('button',{name:'Kamera wechseln',exact:true}).click();await page.waitForFunction(()=>document.querySelector('video').style.transform==='scaleX(-1)');await page.waitForFunction(()=>document.querySelector('.checkin-result').textContent.includes('bereits erfasst'));await page.getByText('Letzte Erfassung rückgängig').click();assert.equal(await page.evaluate(()=>qaRenderMembers),2,'undo refreshes the participant selection again');assert.equal(await page.evaluate(()=>entries.length),0);assert.equal(await page.locator('.checkin-success').isVisible(),false,'undo removes success tick');await page.waitForTimeout(600);assert.equal(await page.evaluate(()=>entries.length),0,'Undo stays undone while the same QR remains visible');await page.getByText('Fertig',{exact:true}).click();await page.waitForFunction(()=>document.querySelector('video').srcObject===null);for(const type of ['Sonderprobe','Unterricht','Ausschuss Sitzung','Einsatz']){
- await page.evaluate(type=>{sessionType=type;entries=[];members[0].committeeMember=true;},type);
- await page.click('#attendanceScanButton');await page.waitForFunction(()=>entries.length===1);const item=await page.evaluate(()=>entries[0]);assert.equal(item.sessionType,type);assert.equal(item.role,['Unterricht','Ausschuss Sitzung'].includes(type)?type:'');
- await page.getByText('Fertig',{exact:true}).click();await page.waitForFunction(()=>document.querySelector('video').srcObject===null);
- }
- // Personal QR remains physically portrait when the phone viewport rotates.
- const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'}),member=await mobile.newPage();const errors=[];member.on('pageerror',e=>errors.push(e.message));
- let codeCalls=0;await member.route('**/portal/checkin-code',route=>{codeCalls++;return route.fulfill({json:{code:'FFW-CHECKIN:1:synthetic-portrait-code'}});});
- await member.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><button id="memberCheckinButton">Am Gerätehaus einchecken</button><span id="identity-member">Anna Beispiel</span>');
- await member.evaluate(()=>{window.H2OIdentity={session:()=>({token:'synthetic',alias:'synthetic',revision:'test'})};const orientation=new EventTarget();orientation.angle=0;orientation.type='portrait-primary';Object.defineProperty(screen,'orientation',{configurable:true,value:orientation});window.qaOrientation=orientation;});
- await member.addStyleTag({path:path.resolve('css/features/deckel.css')});await member.addScriptTag({path:path.resolve('js/vendor/qrcode.js')});await member.addScriptTag({path:path.resolve('js/features/attendance/qr-checkin.js')});await member.click('#memberCheckinButton');await member.waitForFunction(()=>{const code=document.querySelector('.checkin-personal-code');return code?.width>0&&code.width===code.height;});
- const bounds=async()=>{assert.ok(await member.locator('.checkin-personal-dialog').evaluate(n=>{const r=n.getBoundingClientRect();return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;}),'personal code stays within the visible phone screen');};await bounds();
- for(const angle of [90,270]){await member.setViewportSize({width:844,height:390});await member.evaluate(angle=>{qaOrientation.angle=angle;qaOrientation.type='landscape-primary';qaOrientation.dispatchEvent(new Event('change'));},angle);await bounds();assert.equal(await member.locator('.checkin-personal-dialog').evaluate(n=>n.style.getPropertyValue('--checkin-code-turn')),angle===90?'-90deg':'90deg');const code=await member.locator('canvas').evaluate(n=>({width:n.width,height:n.height,data:Array.from(n.getContext('2d').getImageData(0,0,n.width,n.height).data)}));const decoded=require('jsqr')(new Uint8ClampedArray(code.data),code.width,code.height);assert.ok(decoded,'the completed QR canvas remains decodable after rotation');assert.equal(decoded.data,'FFW-CHECKIN:1:synthetic-portrait-code','rotation leaves the QR pixels and payload intact');}
- await member.screenshot({path:'/tmp/member-qr-landscape.png'});await member.setViewportSize({width:390,height:844});await member.evaluate(()=>{qaOrientation.angle=0;qaOrientation.type='portrait-primary';qaOrientation.dispatchEvent(new Event('change'));});await bounds();assert.equal(await member.locator('.checkin-personal-dialog').evaluate(n=>n.style.getPropertyValue('--checkin-code-turn')),'0deg');await member.getByRole('button',{name:'Fertig',exact:true}).click();await member.evaluate(()=>{qaOrientation.dispatchEvent(new Event('change'));dispatchEvent(new Event('resize'));});assert.equal(await member.locator('dialog').evaluate(n=>n.open),false);assert.equal(codeCalls,1,'rotation reuses the current short-lived code');await member.setViewportSize({width:844,height:390});await member.evaluate(()=>{Object.defineProperty(screen,'orientation',{configurable:true,value:undefined});Object.defineProperty(window,'orientation',{configurable:true,value:-90});});await member.click('#memberCheckinButton');await bounds();assert.equal(await member.locator('.checkin-personal-dialog').evaluate(n=>n.style.getPropertyValue('--checkin-code-turn')),'90deg','legacy phone orientation is supported');await member.getByRole('button',{name:'Fertig',exact:true}).click();assert.deepEqual(errors,[]);await mobile.close();
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const code='00000000-0000-4000-8000-000000000001.123.'+'x'.repeat(43);
+const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
+(async()=>{const browser=await chromium.launch({headless:true});try{
+ const page=await browser.newPage({viewport:{width:1024,height:850},serviceWorkers:'block'}),errors=[];
+ const root=path.resolve(__dirname,'..');
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url()),file=path.resolve(root,url.pathname.replace(/^\/home\//,''));
+  if(url.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
+  return route.abort();
+ });
+ await page.goto('https://ffw-wasser.github.io/home/index.html');
+ await page.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});
+ await page.locator('#appStartup').waitFor({state:'hidden'});
+ await page.evaluate(qrCode=>{
+  showView('attendanceView');
+  members=[{id:'qa-a',firstName:'Anna',lastName:'Beispiel'},{id:'qa-b',firstName:'Ben',lastName:'Muster'},{id:'qa-c',firstName:'Clara',lastName:'Muster'}];
+  entries=[];currentOperationId='';currentSessionId='qa-termin';sessionType='Unterricht';
+  pendingMemberStatuses.set('qa-b','Entschuldigt');
+  setHomeFlowStage(2);renderMembers();
+  oneDriveAdministrationReady=()=>true;saveEntries=()=>{};
+  window.qaReceipt=[];window.qaClosed=false;window.qaCameraCalls=0;
+  Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>{qaCameraCalls++;throw Error('unexpected camera');}}});
+  PortalAdmin.checkin=async(action,data)=>{
+   if(action==='open')return {window:'qa-window'};
+   if(action==='close'){qaClosed=true;return {ok:true};}
+   if(data.receipts.length)qaReceipt=data.receipts;
+   return {code:qrCode,requests:qaReceipt.length?[]:[{member:'receipt-a',memberId:'qa-a'},{member:'receipt-b',memberId:'qa-b'}]};
+  };
+ },code);
+ await page.locator('#attendanceQrButton').click();
+ const canvas=page.locator('#attendanceQrCode');await canvas.waitFor();
+ const pixels=await canvas.evaluate(c=>({size:c.width,data:[...c.getContext('2d').getImageData(0,0,c.width,c.height).data]}));
+ assert.equal(require('jsqr')(new Uint8ClampedArray(pixels.data),pixels.size,pixels.size).data,qrUrl);
+ assert.equal(await page.locator('video').count(),0);
+ assert.equal(await page.evaluate(()=>qaCameraCalls),0);
+ await page.waitForFunction(()=>qaReceipt.length===2);
+ const attendance=await page.evaluate(()=>entries.map(({status,role,sessionId})=>({status,role,sessionId})));
+ assert.deepEqual(attendance,[{status:'Anwesend',role:'Unterricht',sessionId:'qa-termin'}]);
+ assert.deepEqual(await page.evaluate(()=>qaReceipt),[{member:'receipt-a',state:'recorded'},{member:'receipt-b',state:'manual'}]);
+ assert.equal(await page.evaluate(()=>pendingMemberStatuses.get('qa-b')),'Entschuldigt');
+ await page.locator('#attendanceQrDialog button').click();await page.waitForFunction(()=>qaClosed);
+ await page.locator('[data-quick-member="qa-c"][data-quick-status="Anwesend"]').click();
+ await page.locator('#saveButton').click();
+ assert.equal(await page.evaluate(()=>entries.length),3);
+ assert.deepEqual(errors,[]);await page.close();
  // Real portal layout: the QR action stays in the header, away from appointment replies.
- const fs=require('node:fs'),root=path.resolve(__dirname,'..'),portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let personalRequests=0;portal.on('pageerror',e=>portalErrors.push(e.message));
+ const portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let submissions=0,statusReads=0;portal.on('pageerror',e=>portalErrors.push(e.message));
  const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false;
- await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-code'){personalRequests++;return route.fulfill({json:{code:'FFW-CHECKIN:1:synthetic-floating-code'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
+ await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('#portal-events .portal-event').waitFor();
  // At enlarged text sizes, the week cells fit or give way to a full date.
@@ -38,7 +67,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   });assert.deepEqual(problems,[],'separate readable calendar days '+width+'/'+scale);
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
- const launch=portal.locator('#memberCheckinButton');assert.equal(await launch.innerText(),'Check-in');const checkinSize=await launch.boundingBox();assert.ok(checkinSize.width>=85&&checkinSize.height>=60,'full-size Check-in retained');assert.equal(await launch.locator('.portal-icon-checkin').count(),1);assert.equal(await portal.locator('.deckel-header #refresh').count(),0);assert.equal(await launch.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(21, 94, 145)');assert.equal(await portal.locator('#portal-section #memberCheckinButton').count(),0,'no large action in the appointment list');assert.equal(personalRequests,0,'decorative icon does not load a personal code');
+ const launch=portal.locator('#memberCheckinButton');assert.equal(await launch.innerText(),'Check-in');const checkinSize=await launch.boundingBox();assert.ok(checkinSize.width>=85&&checkinSize.height>=60,'full-size Check-in retained');assert.equal(await launch.locator('.portal-icon-checkin').count(),1);assert.equal(await portal.locator('.deckel-header #refresh').count(),0);assert.equal(await launch.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(21, 94, 145)');assert.equal(await portal.locator('#portal-section #memberCheckinButton').count(),0,'no large action in the appointment list');assert.equal(submissions,0,'the header does not send a check-in');
  // A complete ordinary appointment, including every reply, fits above navigation.
  for(const status of ['open','yes','excused','maybe']){
   event.status=status;await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
@@ -93,6 +122,47 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   }
  }
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.headerTop&&boxes.buttonBottom<=boxes.headerBottom+1&&boxes.buttonBottom<=boxes.mainTop,'integrated header action avoids covering appointments and navigation '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
- await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:100,behavior:'instant'}));const previousScroll=await portal.locator('#deckel-main').evaluate(n=>n.scrollTop);await portal.getByRole('button',{name:'Check-in am Gerätehaus – QR-Code anzeigen',exact:true}).click();await portal.waitForFunction(()=>document.querySelector('.checkin-personal-code')?.width>0);assert.equal(personalRequests,1);await portal.getByRole('button',{name:'Fertig',exact:true}).click();assert.equal(await launch.isVisible(),true);assert.equal(await portal.locator('#deckel-main').evaluate(n=>n.scrollTop),previousScroll,'closing QR preserves appointment scroll position');assert.equal(await portal.locator('#portal-checkin-dock').count(),0);
- for(const target of ['account','portal-evidence','more-training','deckel-more','more-help']){await portal.evaluate(target=>DeckelMobile.jump(target),target);assert.equal(await launch.isVisible(),false,'QR action hidden outside appointments: '+target);}await portal.evaluate(()=>DeckelMobile.jump('portal-section'));assert.equal(await launch.isVisible(),true);await portal.evaluate(()=>H2OPortal.clear());assert.equal(await launch.isVisible(),false,'clearing personal access also hides the floating action');assert.deepEqual(portalErrors,[]);await portal.close();
- console.log('QR scan: Eintrag, Doppeleintragsschutz, Rückgängig und Kamerastopp geprüft.');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+ await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:100,behavior:'instant'}));const previousScroll=await portal.locator('#deckel-main').evaluate(n=>n.scrollTop);await portal.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const ctx=c.getContext('2d');ctx.fillRect(0,0,64,64);
+  setInterval(()=>ctx.fillRect(0,0,64,64),50);
+  Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async options=>{window.qaFacing=options.video.facingMode.ideal;return window.qaStream=c.captureStream(10);}}});
+  window.jsQR=()=>window.qaQr?{data:window.qaQr}:null;
+ });
+ await launch.click();const scanner=portal.locator('.portal-checkin-dialog');
+ await scanner.getByText('Halte die Kamera auf den QR-Code am Gerätehaus.').waitFor();
+ assert.equal(await portal.evaluate(()=>qaFacing),'environment','the original button opens the back camera directly');
+ await portal.evaluate(()=>window.qaQr='FFW-CHECKIN:1:retired');
+ await scanner.getByText('Bitte den QR-Code am Gerätehaus scannen.').waitFor();
+ assert.equal(submissions,0);
+ await portal.evaluate(url=>window.qaQr=url,qrUrl);
+ await scanner.getByText('Anwesenheit wird im Gerätehaus erfasst …').waitFor();
+ assert.equal(await portal.evaluate(()=>qaStream.getTracks()[0].readyState),'ended');
+ await scanner.getByText('Anwesenheit im Gerätehaus erfasst.').waitFor();
+ assert.equal(submissions,1);assert.equal(statusReads,1);
+ await scanner.getByRole('button',{name:'Schließen'}).click();assert.equal(await launch.isVisible(),true);assert.equal(await portal.locator('#deckel-main').evaluate(n=>n.scrollTop),previousScroll,'closing QR preserves appointment scroll position');
+ await portal.evaluate(url=>{history.replaceState(null,'',url);H2OCheckin.resume();},qrUrl);
+ await scanner.getByText('Anwesenheit im Gerätehaus erfasst.').waitFor();
+ assert.equal(await portal.evaluate(()=>location.hash),'');assert.equal(submissions,2);assert.equal(statusReads,2);
+ await scanner.getByRole('button',{name:'Schließen'}).click();
+
+ for(const target of ['account','portal-evidence','more-training','deckel-more','more-help']){await portal.evaluate(target=>DeckelMobile.jump(target),target);assert.equal(await launch.isVisible(),false,'QR action hidden outside appointments: '+target);}await portal.evaluate(()=>DeckelMobile.jump('portal-section'));assert.equal(await launch.isVisible(),true);await portal.evaluate(()=>H2OPortal.clear());assert.equal(await launch.isVisible(),false,'clearing personal access also hides the floating action');assert.deepEqual(portalErrors,[]);
+ // A link opened externally can wait for sign-in on a fresh page.
+ await portal.goto('about:blank');
+ await portal.goto(qrUrl);
+ await portal.locator('#h2oStartup').waitFor({state:'hidden'});
+ await portal.locator('#identity-message').getByText('Bitte für den Check-in am Gerätehaus anmelden.').waitFor();
+ assert.equal(await portal.evaluate(()=>location.hash),'');
+ assert.equal(submissions,2,'the link waits for an authenticated portal');
+ await portal.evaluate(async()=>{
+  const identity={version:1,alias:'synthetic',key:'a'.repeat(64),token:'synthetic-session'};
+  H2OIdentity.onboarding=()=>false;H2OIdentity.prepare=async()=>identity;
+  H2OIdentity.credentials=()=>identity;H2OIdentity.session=()=>identity;
+  DeckelLive.load=async()=>({});
+  DeckelCrypto.open=async()=>({balance:0,updatedAt:Date.now(),bookings:[],actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});
+  await DeckelReload({checkUpdate:false});
+ });
+ await scanner.getByText('Anwesenheit im Gerätehaus erfasst.').waitFor();
+ assert.equal(submissions,3);
+ assert.deepEqual(portalErrors,[]);await portal.close();
+ console.log('Gerätehaus-Code, Termineintrag, manuelle Erfassung, Rückkamera, normaler Kameralink und Portal-Layout geprüft.');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
