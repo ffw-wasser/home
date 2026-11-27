@@ -28,6 +28,14 @@ enum PortalLinks {
         return parts.scheme == "https" && parts.host == host && parts.port == nil &&
             parts.user == nil && parts.password == nil && ["/home/deckel.html", "/home/termin.html"].contains(parts.percentEncodedPath)
     }
+    static func permitsCamera(originScheme: String, originHost: String, originPort: Int,
+                              frameURL: URL?, currentURL: URL?, mainFrame: Bool) -> Bool {
+        guard mainFrame, host == "ffw-wasser.github.io", originScheme == "https",
+              originHost == host, [0, 443].contains(originPort),
+              let frameURL, let currentURL, trusted(frameURL), trusted(currentURL) else { return false }
+        return frameURL.path == home.path && currentURL.path == home.path
+    }
+
     // Calendar response links use a standalone browser page. Inside the native
     // container keep full portal navigation and its authenticated widget bridge.
     static func destination(_ url: URL) -> URL? {

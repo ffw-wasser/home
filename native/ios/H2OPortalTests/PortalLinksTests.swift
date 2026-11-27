@@ -15,6 +15,29 @@ final class PortalLinksTests: XCTestCase {
         let extra = URL(string: reel.absoluteString + "?next=external")!
         XCTAssertFalse(PortalLinks.opensRadioVideo(from: PortalLinks.home, to: extra, mainFrame: true, userInitiated: true))
     }
+    func testCameraIsLimitedToTheProductionPortalMainFrame() {
+        let portal = URL(string: "https://ffw-wasser.github.io/home/deckel.html")!
+        func permits(scheme: String = "https", host: String = "ffw-wasser.github.io", port: Int = 0,
+                     frame: URL? = nil, current: URL? = nil, mainFrame: Bool = true) -> Bool {
+            PortalLinks.permitsCamera(originScheme: scheme, originHost: host, originPort: port,
+                                      frameURL: frame ?? portal, currentURL: current ?? portal, mainFrame: mainFrame)
+        }
+        #if H2O_APP_REVIEW
+        XCTAssertFalse(permits())
+        XCTAssertFalse(permits(host: PortalLinks.host, frame: PortalLinks.home, current: PortalLinks.home))
+        #else
+        XCTAssertTrue(permits())
+        XCTAssertTrue(permits(port: 443, current: PortalLinks.terms))
+        #endif
+        XCTAssertFalse(permits(mainFrame: false))
+        XCTAssertFalse(permits(scheme: "http"))
+        XCTAssertFalse(permits(host: "ffw-wasser.github.io.example.org"))
+        XCTAssertFalse(permits(port: 444))
+        XCTAssertFalse(permits(frame: PortalLinks.review))
+        XCTAssertFalse(permits(current: PortalLinks.review))
+        XCTAssertFalse(permits(frame: URL(string: "https://ffw-wasser.github.io/home/termin.html")!))
+        XCTAssertFalse(permits(current: URL(string: "https://example.org/home/deckel.html")!))
+    }
     func testPublicPrivacyCanOpenExternallyWithoutReceivingMemberTokens() {
         XCTAssertTrue(PortalLinks.isPublicPrivacy(PortalLinks.privacy))
         XCTAssertFalse(PortalLinks.trusted(PortalLinks.privacy))

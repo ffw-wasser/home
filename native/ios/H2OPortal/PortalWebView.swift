@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 import UIKit
 import SafariServices
+import AVFoundation
 
 struct PortalWebView: UIViewRepresentable {
     @ObservedObject var model: PortalModel
@@ -83,6 +84,31 @@ struct PortalWebView: UIViewRepresentable {
                 return
             }
             NativePdfPresenter.show(body: message.body, webView: webView) { self.model.message = $0 }
+        }
+        func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                     decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {
+            func isPortalCamera() -> Bool {
+                type == .camera && webView === model.web && !model.review &&
+                    PortalLinks.permitsCamera(originScheme: origin.protocol, originHost: origin.host,
+                                              originPort: origin.port, frameURL: frame.request.url,
+                                              currentURL: webView.url, mainFrame: frame.isMainFrame)
+            }
+            guard isPortalCamera() else { decisionHandler(.deny); return }
+
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized:
+                decisionHandler(.grant)
+            case .notDetermined:
+                Task { @MainActor in
+                    let allowed = await AVCaptureDevice.requestAccess(for: .video)
+                    decisionHandler(allowed && isPortalCamera() ? .grant : .deny)
+                }
+            case .denied, .restricted:
+                decisionHandler(.deny)
+            @unknown default:
+                decisionHandler(.deny)
+            }
         }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard action.targetFrame?.isMainFrame != false else { decisionHandler(.allow); return }
