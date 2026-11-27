@@ -393,6 +393,6 @@
   const url=new URL(location.href);url.searchParams.set('event',id);history.replaceState(null,'',url.pathname+url.search+url.hash);deepLinkDone=false;
   g.DeckelMobile?.jump('portal-section');const target=document.getElementById('portal-event-'+id);if(target){target.scrollIntoView({block:'center'});deepLinkDone=true;}
  }
- g.H2OPortal={openEvent,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ g.H2OPortal={openEvent,canCheckIn:()=>Boolean(access&&latestResult)&&latestResult.fitnessTrainer!==true,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);
 

@@ -77,8 +77,20 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>showView('settingsStatisticsView'));await page.locator('#fitnessStatistics').waitFor();await page.getByRole('button',{name:'Fitnessstatistik laden (Verwaltung)',exact:true}).click();await page.locator('#fitnessStatistics table').waitFor();assert.match(await page.locator('#fitnessStatistics').innerText(),/Ohne Rückmeldung/);await capture('geraetehaus-fitness-statistik',page.locator('#fitnessStatistics'));
   for(const width of [320,390,768,1024]){await page.setViewportSize({width,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Fitness statistics fit '+width);}
   await page.evaluate(()=>lockAdministration());assert.equal(await page.locator('#fitnessStatistics').innerText(),'');const trainerAccount=f.people[1],token='t'.repeat(43),now=Date.now();f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(require('node:crypto').createHash('sha256').update('portal-session:'+token).digest('base64url'),trainerAccount.alias,trainerAccount.revision,'fixture-'+trainerAccount.alias,now,now+86400000);
-  await page.addInitScript(session=>{localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(session));localStorage.setItem('h2o-portal-identity-mode','1');},{scope:'portal',alias:trainerAccount.alias,revision:trainerAccount.revision,token,expiresAt:now+86400000});await page.setViewportSize({width:390,height:844});await page.goto('https://ffw-wasser.github.io/home/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.locator('#portal-events .portal-event').waitFor();
-  assert.equal(await page.locator('[data-portal-tile=portal-evidence]').isVisible(),false);assert.equal(await page.locator('#memberCheckinButton').isVisible(),false);
+  await page.addInitScript(session=>{
+    localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(session));
+    localStorage.setItem('h2o-portal-identity-mode','1');
+    window.checkinWasShown=false;
+    new MutationObserver(records=>{
+      if(records.some(record=>record.type==='attributes'&&record.target.id==='memberCheckinButton'&&record.oldValue===null)||
+        document.getElementById('memberCheckinButton')?.hidden===false)window.checkinWasShown=true;
+    }).observe(document,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['hidden']});
+  },{scope:'portal',alias:trainerAccount.alias,revision:trainerAccount.revision,token,expiresAt:now+86400000});await page.setViewportSize({width:390,height:844});await page.goto('https://ffw-wasser.github.io/home/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.locator('#portal-events .portal-event').waitFor();
+  assert.equal(await page.locator('[data-portal-tile=portal-evidence]').isVisible(),false);
+  const checkin=page.locator('#memberCheckinButton');
+  assert.equal(await checkin.isVisible(),false);
+  await page.evaluate(()=>{DeckelMobile.jump('deckel-more');DeckelMobile.jump('portal-section');});
+  assert.equal(await page.evaluate(()=>checkinWasShown),false,'the guest Check-in button stays hidden at startup and after changing views');
   const fitnessCard=page.locator('#portal-events .portal-event');
   const participation=fitnessCard.locator('.portal-fitness-participation');
   assert.equal(await participation.locator('strong').textContent(),'Noch 6 Zusagen nötig');
