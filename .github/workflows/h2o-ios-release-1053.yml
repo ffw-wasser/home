@@ -1,0 +1,86 @@
+name: H2O iOS 1053 - TestFlight upload
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/h2o-ios-release-1053.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify-build-number:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify this release uses iOS version 1.0.4 build 1053
+        run: |
+          grep -Eq '^    CURRENT_PROJECT_VERSION: 1053$' native/ios/project.yml
+          grep -Fxq "    MARKETING_VERSION: '1.0.4'" native/ios/project.yml
+  upload-member-build:
+    needs: verify-build-number
+    uses: ./.github/workflows/h2o-ios-member-pilot.yml
+    with:
+      upload_to_testflight: true
+    secrets: inherit
+  verify-testflight:
+    needs: upload-member-build
+    runs-on: ubuntu-latest
+    environment: apple-testflight-review
+    timeout-minutes: 18
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify Apple processing and internal testing status for build 1053
+        env:
+          API_KEY_BASE64: ${{ secrets.H2O_APPSTORE_API_KEY_BASE64 }}
+          API_KEY_ID: ${{ secrets.H2O_APPSTORE_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.H2O_APPSTORE_ISSUER_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import { createPrivateKey, sign } from 'node:crypto';
+          import { setTimeout } from 'node:timers/promises';
+          const { API_KEY_BASE64, API_KEY_ID, API_ISSUER_ID } = process.env;
+          const key = createPrivateKey(Buffer.from(API_KEY_BASE64, 'base64'));
+          const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+          const header = encode({ alg: 'ES256', kid: API_KEY_ID, typ: 'JWT' });
+          const url = new URL('https://api.appstoreconnect.apple.com/v1/builds');
+          url.search = new URLSearchParams({
+            'filter[app]': '6827442639',
+            'filter[version]': '1053',
+            'fields[builds]': 'version,processingState,expired,buildBetaDetail',
+            'fields[buildBetaDetails]': 'internalBuildState',
+            include: 'buildBetaDetail',
+          });
+          for (let attempt = 0; attempt < 30; attempt++) {
+            const now = Math.floor(Date.now() / 1000);
+            const claims = encode({ iss: API_ISSUER_ID, iat: now, exp: now + 120, aud: 'appstoreconnect-v1' });
+            const unsigned = header + '.' + claims;
+            const signature = sign('sha256', Buffer.from(unsigned), { key, dsaEncoding: 'ieee-p1363' });
+            const response = await fetch(url, {
+              headers: { Authorization: 'Bearer ' + unsigned + '.' + signature.toString('base64url') },
+              redirect: 'error', signal: AbortSignal.timeout(15000),
+            });
+            if (response.status === 429 || response.status >= 500) {
+              console.log('App Store Connect returned HTTP ' + response.status + ', retrying.');
+            } else {
+              if (!response.ok) throw new Error('App Store Connect returned HTTP ' + response.status);
+              const result = await response.json();
+              const build = result.data.find(item => item.attributes.version === '1053');
+              const detail = result.included?.find(item => item.id === build?.relationships?.buildBetaDetail?.data?.id &&
+                item.type === 'buildBetaDetails');
+              const processing = build?.attributes.processingState ?? 'NOT_VISIBLE';
+              const internal = detail?.attributes.internalBuildState ?? 'UNAVAILABLE';
+              console.log('Build 1053 processing=' + processing + ' internal=' + internal);
+              if (['FAILED', 'INVALID'].includes(processing) || build?.attributes.expired) {
+                throw new Error('Apple rejected or expired the build.');
+              }
+              if (processing === 'VALID' && internal === 'IN_BETA_TESTING') process.exit(0);
+            }
+            if (attempt < 29) await setTimeout(30000);
+          }
+          throw new Error('Internal TestFlight availability has not been confirmed for build 1053.');
+          JS
