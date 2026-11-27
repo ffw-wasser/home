@@ -127,9 +127,15 @@ auswählen und Zugangseinrichtung freigeben. Der persönliche QR und Freigabecod
 verwenden das bestehende serverseitig autorisierte Einmalticket (30 Minuten). Mit der
 normalen Handykamera außerhalb der App scannen und den Link öffnen. Der QR wird lokal
 erzeugt und bei Mitgliederwechsel, Sperren und Ablauf gelöscht. Keine E-Mail-Einladung.
-Bestehende Zugänge auf weiteren Geräten direkt anmelden. Der native Scanner und seine
-Kameraberechtigung bleiben entfernt. Installation und persönliche Freigabe sind getrennt.
-Der Anwesenheits-QR am Gerätehaus hat einen anderen Zweck und bleibt erhalten.
+Bestehende Zugänge auf weiteren Geräten direkt anmelden. Installation und persönliche
+Freigabe sind getrennt.
+
+Für den QR-Check-in öffnet die iPhone-App die Kamera über „Check-in“ im Portal.
+Die erste Freigabe erfolgt im iOS-Dialog für H₂O Portal. In „Einstellungen → Datenschutz
+& Sicherheit → Kamera“ lässt sich die Erlaubnis ändern. Mit erteilter iOS-Freigabe
+verwendet die App die Kamera ohne erneuten Website-Dialog auf der echten H₂O-Portalseite.
+Für die Geräteprüfung die App nach erteilter Freigabe schließen, neu öffnen und erneut
+scannen. Danach den Kamerazugriff in iOS widerrufen und den Scanner erneut öffnen.
 
 Für weitere Mitglieder wird jetzt kein TestFlight-Link eingerichtet. Nach der
 späteren Apple-Freigabe kann ein App-Store-Link geteilt werden; eine nicht gelistete
