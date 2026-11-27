@@ -51,9 +51,13 @@
     "width": 1366,
     "height": 900
   },
-  "h2o-qr-hochformat": {
-    "width": 844,
-    "height": 390
+  "h2o-checkin-scanner": {
+    "width": 348,
+    "height": 480
+  },
+  "geraetehaus-checkin-qr": {
+    "width": 480,
+    "height": 648
   },
   "geraetehaus-fortsetzen": {
     "width": 1366,

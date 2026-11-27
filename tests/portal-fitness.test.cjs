@@ -19,7 +19,7 @@ test('Fitnessrolle: eigene Termine/Rückmeldungen/Erinnerungen, keine Feuerwehr-
  const list=await f.call('list',{},trainer);assert.equal(list.status,200);assert.equal(list.value.fitnessTrainer,true);assert.equal(list.value.leader,false);assert.equal(list.value.events[0].canManage,true);assert.equal(list.value.events[0].attendanceType,'Fitness');
  assert.equal((await f.call('overview',{eventId:f.event.id},trainer)).status,200);
  assert.equal((await f.call('remind',{eventId:f.event.id,requestId:'fitness-remind-1'},trainer)).status,200);
- for(const path of ['gf-breathing','evidence','evidence/report','regulations','regulations/pdf','contacts','hydrants/list','checkin-code','fitness-statistics','groups'])assert.equal((await f.call(path,{},trainer)).status,403,path);
+ for(const path of ['gf-breathing','evidence','evidence/report','regulations','regulations/pdf','contacts','hydrants/list','checkin-submit','checkin-status','fitness-statistics','groups'])assert.equal((await f.call(path,{},trainer)).status,403,path);
  assert.equal((await f.call('fitness-statistics',{year:new Date(f.start).getUTCFullYear()},trainer)).status,403);
  assert.notEqual((await f.call('overview',{eventId:f.event.id},f.people[2])).status,200);
  const year=(await f.call('year',{year:new Date(f.start).getUTCFullYear()},trainer)).value;assert.equal(year.events.length,1);assert.equal(year.events[0].attendanceType,'Fitness');

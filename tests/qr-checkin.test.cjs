@@ -1,17 +1,75 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {fixture}=require('./helpers/portal-fixture.cjs');
-test('Anwesenheitscode: verschlüsselt, nur Administration löst auf, Ablauf und Sperre',async()=>{
- const f=await fixture();const issued=await f.call('checkin-code');assert.equal(issued.status,200,JSON.stringify(issued.value));const {code}=issued.value;
- assert.ok(code.startsWith('FFW-CHECKIN:1:'));assert.ok(!code.includes(f.people[0].memberId));
- assert.equal((await f.call('checkin-resolve',{code})).status,404);
- const resolved=await f.call('checkin-resolve',{code},null,true);assert.equal(resolved.status,200,JSON.stringify(resolved.value));assert.equal(resolved.value.memberId,f.people[0].memberId);
- assert.equal((await f.call('checkin-resolve',{code:code.slice(0,-4)+'AAAA'},null,true)).status,400);
- f.clock.now+=91000;assert.equal((await f.call('checkin-resolve',{code},null,true)).status,400);
- const next=(await f.call('checkin-code')).value.code;
- f.sql.prepare('DELETE FROM ledger_access WHERE alias=?').run(f.people[0].alias);
- assert.equal((await f.call('checkin-resolve',{code:next},null,true)).status,401);
-});
 
-test('Persönlicher verschlüsselter Code wird vom iPad-Decoder als QR erkannt',async()=>{
- const fs=require('node:fs'),vm=require('node:vm'),jsQR=require('jsqr'),context=vm.createContext({});vm.runInContext(fs.readFileSync('js/vendor/qrcode.js','utf8'),context);const f=await fixture(),code=(await f.call('checkin-code')).value.code,qr=context.qrcode(0,'M');qr.addData(code);qr.make();const count=qr.getModuleCount(),unit=4,size=(count+8)*unit,pixels=new Uint8ClampedArray(size*size*4).fill(255);for(let r=0;r<count;r++)for(let c=0;c<count;c++)if(qr.isDark(r,c))for(let y=0;y<unit;y++)for(let x=0;x<unit;x++){const i=(((r+4)*unit+y)*size+(c+4)*unit+x)*4;pixels[i]=pixels[i+1]=pixels[i+2]=0;}assert.equal(jsQR(pixels,size,size).data,code);
+const admin=(f,path,data)=>f.call('checkin-'+path,data,null,true);
+async function open(f,type='Allgemeine Probe'){
+ const issued=await admin(f,'open',{type});
+ assert.equal(issued.status,200,JSON.stringify(issued.value));
+ const {window}=issued.value;
+ const poll=await admin(f,'poll',{window});
+ assert.equal(poll.status,200,JSON.stringify(poll.value));
+ return {window,code:poll.value.code};
+}
+test('Gerätehaus-Code: serverseitige Anmeldung, Quellschutz, Einmalerfassung und Bestätigung',async()=>{
+ const f=await fixture();
+ assert.equal((await f.call('checkin-open',{type:'Unterricht'})).status,404);
+ assert.equal((await admin(f,'open',{type:'Unterricht',source:'other-source'})).status,409);
+ assert.equal((await f.call('checkin-code')).status,404);
+ assert.equal((await admin(f,'resolve',{code:'FFW-CHECKIN:1:retired'})).status,404);
+ const {window,code}=await open(f);
+ assert.match(code,/^[a-f\d-]{36}\.\d+\.[\w-]{43}$/);
+ assert.ok(!code.includes(f.people[0].memberId));
+ assert.equal((await f.call('checkin-submit',{code:'FFW-CHECKIN:1:retired'})).status,400);
+ assert.equal((await f.call('checkin-submit',{code:code.slice(0,-1)+(code.endsWith('A')?'B':'A')})).status,410);
+ assert.deepEqual((await f.call('checkin-submit',{code})).value,{window,state:'pending'});
+ assert.deepEqual((await f.call('checkin-submit',{code})).value,{window,state:'pending'});
+ assert.deepEqual((await f.call('checkin-status',{window},f.people[1])).value,{state:'closed'});
+ const pending=(await admin(f,'poll',{window})).value.requests;
+ assert.equal(pending.length,1);
+ assert.equal(pending[0].memberId,f.people[0].memberId);
+ const receipts=[{member:pending[0].member,state:'recorded'}];
+ assert.equal((await admin(f,'poll',{window,receipts})).value.requests.length,0);
+ assert.deepEqual((await f.call('checkin-status',{window})).value,{state:'recorded'});
+ assert.deepEqual((await f.call('checkin-submit',{code})).value,{window,state:'recorded'});
+ const another=await open(f);
+ assert.deepEqual((await admin(f,'poll',{window:another.window})).value.requests,[]);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS count FROM portal_replies').get().count,0,'RSVPs stay independent');
+});
+test('QR-Wechsel, Ablauf, Dialogschluss und kurzzeitige Bestätigungen',async()=>{
+ const f=await fixture({now:Date.parse('2026-11-27T18:29:50Z')});
+ const {window,code}=await open(f);
+ f.clock.now+=10000;
+ const rotated=await admin(f,'poll',{window});
+ assert.notEqual(rotated.value.code,code);
+ assert.equal((await f.call('checkin-submit',{code})).value.state,'pending','the previous QR can finish a browser sign-in');
+ const {requests}= (await admin(f,'poll',{window})).value;
+ await admin(f,'close',{window,receipts:requests.map(r=>({member:r.member,state:'recorded'}))});
+ assert.equal((await f.call('checkin-submit',{code:rotated.value.code},f.people[1])).status,410);
+ assert.equal((await admin(f,'poll',{window})).status,410);
+ assert.equal((await f.call('checkin-status',{window})).value.state,'recorded');
+ const next=await open(f);
+ assert.equal((await f.call('checkin-submit',{code:next.code})).value.state,'pending');
+ f.clock.now+=20000;
+ assert.equal((await f.call('checkin-status',{window:next.window})).value.state,'closed');
+ assert.equal((await f.call('checkin-submit',{code:next.code})).status,410);
+ f.clock.now+=300001;
+ await f.c.PortalService.scheduled(f.env);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS count FROM portal_checkin_requests').get().count,0);
+});
+test('Rollen und Sperren beim Gerätehaus-Check-in',async()=>{
+ const f=await fixture();
+ const [first,second,guest]=f.people;
+ assert.equal((await f.call('roster',{members:f.people.map((p,i)=>({id:p.memberId,name:'Testperson '+i,leader:false,fitnessTrainer:p===guest,ageDepartment:p===second,committeeMember:p===first}))},null,true)).status,200);
+ const {window,code}=await open(f,'Einsatz');
+ assert.equal((await f.call('checkin-submit',{code},guest)).status,403);
+ assert.equal((await f.call('checkin-submit',{code},second)).value.state,'manual');
+ assert.equal((await f.call('checkin-submit',{code},first)).value.state,'pending');
+ f.sql.prepare('DELETE FROM ledger_access WHERE alias=?').run(first.alias);
+ assert.equal((await f.call('checkin-status',{window},first)).status,401);
+ assert.equal((await admin(f,'poll',{window})).value.requests[0].memberId,null);
+ const committee=await open(f,'Ausschuss Sitzung');
+ assert.equal((await f.call('checkin-submit',{code:committee.code},second)).value.state,'manual');
+ const loggedOut=await fixture({authenticated:false});
+ const codeForUnauthenticated=(await open(loggedOut)).code;
+ assert.equal((await loggedOut.call('checkin-submit',{code:codeForUnauthenticated})).status,401);
 });

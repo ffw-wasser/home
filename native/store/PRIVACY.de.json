@@ -1,6 +1,6 @@
 {
   "title": "Datenschutz · H₂O Portal und Gerätehaus-Anwendung",
-  "updated": "13. November 2026",
+  "updated": "27. November 2026",
   "sections": [
     {
       "title": "Verantwortlicher und Kontakt",
@@ -38,6 +38,12 @@
         "Berichte und Anlagen: Thema und Text des Berichts, Termin- oder Einsatznummer, Einsatzart, Einsatzort, Einsatzleitung, Alarmierung, Einsatzzeiten, eingesetzte Personen, Fahrzeuge, Geräte und Mittel; soweit eingetragen auch betroffene Personen und deren Anschrift, Lage, Maßnahmen, beteiligte Stellen sowie hinzugefügte Fotos, Dokumente und Unterschriften.",
         "Gemeinsame Dateien und Berichte liegen verschlüsselt in Cloudflare R2; Stammdaten und Anwesenheiten liegen verschlüsselt in Cloudflare D1. Der Zugriff benötigt einen eigenen, serverseitig geprüften und sperrbaren Verwaltungsgerätezugang. Die lokale Anwendung enthält außerdem Einstellungen, laufende Eingaben und Sicherungspunkte. Verwaltungs- und Führungskräfte erhalten die für ihre Aufgaben freigegebenen Angaben.",
         "Die freiwillige G26-Einwilligung im folgenden Abschnitt betrifft die zusätzliche Nutzung im persönlichen Portal und der GF-Übersicht. Unabhängig geführte Verwaltungsunterlagen werden dadurch weder freigegeben noch gelöscht. Fragen zu diesen Unterlagen und zur Beendigung der Mitgliedschaft klärt die Feuerwehrverwaltung."
+      ]
+    },
+    {
+      "title": "QR-Check-in im Gerätehaus",
+      "paragraphs": [
+        "Der wechselnde QR-Code öffnet den Check-in für eine laufende Anwesenheitserfassung. Kamerabilder des H₂O Scanners bleiben auf dem Handy. Der Portaldienst ordnet die Anfrage dem angemeldeten Mitglied zu und übermittelt sie an die Gerätehaus-Anwendung. Die Anfrage und ihr Bestätigungsstatus werden verschlüsselt beziehungsweise über eine abgeleitete Kennung verarbeitet und nach Ende der Erfassung innerhalb weniger Minuten gelöscht. Übernommene Anwesenheit wird wie manuell erfasste Anwesenheit in der Gerätehaus-Anwendung gespeichert."
       ]
     },
     {
