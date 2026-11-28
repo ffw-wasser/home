@@ -42,7 +42,7 @@ const root=path.resolve(__dirname,'..');
  const ready=(await f.call('list',{},null,true)).value,job={event:ready.events[0].id},priorCopies=0,card=page.locator('#portal-event-'+job.event);
  const responsePage=await page.context().newPage(),link=await page.evaluate(id=>CalendarPresentation.responseLink(id),job.event);await responsePage.goto(link);await responsePage.locator('#chosen').waitFor({state:'visible'});assert.equal(await responsePage.locator('#chosen [data-reply]:enabled').count(),3,'answers are immediately available without administrative request');
  await responsePage.reload();await responsePage.locator('#chosen [data-reply="yes"]:enabled').waitFor();await responsePage.locator('#chosen [data-reply="yes"]').click();await responsePage.getByText('✓ Gespeichert!',{exact:true}).waitFor();await responsePage.reload();await responsePage.locator('#chosen').waitFor({state:'visible'});assert.equal(await responsePage.locator('#chosen [data-reply="yes"]').getAttribute('aria-pressed'),'true');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_calendar_invites').get().n,priorCopies,'answering from the subscription link creates no calendar copy');await responsePage.close();
- await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.waitForFunction(id=>document.getElementById('portal-event-'+id)?.dataset.status==='yes',job.event);await card.locator('.portal-event-date').click();assert.equal(await page.getByRole('link',{name:'Termin übernehmen – Kalenderdatei öffnen',exact:true}).count(),0);await page.getByRole('button',{name:'Schließen',exact:true}).click();
+ await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.waitForFunction(id=>document.getElementById('portal-event-'+id)?.dataset.status==='yes',job.event);await page.locator('.portal-agenda-summary').first().click();await card.locator('.portal-event-date').click();assert.equal(await page.getByRole('link',{name:'Termin übernehmen – Kalenderdatei öffnen',exact:true}).count(),0);await page.getByRole('button',{name:'Schließen',exact:true}).click();
  for(const [answer,background,ink] of [['excused','rgb(244, 197, 66)','rgb(102, 80, 6)'],['maybe','rgb(232, 117, 36)','rgb(122, 53, 8)'],['yes','rgb(40, 125, 73)','rgb(23, 86, 49)']]){
   const button=card.locator('button[data-reply="'+answer+'"]');await button.click();await page.waitForFunction(({id,answer})=>document.getElementById('portal-event-'+id)?.dataset.status===answer,{id:job.event,answer});
   assert.deepEqual(await button.evaluate(n=>({background:getComputedStyle(n,"::before").backgroundColor,ink:getComputedStyle(n).color})),{background,ink},'Status colors match Apple and Android widgets: '+answer);
@@ -166,7 +166,8 @@ const root=path.resolve(__dirname,'..');
   await page.route('**/portal/list',route=>route.fulfill({json:{...list,events:list.events.map((event,index)=>index===0?{...event,observerOnly:true,canReply:false,canManage:false,status:'open'}:event),leader:false}}));
   await page.setViewportSize({width:390,height:780});await page.reload();
   const observer=page.locator('.portal-event-observer').first();
-  await observer.getByRole('img',{name:'Nur zur Information'}).waitFor();
+  const observerSummary=page.locator('.portal-agenda-entry').filter({has:observer}).locator('summary').first();
+  await observerSummary.getByText('Nur zur Information',{exact:true}).waitFor();
   assert.equal(await observer.locator('[data-reply]').count(),0);
   assert.equal(await observer.evaluate(node=>getComputedStyle(node).borderTopColor),'rgb(130, 188, 231)');
   assert.equal(await observer.locator('.portal-month-tab').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(130, 188, 231)');

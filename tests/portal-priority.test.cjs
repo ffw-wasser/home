@@ -3,7 +3,7 @@ const source=fs.readFileSync('js/features/portal/portal-member.js','utf8');
 class Node{
  constructor(tag='div',text=''){this.tagName=tag;this.textContent=text;this.children=[];this.dataset={};this.open=false;this.hidden=false;}
  get childElementCount(){return this.children.length;}
- append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}
+ append(...nodes){for(const node of nodes)node.parentElement=this;this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){(this.attributes??={})[name]=value;}focus(){this.focused=true;}scrollIntoView(){this.scrolled=true;}
  querySelectorAll(tag){return this.children.flatMap(n=>[...(n.tagName===tag?[n]:[]),...n.querySelectorAll(tag)]);}
  querySelector(tag){return this.querySelectorAll(tag)[0];}
@@ -20,11 +20,11 @@ function fixture(search=''){
 const event=(id,start,status='open')=>({id,title:'Testtermin '+id,start,end:start+60000,status,sessionType:'Sonderprobe'});
 test('Alle Termine bleiben unabhängig von der Antwort chronologisch; abgelaufene entfallen',()=>{
  const {c}=fixture(),now=Date.now(),list=[event('yes',now+30000,'yes'),event('later',now+50000),event('next',now+10000,'excused'),event('open',now+40000),event('old',now-90000)];
- const sections=c.eventSections(list,now);assert.equal(sections.next.id,'next');assert.deepEqual(Array.from(sections.ordered,e=>e.id),['next','yes','open','later']);assert.equal(list[0].id,'yes');
+ const sections=c.eventSections(list,now);assert.equal(sections[0].id,'next');assert.deepEqual(Array.from(sections,e=>e.id),['next','yes','open','later']);assert.equal(list[0].id,'yes');
 });
 test('Zusage, Entschuldigung und erneutes Antippen verschieben oder verstecken keine Karte',()=>{
  const f=fixture(),now=Date.now(),result={events:[event('next',now+10000),event('reply',now+20000),event('later',now+30000)]};
- for(const answer of ['open','yes','excused','maybe','open']){result.events[1].status=answer;f.c.paint(result);const cards=f.events.querySelectorAll('article');assert.deepEqual(cards.map(c=>c.id),['portal-event-next','portal-event-reply','portal-event-later']);assert.equal(cards[1].dataset.status,answer);assert.equal(f.events.querySelectorAll('details').length,0);assert.equal(f.events.children[0].className,'portal-first-event');assert.equal(cards[1].querySelectorAll('button').filter(b=>b.dataset.reply).length,3);}
+ for(const answer of ['open','yes','excused','maybe','open']){result.events[1].status=answer;f.c.paint(result);const cards=f.events.querySelectorAll('article');assert.deepEqual(cards.map(c=>c.id),['portal-event-next','portal-event-reply','portal-event-later']);assert.equal(cards[1].dataset.status,answer);assert.equal(f.events.querySelectorAll('details').length,3);assert.equal(cards[1].parentElement.open,false);assert.equal(cards[1].querySelectorAll('button').filter(b=>b.dataset.reply).length,3);}
 });
 test('Erneutes Tippen nimmt nur die ausgewählte Antwort zurück und bietet keine eigene Zurücknehmen-Taste',()=>{
  const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];f.c.reply=(ev,value)=>writes.push([ev.id,value]);
@@ -38,15 +38,23 @@ test('Erneutes Tippen nimmt nur die ausgewählte Antwort zurück und bietet kein
  assert.deepEqual(writes,[['reply','open'],['reply','excused'],['reply','open']]);
 });
 test('Benachrichtigungslink scrollt weiterhin direkt zum beantworteten Termin',()=>{
- const id='x'.repeat(43),f=fixture('?event='+id),now=Date.now();f.c.paint({events:[event('next',now+10000),event(id,now+20000,'yes')]});assert.equal(f.events.querySelectorAll('details').length,0);assert.equal(f.events.querySelectorAll('article')[1].scrolled,true);
+ const id='x'.repeat(43),f=fixture('?event='+id),now=Date.now();f.c.paint({events:[event('next',now+10000),event(id,now+20000,'yes')]});assert.equal(f.events.querySelectorAll('details')[1].open,true);assert.equal(f.events.querySelectorAll('article')[1].scrolled,true);
 });
-test('Nur der erste Termin erhält eine Überschrift, unsichere Antwort bleibt als eigene Karte sichtbar',()=>{
- const f=fixture(),now=Date.now();f.c.paint({uncertainReplies:true,events:[event('next',now+10000,'maybe'),event('later',now+20000)]});
- assert.equal(f.events.querySelectorAll('h2').filter(n=>n.textContent==='Nächster Termin').length,1);assert.equal(f.events.children[0].children[0].className,'portal-next-heading');assert.equal(f.events.querySelector('article').querySelectorAll('span').some(n=>n.textContent==='Nächster Termin'),false);
+test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppiert',()=>{
+ const f=fixture(),now=Date.parse('2026-11-28T14:00:00+01:00');
+ f.c.Date=class extends Date{static now(){return now;}};
+ const result={uncertainReplies:true,events:[event('next',now+10000,'maybe'),event('tomorrow',now+86400000),event('december',now+4*86400000)]};
+ f.c.paint(result);
+ assert.equal(f.events.children[0].className,'portal-agenda-today');
+ assert.equal(f.events.children[1].children[0].textContent,'Demnächst');
+ assert.deepEqual(f.events.children[1].children.slice(1).map(group=>group.children[0].textContent),['November 2026','Dezember 2026']);
+ assert.ok(f.events.querySelector('summary').querySelectorAll('span').some(n=>n.textContent==='Unsicher'));
+ f.events.querySelector('details').open=true;f.c.paint(result);
+ assert.equal(f.events.querySelector('details').open,true);
  const card=f.events.querySelector('article');assert.equal(card.dataset.status,'maybe');assert.equal(card.querySelectorAll('strong').find(n=>n.className.startsWith('portal-answer')).textContent,'');assert.equal(card.querySelectorAll('button').find(b=>b.dataset.reply==='maybe').textContent,'Unsicher');
 });
 test('Kurze Beschriftung der Rückmeldeübersicht behält die Gruppenführer-Berechtigung',()=>{
- const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('details').length,0);
+ const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('button').some(n=>n.className==='portal-overview-open'),false);
  f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').querySelector('span').textContent,'Rückmeldungen ansehen');
 });
 
