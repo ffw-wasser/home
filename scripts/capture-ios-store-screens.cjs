@@ -29,7 +29,7 @@ const root=path.resolve(__dirname,'..'),out=path.resolve(process.env.IOS_STORE_O
    });
    await page.goto('https://ffw-wasser.github.io/home/deckel.html?nativePage=terms');await page.locator('#h2oStartup').waitFor({state:'hidden'});
    await page.addScriptTag({url:'https://ffw-wasser.github.io/home/native/shared/ios-entry.js'});
-   await page.locator('.portal-event').first().waitFor({state:'visible'});
+   await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
    assert.equal(await page.locator('#nativeRetired').isVisible(),false,'current native bridge must not show an obsolete-app notice');
    for(const target of ['portal-section','more-training','deckel-more']){
     await page.evaluate(id=>DeckelMobile.jump(id),target);
