@@ -45,10 +45,10 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await page.locator('#saveButton').click();
  assert.equal(await page.evaluate(()=>entries.length),3);
  assert.deepEqual(errors,[]);await page.close();
- // Real portal layout: the QR action stays in the header, away from appointment replies.
+ // Real portal layout: the QR action is a separate navigation item.
  const portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let submissions=0,statusReads=0;portal.on('pageerror',e=>portalErrors.push(e.message));
- const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false;
- await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
+ const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false,layoutGuest=false;
+ await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-summary').click();
  // At enlarged text sizes, the week cells fit or give way to a full date.
@@ -67,7 +67,12 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   });assert.deepEqual(problems,[],'separate readable calendar days '+width+'/'+scale);
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
- const launch=portal.locator('#memberCheckinButton');assert.equal(await launch.innerText(),'Check-in');const checkinSize=await launch.boundingBox();assert.ok(checkinSize.width>=85&&checkinSize.height>=60,'full-size Check-in retained');assert.equal(await launch.locator('.portal-icon-checkin').count(),1);assert.equal(await portal.locator('.deckel-header #refresh').count(),0);assert.equal(await launch.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(21, 94, 145)');assert.equal(await portal.locator('#portal-section #memberCheckinButton').count(),0,'no large action in the appointment list');assert.equal(submissions,0,'the header does not send a check-in');
+ const launch=portal.locator('#memberCheckinButton');assert.equal(await launch.innerText(),'Check-in');
+ assert.equal(await launch.locator('.portal-icon-checkin').count(),1);
+ assert.equal(await portal.locator('#deckel-nav #memberCheckinButton').count(),1);
+ assert.equal(await portal.locator('.deckel-header #memberCheckinButton, #portal-section #memberCheckinButton').count(),0);
+ assert.equal(await portal.locator('.deckel-header #portal-today-date').isVisible(),true);
+ assert.equal(submissions,0,'the menu does not send a check-in before scanning');
  // An expanded appointment can be scrolled to its reply controls.
  for(const status of ['open','yes','excused','maybe']){
   event.status=status;await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
@@ -114,14 +119,15 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
    });
    assert.deepEqual(layout,{stacked:true,monthClear:true,clothingVisible:true,overflow:[]},'room for enlarged text '+width+'/'+scale);
    const overview=card.getByRole('button',{name:'Rückmeldungen ansehen'});
-   await overview.scrollIntoViewIfNeeded();
-   assert.ok(await overview.evaluate(n=>{
+   await overview.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
+   const geometry=await overview.evaluate(n=>{
     const button=n.getBoundingClientRect(),main=document.getElementById('deckel-main').getBoundingClientRect();
-    return button.top>=main.top-1&&button.bottom<=main.bottom+1;
-   }),'last action remains reachable by scrolling');
+    return {top:button.top,bottom:button.bottom,mainTop:main.top,mainBottom:main.bottom};
+   });
+   assert.ok(geometry.top>=geometry.mainTop-1&&geometry.bottom<=geometry.mainBottom+1,'last action remains reachable '+JSON.stringify({width,height,scale,geometry}));
   }
  }
- for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.headerTop&&boxes.buttonBottom<=boxes.headerBottom+1&&boxes.buttonBottom<=boxes.mainTop,'integrated header action avoids covering appointments and navigation '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
+ for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.navTop&&boxes.buttonTop>=boxes.mainBottom,'the fixed menu action stays below the agenda '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:100,behavior:'instant'}));const previousScroll=await portal.locator('#deckel-main').evaluate(n=>n.scrollTop);await portal.evaluate(()=>{
   const c=document.createElement('canvas');c.width=c.height=64;
   const ctx=c.getContext('2d');ctx.fillRect(0,0,64,64);
@@ -131,7 +137,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  });
  await launch.click();const scanner=portal.locator('.portal-checkin-dialog');
  await scanner.getByText('Halte die Kamera auf den QR-Code am Gerätehaus.').waitFor();
- assert.equal(await portal.evaluate(()=>qaFacing),'environment','the original button opens the back camera directly');
+ assert.equal(await portal.evaluate(()=>qaFacing),'environment','the menu item opens the back camera directly');
  await portal.evaluate(()=>window.qaQr='FFW-CHECKIN:1:retired');
  await scanner.getByText('Bitte den QR-Code am Gerätehaus scannen.').waitFor();
  assert.equal(submissions,0);
@@ -146,7 +152,32 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await portal.evaluate(()=>location.hash),'');assert.equal(submissions,2);assert.equal(statusReads,2);
  await scanner.getByRole('button',{name:'Schließen'}).click();
 
- for(const target of ['account','portal-evidence','more-training','deckel-more','more-help']){await portal.evaluate(target=>DeckelMobile.jump(target),target);assert.equal(await launch.isVisible(),false,'QR action hidden outside appointments: '+target);}await portal.evaluate(()=>DeckelMobile.jump('portal-section'));assert.equal(await launch.isVisible(),true);await portal.evaluate(()=>H2OPortal.clear());assert.equal(await launch.isVisible(),false,'clearing personal access also hides the floating action');assert.deepEqual(portalErrors,[]);
+ for(const target of ['account','portal-evidence','more-training','deckel-more','more-help']){
+  await portal.evaluate(target=>DeckelMobile.jump(target),target);
+  assert.equal(await launch.isVisible(),true,'QR action remains in the menu: '+target);
+  assert.equal(await portal.locator('#portal-today-date').isVisible(),false);
+ }
+ await portal.evaluate(()=>{
+  DeckelMobile.jump('portal-section');
+  document.getElementById('deckel-main').scrollTop=150;
+  DeckelMobile.show(false);DeckelMobile.show(true);
+ });
+ assert.equal(await portal.locator('#deckel-main').evaluate(n=>n.scrollTop),0,'the agenda opens at the top');
+ assert.equal(await portal.evaluate(()=>document.activeElement.id),'portal-menu-title');
+ await portal.evaluate(()=>H2OPortal.clear());
+ assert.equal(await launch.isVisible(),false,'clearing personal access hides the menu action');
+ layoutGuest=true;
+ await portal.evaluate(()=>{
+  window.checkinWasExposed=false;
+  const launch=document.getElementById('memberCheckinButton');
+  new MutationObserver(records=>{
+   if(records.some(record=>record.oldValue===null)||!launch.hidden)window.checkinWasExposed=true;
+  }).observe(launch,{attributes:true,attributeOldValue:true,attributeFilter:['hidden']});
+  return H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'guest-test'}});
+ });
+ assert.equal(await launch.isVisible(),false,'a signed-in guest has no check-in entry');
+ assert.equal(await portal.evaluate(()=>checkinWasExposed),false,'the guest action is never exposed while loading');
+ layoutGuest=false;assert.deepEqual(portalErrors,[]);
  // A link opened externally can wait for sign-in on a fresh page.
  await portal.goto('about:blank');
  await portal.goto(qrUrl);

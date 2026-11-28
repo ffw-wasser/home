@@ -9,7 +9,7 @@ html=html.replace(/<script[^>]+src="(?:js\/core\/app-release|js\/features\/drink
 html=html.replace(/<script[^>]+src="js\/features\/portal\/portal-onboarding\.js[^>]*><\/script>/g,'');
 // The review account has no live attendance device.
 html=html.replace(/<script[^>]+src="js\/features\/portal\/portal-checkin\.js[^>]*><\/script>/g,'');
-html=html.replace(/    <div class="portal-header-actions"><button[^>]+id="memberCheckinButton".*?<\/div>\n/,'');
+html=html.replace(/^  <button[^>]+id="memberCheckinButton"[^\n]*\n/m,'');
 html=html.replace('<title>','<script src="native/review/portal-demo.js"></script><link rel="stylesheet" href="native/review/portal-demo.css"><title>Demo · ');
 html=html.replace(/(<body[^>]*>)/,'$1<aside id="review-banner" role="note"><strong>Apple-Prüfdemo · nur erfundene Daten</strong><button id="review-reset" type="button">Demo zurücksetzen</button></aside>');
 html=html.replace(/<script src="js\/features\/drinks\/deckel-view\.js[^>]*><\/script>/,'<script src="native/review/device-memory.js" defer></script>$&');
