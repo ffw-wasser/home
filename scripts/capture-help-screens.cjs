@@ -104,7 +104,7 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
   await page.evaluate(()=>{Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 Chrome'});document.getElementById('installSection').open=false;DeckelInstall.refresh();});await page.setViewportSize({width:390,height:780});
  }
  await page.evaluate(async stamp=>{const identity={version:1,alias:'1'.repeat(32),key:'2'.repeat(64),revision:'help',token:'synthetic-session'};H2OIdentity.onboarding=()=>false;H2OIdentity.prepare=async()=>{};H2OIdentity.credentials=()=>identity;H2OIdentity.setMemberName('Anna Beispiel');DeckelLive.load=async()=>({});DeckelCrypto.open=async()=>({version:1,balance:450,credit:0,pointUnits:300,thresholdCents:1000,progressCents:500,awardUnits:150,beerUnits:150,wineUnits:150,needed:500,updatedAt:new Date(stamp).toISOString(),bookings:[{type:'drinks',count:1,cents:150,createdAt:new Date(stamp).toISOString()},{type:'drinks',drink:'wine',count:1,cents:300,createdAt:new Date(stamp).toISOString()}],actions:{central:true,origin:'https://help.example.workers.dev',capability:'a'.repeat(43),revision:'help'}});await DeckelReload({checkUpdate:false});DeckelMobile.show(true);DeckelMobile.jump('portal-section');},stamp);
- await page.locator('#portal-events .portal-event').first().waitFor();await shot('h2o-termine');
+ await page.locator('.portal-agenda-summary').first().waitFor();await shot('h2o-termine');
  if(checkinImage&&(!only||only.split(',').includes('h2o-checkin-scanner'))){
   await page.evaluate(async source=>{
    const image=await createImageBitmap(new ImageData(new Uint8ClampedArray(source.data),source.size,source.size));
@@ -181,13 +181,13 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
   await page.evaluate(async()=>{DeckelDevice.readChallenge=async()=>null;await DeckelChallenge.render({actions:{central:true,origin:'https://help.example.workers.dev',revision:'help',capability:'a'.repeat(43),challengeSoloVersion:1,challengeLevel:'TM'}});});
   for(const [target,name] of [['portal-section','termine'],['portal-evidence','status'],['account','deckel'],['more-training','ausbildung'],['training-competition','wettkampf'],['training-breathing','atemschutz-ausbildung'],['breathing-basics','atemschutz-grundlagen'],['breathing-emergency','atemschutz-mayday'],['deckel-more','mehr'],['more-security','konto'],['more-breathing','atemschutz'],['more-regulations','dienstvorschriften'],['more-water','elz'],['more-contacts','kontakte'],['more-help','hilfe'],['more-hydrants','hydranten'],['theater-phone-section','theater']]){
    await page.evaluate(id=>DeckelMobile.jump(id),target);
-   if(target==='portal-section')await page.locator('#portal-events h3').first().filter({hasText:'GF + Ausschuss'}).waitFor();
+   if(target==='portal-section')await page.locator('.portal-agenda-topic').first().filter({hasText:'GF + Ausschuss'}).waitFor();
    if(target==='more-breathing')await page.locator('.gf-breathing-person').first().waitFor();
    if(target==='more-contacts')await page.locator('.contacts-person').first().waitFor();
    if(target==='theater-phone-section')await page.locator('#theater-phone-items button').first().waitFor();
    await capture(name);
   }
-  page.once('dialog',dialog=>dialog.accept());await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).first().click();await page.locator('.portal-overview-dialog').getByText('Anna Beispiel',{exact:false}).waitFor();await capture('rueckmeldungen');await page.locator('.portal-overview-close').click();
+  page.once('dialog',dialog=>dialog.accept());await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.locator('.portal-agenda-summary').first().click();await page.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).first().click();await page.locator('.portal-overview-dialog').getByText('Anna Beispiel',{exact:false}).waitFor();await capture('rueckmeldungen');await page.locator('.portal-overview-close').click();
   empty=true;await page.evaluate(()=>H2OPortal.render({actions:{central:true,origin:'https://help.example.workers.dev',capability:'a'.repeat(43),revision:'help'}}));await capture('termine-leer');
   for(const width of [320,768]){await page.setViewportSize({width,height:900});for(const target of ['portal-evidence','account','more-training','deckel-more','more-security']){await page.evaluate(id=>DeckelMobile.jump(id),target);await capture(target+'-'+width);}}
   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await page.locator('#portal-layout-open').click();
