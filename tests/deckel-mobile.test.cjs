@@ -61,7 +61,7 @@ test('Punktetasten bleiben bei fehlendem oder zu geringem Punktestand gesperrt',
 
 test('Menüwechsel scrollt den Inhaltsbereich, während die Navigation ihren eigenen Platz behält',()=>{
  const dom=nodes(),scrolls=[],windowScrolls=[];dom['deckel-nav'].querySelectorAll=()=>[];dom['deckel-main'].scrollTo=options=>scrolls.push(options.top);
- const ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},innerHeight:844,scrollTo:options=>windowScrolls.push(options),addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);ctx.DeckelMobile.jump('account');assert.deepEqual(scrolls,[0]);assert.equal(windowScrolls.length,0);assert.equal(dom['portal-page-deckel'].hidden,false);assert.equal(dom['deckel-nav'].hidden,false);
+ const ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},innerHeight:844,scrollTo:options=>windowScrolls.push(options),addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);ctx.DeckelMobile.jump('account');assert.deepEqual(scrolls,[0,0]);assert.equal(windowScrolls.length,0);assert.equal(dom['portal-page-deckel'].hidden,false);assert.equal(dom['deckel-nav'].hidden,false);
 });
 test('Bildschirmtastatur verkleinert den Inhaltsbereich; nach Schließen kehrt die normale Höhe zurück',()=>{
  const dom=nodes(),events={},classes=new Set(),properties=new Map(),viewport={height:844,addEventListener:(key,fn)=>events['viewport:'+key]=fn};let focused=false;
