@@ -1,6 +1,6 @@
 /* Separate portal screens. Personal credentials remain in the URL fragment. */
 (function(g){
- 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','portal-evidence','account','more-training'],more:['more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},selectedTile='',longPress=null;
+ 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','portal-evidence','account','more-training'],more:['more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},selectedTile='',longPress=null,pendingStartFocus=false;
  const guestPages=new Set(['portal-section','deckel-more','more-security','more-help','more-bundesliga']);
  function guestBlocked(id){return g.H2OPortal?.isFitnessTrainer?.()===true&&!guestPages.has(id);}
  const trainingPages=new Set(["more-training", "training-breathing", "breathing-basics", "breathing-emergency", "training-competition", "competition-bronze", "competition-silver", "competition-gold", "training-radio", "radio-device", "radio-status", "radio-examples", "radio-videos"]);
@@ -21,7 +21,7 @@
   });
  }
  function sync(){gesture=null;const trainingAllowed=g.H2OPortal?.hasAccess?.()===true&&g.H2OPortal?.isFitnessTrainer?.()!==true;for(const tile of document.querySelectorAll?.('[data-portal-tile="more-training"],[data-deckel-target="more-training"]')||[])tile.hidden=!trainingAllowed;if((trainingPages.has(current)&&!trainingAllowed)||guestBlocked(current))current='portal-section';if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(current))current='portal-section';if(resources&&!publicPages.has(current))current='more-help';document.body?.classList?.toggle('portal-resources-only',resources);if($('portal-resource-panel'))$('portal-resource-panel').hidden=!resources;if($('portal-offline-entry'))$('portal-offline-entry').hidden=visible;if($('memberCheckinButton'))$('memberCheckinButton').hidden=g.H2OPortal?.canCheckIn?.()!==true||!visible||resources;for(const [id,page] of Object.entries(pages)){const wrapper=$('portal-page-'+page);if(wrapper){wrapper.hidden=!visible||id!==current;for(const back of wrapper.querySelectorAll?.('.portal-more-back')||[])back.hidden=resources||layout.main.includes(id);}}document.body?.classList?.toggle('theater-mode',visible&&current==='theater-phone-section');if($('deckel-nav'))$('deckel-nav').hidden=!visible||resources||current==='theater-phone-section'||current==='portal-challenge';paint();}
- function jump(id,remember=true){if(id==='phone-menu')id='account';if(guestBlocked(id))return false;if(trainingPages.has(id)&&(!g.H2OPortal?.hasAccess?.()||g.H2OPortal?.isFitnessTrainer?.()))return false;if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(id))return false;if(resources&&!publicPages.has(id))return false;if(!visible||!pages[id])return;const target=$(id);if(!target)return;const previousPage=current,changed=id!==current;if(changed&&current==='theater-phone-section'&&g.TheaterPhone?.beforeLeave?.()===false)return false;current=id;
+ function jump(id,remember=true){if(id==='phone-menu')id='account';if(guestBlocked(id))return false;if(trainingPages.has(id)&&(!g.H2OPortal?.hasAccess?.()||g.H2OPortal?.isFitnessTrainer?.()))return false;if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(id))return false;if(resources&&!publicPages.has(id))return false;if(!visible||!pages[id])return;const target=$(id);if(!target)return;const previousPage=current,changed=id!==current;if(changed&&current==='theater-phone-section'&&g.TheaterPhone?.beforeLeave?.()===false)return false;current=id;pendingStartFocus=false;
   if(changed&&remember&&g.history?.pushState)g.history.pushState({...g.history.state,portalPage:id},'');sync();if(target.tagName==='DETAILS')target.open=true;
   const wrapper=$('portal-page-'+pages[id]);if(wrapper){const scroller=$('deckel-main');if(scroller?.scrollTo)scroller.scrollTo({top:0,left:0,behavior:'instant'});else g.scrollTo?.({top:0,left:0,behavior:'instant'});wrapper.focus?.({preventScroll:true});}else if(!target.hidden){target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});target.focus?.({preventScroll:true});}
   if(typeof g.CustomEvent==='function')g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:id,previousPage}}));
@@ -34,14 +34,21 @@
    current=resources?'more-help':'portal-section';
    if(g.history?.replaceState)g.history.replaceState({...g.history.state,portalPage:current},'');
   }
+  if(!value)pendingStartFocus=false;
+  else if(!wasVisible&&current==='portal-section')pendingStartFocus=true;
   visible=Boolean(value);g.H2OIdentity?.setPortalVisible?.(visible);if($('deckel-nav'))$('deckel-nav').hidden=!visible;sync();
-  if(visible&&!wasVisible&&current==='portal-section'){
-   $('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});
-   $('portal-menu-title')?.focus?.({preventScroll:true});
-  }
+  if(!g.DeckelStartup?.isActive?.())finishStart();
   if(resumeSecurity)g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:current,previousPage:current}}));
  }
+ function finishStart(){
+  if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
+  pendingStartFocus=false;
+  if(g.H2OPortal?.hasFocusedEvent?.())return;
+  $('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});
+  $('portal-menu-title')?.focus?.({preventScroll:true});
+ }
  function init(){if(g.H2OFeatures?.rewards===false)document.querySelectorAll('[data-portal-tile="portal-points"]').forEach(n=>n.remove());const nav=$('deckel-nav');if(!nav)return;const main=$('deckel-main'),grid=$('portal-more-grid'),dialog=$('portal-layout-dialog'),selector=$('portal-layout-item'),layoutStatus=$('portal-layout-status'),tileHeadings=new Map();
+  if(g.history&&'scrollRestoration' in g.history)g.history.scrollRestoration='manual';
   function getTiles(){return [...(main?.querySelectorAll('[data-portal-tile]')||[]),...(nav.querySelectorAll('[data-portal-tile]')||[]),...(grid?.querySelectorAll('[data-portal-tile]')||[])].filter((item,index,list)=>list.indexOf(item)===index);}
   function saveLayout(){try{const storage=typeof safeStorage!=='undefined'?safeStorage:g.localStorage;storage?.setItem(layoutKey,JSON.stringify(layout));if(layoutStatus)layoutStatus.textContent='Anordnung auf diesem Gerät gespeichert.';}catch{if(layoutStatus)layoutStatus.textContent='Anordnung gilt bis zum Schließen dieser Sitzung.';}}
   function loadLayout(){try{
@@ -132,5 +139,5 @@
   g.addEventListener('resize',fitKeyboard);
   sync();
  }
- g.DeckelMobile={show,jump,sync,isResources:()=>resources};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ g.DeckelMobile={show,jump,sync,finishStart,isResources:()=>resources};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);

@@ -29,7 +29,8 @@ const root=path.resolve(__dirname,'..');
   // Native Swift maps the Calendar URL to this destination; inject the actual
   // bundled entry script and exercise navigation, reply and widget together.
   await page.addScriptTag({url:'https://ffw-wasser.github.io/home/native/shared/ios-entry.js'});
-  assert.equal(new URL(page.url()).searchParams.get('event'),eventId);
+  await page.locator('#portal-event-'+eventId).waitFor({state:'visible'});
+  assert.equal(new URL(page.url()).searchParams.has('event'),false,'the consumed widget link does not reopen on resume');
   assert.equal(new URL(page.url()).searchParams.has('nativePage'),false);
   const card=page.locator('#portal-event-'+eventId);
   await card.getByRole('button',{name:'Bin dabei',exact:true}).click();
@@ -40,6 +41,14 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>DeckelMobile.jump('portal-section'));
   await card.waitFor({state:'visible'});
   await page.waitForFunction(()=>widgetMessages.at(-1)?.action==='update');
+  await page.evaluate(()=>{
+   syntheticHidden=true;document.dispatchEvent(new Event('visibilitychange'));
+   syntheticHidden=false;document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.locator('#h2oStartup').waitFor({state:'hidden'});
+  await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+  assert.equal(await card.isVisible(),false,'ordinary reopening leaves the previously linked appointment collapsed');
+  assert.equal(await page.locator('#deckel-main').evaluate(main=>main.scrollTop),0);
   await page.evaluate(()=>DeckelMobile.jump('more-security'));
   await page.getByRole('button',{name:'Mitteilungen erlauben',exact:true}).click();await page.locator('#portal-push-state').filter({hasText:'Aktiv'}).waitFor();
   const before=await page.evaluate(()=>widgetMessages.length),unsubscribed=nativeCalls.filter(x=>x==='unsubscribe').length;
