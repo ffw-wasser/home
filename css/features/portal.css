@@ -806,7 +806,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   border-radius: .75rem;
   background: var(--agenda-accent);
   color: #fff;
-  font-size: .75rem;
+  font-size: .875rem;
   line-height: 1.15;
 }
 .portal-today-tile strong {
@@ -875,7 +875,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   border-inline-end: 1px solid var(--agenda-border);
   color: var(--portal-muted, #425d77);
   text-align: center;
-  font-size: .75rem;
+  font-size: .875rem;
 }
 .portal-agenda-day strong {
   font-size: 1.4rem;
