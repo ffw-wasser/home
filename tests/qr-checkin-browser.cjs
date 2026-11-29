@@ -31,6 +31,19 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  },code);
  await page.locator('#attendanceQrButton').click();
  const canvas=page.locator('#attendanceQrCode');await canvas.waitFor();
+ const [qrBounds,manualBounds]=await Promise.all([
+  page.locator('#attendanceQrDialog').boundingBox(),
+  page.locator('#members').boundingBox()
+ ]);
+ assert.ok(qrBounds.x+qrBounds.width<=manualBounds.x,'tablet QR and manual attendance sit side by side');
+ assert.equal(await page.locator('#attendanceQrDialog').evaluate(n=>n.matches(':modal')),false);
+ for(const width of [1024,1366]){
+  await page.setViewportSize({width,height:850});
+  assert.ok(await page.locator('.attendance-manual .member-status-action').evaluateAll(buttons=>buttons.every(button=>{
+   const card=button.closest('.member-direct-card').getBoundingClientRect(),rect=button.getBoundingClientRect();
+   return rect.left>=card.left&&rect.right<=card.right;
+  })),'manual status buttons fit within each member card while QR is open');
+ }
  const pixels=await canvas.evaluate(c=>({size:c.width,data:[...c.getContext('2d').getImageData(0,0,c.width,c.height).data]}));
  assert.equal(require('jsqr')(new Uint8ClampedArray(pixels.data),pixels.size,pixels.size).data,qrUrl);
  assert.equal(await page.locator('video').count(),0);
@@ -40,8 +53,9 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.deepEqual(attendance,[{status:'Anwesend',role:'Unterricht',sessionId:'qa-termin'}]);
  assert.deepEqual(await page.evaluate(()=>qaReceipt),[{member:'receipt-a',state:'recorded'},{member:'receipt-b',state:'manual'}]);
  assert.equal(await page.evaluate(()=>pendingMemberStatuses.get('qa-b')),'Entschuldigt');
- await page.locator('#attendanceQrDialog button').click();await page.waitForFunction(()=>qaClosed);
  await page.locator('[data-quick-member="qa-c"][data-quick-status="Anwesend"]').click();
+ assert.equal(await canvas.isVisible(),true,'manual selection leaves the QR active');
+ await page.locator('#attendanceQrDialog button').click();await page.waitForFunction(()=>qaClosed);
  await page.locator('#saveButton').click();
  assert.equal(await page.evaluate(()=>entries.length),3);
  assert.deepEqual(errors,[]);await page.close();
@@ -76,7 +90,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  // An expanded appointment can be scrolled to its reply controls.
  for(const status of ['open','yes','excused','maybe']){
   event.status=status;await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
-  const colours=await portal.locator('#portal-events .portal-event').first().evaluate(n=>({card:getComputedStyle(n).backgroundColor,border:['Top','Right','Bottom','Left'].map(side=>getComputedStyle(n)['border'+side+'Color']),day:getComputedStyle(n.querySelector('.is-event-day strong')).backgroundColor,button:n.querySelector('[aria-pressed=true]')?getComputedStyle(n.querySelector('[aria-pressed=true]')).backgroundColor:null}));assert.equal(colours.card,'rgb(238, 247, 241)','reply never recolours the complete card');assert.deepEqual(colours.border,['rgb(118, 44, 58)',...Array(3).fill('rgb(204, 214, 224)')],'Bordeaux top marks the card start; other edges remain neutral');if(status!=='open'){assert.notEqual(colours.button,'rgba(0, 0, 0, 0)','chosen reply has a subtle tinted surface');assert.equal(colours.day,{yes:'rgb(40, 125, 73)',excused:'rgb(244, 197, 66)',maybe:'rgb(232, 117, 36)'}[status],'consistent green, yellow and orange reply colors');}
+  const colours=await portal.locator('#portal-events .portal-event').first().evaluate(n=>({card:getComputedStyle(n).backgroundColor,border:['Top','Right','Bottom','Left'].map(side=>getComputedStyle(n)['border'+side+'Color']),day:getComputedStyle(n.querySelector('.is-event-day strong')).backgroundColor,button:n.querySelector('[aria-pressed=true]')?getComputedStyle(n.querySelector('[aria-pressed=true]')).backgroundColor:null}));assert.equal(colours.card,'rgb(255, 255, 255)','reply never recolours the complete card');assert.deepEqual(colours.border,['rgb(118, 44, 58)',...Array(3).fill('rgb(204, 214, 224)')],'Bordeaux top marks the card start; other edges remain neutral');if(status!=='open'){assert.notEqual(colours.button,'rgba(0, 0, 0, 0)','chosen reply has a subtle tinted surface');assert.equal(colours.day,{yes:'rgb(40, 125, 73)',excused:'rgb(244, 197, 66)',maybe:'rgb(232, 117, 36)'}[status],'consistent green, yellow and orange reply colors');}
   const dayStyle=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{const selected=n.querySelector('.is-event-day'),normal=n.querySelector('.portal-calendar-week-cell:not(.is-event-day)'),number=selected.querySelector('strong'),weekday=selected.querySelector('span'),style=getComputedStyle(number);return {border:style.outlineColor,color:style.color,weekdayAbove:weekday.getBoundingClientRect().bottom<number.getBoundingClientRect().top-3,weekdayBackground:getComputedStyle(weekday).backgroundColor,cover:getComputedStyle(n.querySelector('.portal-calendar-week-grid'),'::before').content,ratio:number.getBoundingClientRect().width/normal.querySelector('strong').getBoundingClientRect().width,labels:n.querySelectorAll('.portal-calendar-event-marker').length,selectedFilter:getComputedStyle(selected.querySelector('strong')).filter,coveredFilter:getComputedStyle(normal.querySelector('strong')).filter,weekdaysSharp:[...n.querySelectorAll('.portal-calendar-week-cell>span')].every(e=>getComputedStyle(e).filter==='none'),maskBorder:getComputedStyle(n.querySelector('.portal-calendar-week-grid'),'::before').borderTopWidth};});
   assert.equal(dayStyle.border,'rgb(118, 44, 58)','Bordeaux contour stays visible for every reply');assert.ok(dayStyle.ratio>1.2&&dayStyle.ratio<1.25,'event day is visibly enlarged');assert.equal(dayStyle.color,status==='open'?'rgb(118, 44, 58)':status==='yes'?'rgb(255, 255, 255)':'rgb(45, 33, 10)');assert.equal(dayStyle.labels,0,'no extra Termin caption');assert.equal(dayStyle.weekdayAbove,true,'weekday stays above the number frame');assert.equal(dayStyle.weekdayBackground,'rgba(0, 0, 0, 0)','weekday stays outside the status field');assert.notEqual(dayStyle.cover,'none','one continuous plastic cover spans the week');assert.equal(dayStyle.selectedFilter,'none','event day remains sharp');assert.equal(dayStyle.weekdaysSharp,true,'all weekday labels remain sharp');assert.equal(dayStyle.maskBorder,'1px','mask has a fine upper edge');assert.equal(dayStyle.coveredFilter,'blur(0.25px)','other days sit under a subtly softened plastic mask');
   for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:780},{width:390,height:844},{width:768,height:1024}]){

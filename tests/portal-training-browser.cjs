@@ -34,7 +34,7 @@ material.library['training-radio']=material.library['training-radio'].replace('<
  if(process.env.CAPTURE_AUSBILDUNG_HELP){
   await page.setViewportSize({width:390,height:780});
   const directory=path.join(root,'assets/help/guide');
-  await page.screenshot({path:path.join(directory,'h2o-ausbildung.jpg'),type:'jpeg',quality:82,animations:'disabled',style:'#status{display:none}'});
+  await page.screenshot({path:path.join(directory,'h2o-ausbildung.jpg'),type:'jpeg',quality:82,animations:'disabled',style:'#status{display:none!important}'});
   await page.setViewportSize({width:390,height:844});
  }
  await trainingPage.getByRole('button',{name:'Funk',exact:true}).click();

@@ -32,6 +32,9 @@
   if(active)active.dialog.close();
   const dialog=document.createElement('dialog'),title=document.createElement('h2'),video=document.createElement('video');
   const status=document.createElement('p'),done=document.createElement('button');
+  const scanner=document.createElement('div');
+  scanner.className='portal-checkin-camera';
+  scanner.append(video);
   const run={dialog,video,status,controller:new AbortController()};
   active=run;
   dialog.className='portal-checkin-dialog';dialog.setAttribute('aria-labelledby','portal-checkin-title');
@@ -39,7 +42,7 @@
   status.setAttribute('role','status');
   video.autoplay=true;video.muted=true;video.playsInline=true;video.hidden=true;video.setAttribute('aria-hidden','true');
   done.type='button';done.textContent='Schließen';done.onclick=()=>dialog.close();
-  dialog.append(title,video,status,done);dialog.addEventListener('close',()=>close(run),{once:true});
+  dialog.append(title,scanner,status,done);dialog.addEventListener('close',()=>close(run),{once:true});
   document.body.append(dialog);dialog.showModal();return run;
  }
  const open=run=>active===run&&run.dialog.open;
