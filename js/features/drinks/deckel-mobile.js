@@ -10,9 +10,7 @@
  function paint(){
   const heading=$('portal-menu-title');if(heading)heading.textContent=visible?titles[current]:'H₂O Portal';
   const terms=visible&&current==='portal-section';
-  for(const id of ['portal-today-date','portal-today-tile']){
-   const element=$(id);if(element)element.hidden=!terms;
-  }
+  const date=$('portal-today-date');if(date)date.hidden=!terms;
   document.body?.classList?.toggle('portal-terms-header',terms);
   const section=trainingPages.has(current)?'more-training':current;
   const target=layout.main.includes(section)?section:current==='portal-challenge'?'portal-points':'deckel-more';

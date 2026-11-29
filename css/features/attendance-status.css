@@ -528,3 +528,13 @@
   #attendanceSelectionWorkspace>.action-column>#step3ActionArea{order:2!important;}
 }
 
+
+/* Give manual actions room when the QR panel shares the tablet view. */
+@media (min-width: 56rem) {
+  #attendanceSelectionWorkspace .members-panel:has(> .attendance-qr-dialog[open]:not(:modal)) .member-subgrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)) !important;
+  }
+  #attendanceSelectionWorkspace .members-panel:has(> .attendance-qr-dialog[open]:not(:modal)) .member-direct-actions {
+    flex-wrap: wrap !important;
+  }
+}

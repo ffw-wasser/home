@@ -18,7 +18,6 @@
   if(date.dateTime===day)return;
   date.dateTime=day;
   date.textContent=agendaDateFormat.format(now);
-  $('today-number').textContent=day.slice(-2);
  }
  function agendaStatus(event){
   if(event.participation?.state==='cancelled')return ['info','Abgesagt'];
@@ -38,16 +37,16 @@
   target.textContent=label;
   target.hidden=!label;
  }
- function agendaEntry(event,card,{currentDay,open}){
+ function agendaEntry(event,card,{currentDay,featured,open}){
   const entry=node('details');
-  entry.className='portal-agenda-entry';
+  entry.className=featured?'portal-agenda-entry portal-agenda-featured':'portal-agenda-entry';
   entry.dataset.eventId=event.id;
   entry.open=open;
   const summary=node('summary');
   summary.className='portal-agenda-summary';
   const stamp=new Date(event.start);
   const day=calendarDay(event.start),current=day<=currentDay;
-  if(!current){
+  if(!featured){
    const date=node('time');
    date.className='portal-agenda-day';
    date.setAttribute('datetime',day);
@@ -61,12 +60,18 @@
   const topic=node('strong',eventTopic(event));
   topic.className='portal-agenda-topic';
   const location=event.location||'GH Wasser';
-  const meta=node('span',current?location:clock+' · '+location);
+  const meta=node('span',featured?location:clock+' · '+location);
   meta.className='portal-agenda-meta';
-  if(current){
-   const start=node('span',day<currentDay?'Läuft bereits':'Heute · '+clock);
+  if(featured){
+   const timing=node('span'),date=node('time',day.slice(-2)+'. '+eventMonthLabel(event));
+   timing.className='portal-agenda-timing';
+   date.className='portal-agenda-date';
+   date.dateTime=day;
+   date.setAttribute('aria-label',agendaDateFormat.format(stamp));
+   const start=node('span',day<currentDay?'Läuft bereits':current?'Heute · '+clock:clock);
    start.className='portal-agenda-start';
-   content.append(start);
+   timing.append(date,start);
+   content.append(timing);
   }
   const status=node('span');
   status.className='portal-agenda-status';
@@ -471,7 +476,7 @@
 
   const status=node('strong');status.setAttribute('role','status');if(!event.observerOnly&&event.start<=Date.now())status.textContent='Rückmeldung geschlossen';status.className='portal-answer portal-answer-'+event.status;card.append(status);
   const actions=node('div');actions.className='portal-choices portal-reply-switch';actions.setAttribute('role','group');actions.setAttribute('aria-label','Deine Rückmeldung');for(const [value,label] of [['yes','Bin dabei'],['excused','Absage'],['maybe','Noch unsicher']]){const selected=event.status===value,button=node('button',({yes:'Dabei',excused:'Absage',maybe:'Unsicher'})[value]);button.type='button';button.dataset.reply=value;button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',(value==='maybe'?'Gesehen, noch unsicher – Erinnerungen bleiben aktiv':label)+(selected?' – ausgewählt, erneut tippen zum Zurücknehmen':''));if(value==='maybe')button.title='Gesehen · noch unsicher';button.dataset.locked=String(result.stale||event.start<=Date.now());button.dataset.full=String(value==='yes'&&!selected&&fitnessFull(event));button.onclick=()=>{if(busy||pending)return;const selected=event.status===value;if(value==='maybe'&&!selected&&!result.uncertainReplies){$('status').textContent='Für die Antwort „Noch unsicher“ muss die Verwaltung den Cloudflare-Dienst aktualisieren.';return;}return reply(event,selected?'open':value);};actions.append(button);}if(event.start>Date.now()&&event.canReply!==false){details.append(actions);const hint=node('p','Zum Abwählen erneut antippen.');hint.className='portal-choice-hint';hint.hidden=!['yes','excused','maybe'].includes(event.status);card.append(hint);}if(event.canManage===true||result.leader){const overview=node('button');overview.append(node('span','Rückmeldungen ansehen'));overview.type='button';overview.className='portal-overview-open';overview.setAttribute('aria-haspopup','dialog');overview.setAttribute('aria-label','Rückmeldungen ansehen');const icon=document.createElementNS?.('http://www.w3.org/2000/svg','svg');if(icon){icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.setAttribute('class','portal-overview-symbol');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75');const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','9');circle.setAttribute('cy','7');circle.setAttribute('r','4');icon.append(path,circle);overview.append(icon);}overview.onclick=()=>showOverview(event);info.append(overview);}const group=isToday?todayGroup:monthGroup;
-  group.append(agendaEntry(event,card,{currentDay:today,open:openIds.has(event.id)}));
+  group.append(agendaEntry(event,card,{currentDay:today,featured:isToday||event===upcoming[0],open:openIds.has(event.id)}));
  }if(!upcoming.length){const empty=node('p','Zurzeit stehen keine weiteren freigegebenen Termine an.');empty.className='portal-empty-state';$('events').append(empty);}
  const focus=new URLSearchParams(location.search).get('event');if(!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus))focusLinkedEvent(focus);
  }

@@ -6,14 +6,14 @@ const face=html.slice(start,end);
 test('Flacher Bierdeckel und Betrag stehen getrennt; Hilfetexte bleiben außerhalb',()=>{
  assert.ok(start>=0&&end>start,'Bierdeckel gefunden');
  assert.doesNotMatch(face,/id="(?:balance|balanceLabel)"/);
- assert.match(html.slice(end),/<div class="deckel-balance-info"><p id="balanceLabel">Offen<\/p><strong id="balance"><\/strong>/);
+ assert.match(html.slice(end),/<div class="deckel-balance-info"><p id="balanceLabel">Offener Betrag<\/p><strong id="balance"><\/strong>/);
  assert.match(css,/aspect-ratio:1\.85;min-height:0/);
  assert.doesNotMatch(css,/min-height:(?:230|205)px/);
  for(const id of ['updated','thanks','deckel-quote'])assert.doesNotMatch(face,new RegExp('id="'+id+'"'),'kein '+id+' auf dem Deckel');
  assert.match(face,/FEUERWEHR WASSER/);
  assert.match(face,/preserveAspectRatio="none"/);
  for(const id of ['updated','thanks'])assert.match(html.slice(end),new RegExp('id="'+id+'"'));
- assert.match(view,/data\.balance===0\?'Bezahlt':'Offen'/);
+ assert.match(view,/data\.balance===0\?'Bezahlt':'Offener Betrag'/);
 });
 test('Deckel enthält keine Sprüche und ist kein Bedienelement',()=>{
  assert.doesNotMatch(html,/id="(?:deckel-quote|deckel-tap-hint|deckel-laugh)"/);
@@ -26,13 +26,13 @@ test('Portalnavigation bleibt erreichbar und passt ohne horizontales Scrollen au
  assert.match(nav,/data-deckel-target="account" aria-label="Mein Deckel"/);
  assert.match(nav,/aria-label="Mein Deckel"><span class="portal-nav-symbol" aria-hidden="true"><span class="portal-icon-art portal-icon-coaster"><\/span><\/span><strong>Deckel<\/strong>/);
  assert.match(nav,/data-portal-pinned="more"/);
- assert.match(portalCss,/\.deckel-nav\{[^}]*overflow:visible/);
- const match=portalCss.match(/\.deckel-nav button\{([^}]+)\}/);
+ assert.match(portalCss,/\.deckel-nav\s*\{[^}]*overflow:\s*visible/);
+ const match=portalCss.match(/\.deckel-nav button\s*\{([^}]+)\}/);
  assert.ok(match,'Kachelformatierung');
- assert.match(match[1],/white-space:normal/);
- assert.match(match[1],/overflow-wrap:anywhere/);
+ assert.match(match[1],/white-space:\s*normal/);
+ assert.match(match[1],/overflow-wrap:\s*anywhere/);
  // Real navigation width and text enlargement are checked in check-readability.cjs.
- assert.doesNotMatch(match[1],/white-space:nowrap/);
+ assert.doesNotMatch(match[1],/white-space:\s*nowrap/);
 });
 test('Navigations-IDs bleiben eindeutig und JS syntaktisch gültig',()=>{
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);

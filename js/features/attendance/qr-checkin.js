@@ -70,7 +70,8 @@
   const run={context:context(),window:null,receipts:[],recorded:0,manual:0};
   active=run;canvas.hidden=true;status.textContent='QR-Code wird geladen …';
   term.textContent=(g.PortalAdmin.selectedEvent()?.title||currentClosingTopic||sessionType)+' · '+today();
-  dialog.showModal();
+  if(matchMedia('(min-width: 56rem)').matches)dialog.show();
+  else dialog.showModal();
   // Store the window before settling the in-flight operation so cancellation can close it.
   run.inflight=request('open',{type:sessionType}).then(result=>{run.window=result.window;});
   try{
