@@ -11,7 +11,7 @@ class Node{
 function fixture(search=''){
  const nodes=new Map(),events=new Node(),find=id=>[events,...events.querySelectorAll('details'),...events.querySelectorAll('article')].find(n=>n.id===id)||nodes.get(id);
  for(const id of ['portal-events','portal-birthday','portal-priority','portal-priority-text'])nodes.set(id,id==='portal-events'?events:new Node());
- const c=vm.createContext({latestResult:null,Date,Intl,URLSearchParams,location:{search},deepLinkDone:false,busy:false,pending:null,$:id=>find('portal-'+id),node:(tag,text)=>new Node(tag,text),document:{getElementById:find}});
+ const c=vm.createContext({latestResult:null,Date,Intl,URL,URLSearchParams,location:{search,href:'https://ffw-wasser.github.io/home/deckel.html'+search+'#example'},history:{state:{portalPage:'portal-section'},replaceState(state,_,url){this.state=state;this.url=url;}},deepLinkDone:false,busy:false,pending:null,$:id=>find('portal-'+id),node:(tag,text)=>new Node(tag,text),document:{getElementById:find}});
  vm.runInContext(source.slice(source.indexOf(' const evidenceDate'),source.indexOf(' async function refreshEvidence')),c);
  vm.runInContext(source.slice(source.indexOf(' const date='),source.indexOf(' async function api')),c);
  vm.runInContext(source.slice(source.indexOf(' function responseBadge('),source.indexOf(' async function reply')),c);
@@ -38,7 +38,7 @@ test('Erneutes Tippen nimmt nur die ausgewählte Antwort zurück und bietet kein
  assert.deepEqual(writes,[['reply','open'],['reply','excused'],['reply','open']]);
 });
 test('Benachrichtigungslink scrollt weiterhin direkt zum beantworteten Termin',()=>{
- const id='x'.repeat(43),f=fixture('?event='+id),now=Date.now();f.c.paint({events:[event('next',now+10000),event(id,now+20000,'yes')]});assert.equal(f.events.querySelectorAll('details')[1].open,true);assert.equal(f.events.querySelectorAll('article')[1].scrolled,true);
+ const id='x'.repeat(43),f=fixture('?event='+id),now=Date.now();f.c.paint({events:[event('next',now+10000),event(id,now+20000,'yes')]});assert.equal(f.events.querySelectorAll('details')[1].open,true);assert.equal(f.events.querySelectorAll('article')[1].scrolled,true);assert.equal(f.c.history.url,'/home/deckel.html#example');assert.equal(f.c.history.state.portalPage,'portal-section');
 });
 test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppiert',()=>{
  const f=fixture(),now=Date.parse('2026-11-28T14:00:00+01:00');

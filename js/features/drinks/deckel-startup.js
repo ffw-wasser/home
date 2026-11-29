@@ -9,6 +9,7 @@
   if(global.AppRelease?.pending){global.AppRelease.ready.then(reloading=>{if(!reloading)release(token);});return;}
   clearTimeout(deadlineTimer);clearTimeout(hideTimer);active=false;fading=false;screen.hidden=true;document.body.classList.remove('h2o-starting');
   for(const node of surfaces()){node.inert=false;node.removeAttribute('aria-busy');}
+  global.DeckelMobile?.finishStart?.();
  }
  function begin(){
   const token=++epoch;active=true;fading=false;clearTimeout(deadlineTimer);clearTimeout(hideTimer);screen.hidden=false;screen.classList.remove('is-leaving','is-slow');document.body.classList.add('h2o-starting');
