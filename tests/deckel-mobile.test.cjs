@@ -34,7 +34,7 @@ test('Wischen wechselt Menüs; Scrollen, Bedienelemente, Randgesten und Mehrfing
  const dom=nodes(),history={state:{},replaceState(s){this.state=s;},pushState(s){this.state=s;}},ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},history,innerWidth:390,innerHeight:844,addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});
  vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);const main=dom['deckel-main'],base={pointerId:1,pointerType:'touch',isPrimary:true,clientX:250,clientY:200,timeStamp:0,target:{closest:()=>null}};
  function swipe(overrides={},end={}){main.pointerdown({...base,...overrides});main.pointerup({...base,clientX:100,timeStamp:200,...end});}
- swipe();assert.equal(dom['portal-page-evidence'].hidden,false);assert.equal(history.state.portalPage,'portal-evidence');
+ swipe();assert.equal(dom['portal-page-deckel'].hidden,false);assert.equal(history.state.portalPage,'account');
  swipe({clientX:100},{clientX:250});assert.equal(dom['portal-page-terms'].hidden,false);
  for(const start of [{pointerType:'mouse'},{clientX:10},{isPrimary:false},{target:{closest:()=>true}}]){swipe(start);assert.equal(dom['portal-page-terms'].hidden,false);}
  for(const end of [{clientY:420},{clientX:230},{timeStamp:1400}]){swipe({},end);assert.equal(dom['portal-page-terms'].hidden,false);}
@@ -45,9 +45,9 @@ test('Wischen wechselt Menüs; Scrollen, Bedienelemente, Randgesten und Mehrfing
 test('Kurzer Wisch wechselt sofort genau eine Seite; Gegenbewegung ändert die Richtung nicht und löst keinen Klick aus',()=>{
  const dom=nodes(),ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},innerWidth:390,innerHeight:844,addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);
  const main=dom['deckel-main'],base={pointerId:1,pointerType:'touch',isPrimary:true,clientX:220,clientY:200,timeStamp:0,target:{closest:()=>null}};
- main.pointerdown(base);main.pointermove({...base,clientX:195,timeStamp:40});main.pointermove({...base,clientX:168,clientY:220,timeStamp:80});assert.equal(dom['portal-page-evidence'].hidden,false,'Wechsel bereits vor Loslassen');
- main.pointermove({...base,clientX:320,timeStamp:140});main.pointerup({...base,clientX:330,timeStamp:160});assert.equal(dom['portal-page-evidence'].hidden,false,'kein zweiter oder rückwärtiger Wechsel');let prevented=false,stopped=false;main.click({preventDefault(){prevented=true;},stopImmediatePropagation(){stopped=true;}});assert.equal(prevented,true);assert.equal(stopped,true);
- main.pointerdown(base);main.pointermove({...base,clientX:195,timeStamp:30});main.pointerup({...base,clientX:300,timeStamp:80});assert.equal(dom['portal-page-evidence'].hidden,false,'Umkehr vor Auslösung wird verworfen');
+ main.pointerdown(base);main.pointermove({...base,clientX:195,timeStamp:40});main.pointermove({...base,clientX:168,clientY:220,timeStamp:80});assert.equal(dom['portal-page-deckel'].hidden,false,'Wechsel bereits vor Loslassen');
+ main.pointermove({...base,clientX:320,timeStamp:140});main.pointerup({...base,clientX:330,timeStamp:160});assert.equal(dom['portal-page-deckel'].hidden,false,'kein zweiter oder rückwärtiger Wechsel');let prevented=false,stopped=false;main.click({preventDefault(){prevented=true;},stopImmediatePropagation(){stopped=true;}});assert.equal(prevented,true);assert.equal(stopped,true);
+ main.pointerdown(base);main.pointermove({...base,clientX:195,timeStamp:30});main.pointerup({...base,clientX:300,timeStamp:80});assert.equal(dom['portal-page-deckel'].hidden,false,'Umkehr vor Auslösung wird verworfen');
  main.pointerdown(base);main.pointerup({...base,timeStamp:100});main.click({preventDefault(){throw Error('Normaler Tap blockiert');}});
 });
 test('Mobile Sammlung zeigt Betrag und Punkte vor dem Speichern und erlaubt Korrektur',async()=>{const f=await fixture();assert.equal(f.dom['phone-order'].hidden,false);f.dom['phone-beer'].onclick();f.dom['phone-wine'].onclick();f.dom['phone-points-beer'].onclick();assert.match(f.dom['phone-summary'].textContent,/3 Getränke/);assert.match(f.dom['phone-summary'].textContent,/4,50/);assert.match(f.dom['phone-summary'].textContent,/1 Punkt/);assert.equal(f.requests.length,0);f.dom['phone-minus-beer'].onclick();assert.match(f.dom['phone-summary'].textContent,/2 Getränke/);assert.ok(!f.dom['phone-summary'].textContent.includes('Punkte'));await f.dom['phone-save'].onclick();await flush();await flush();assert.equal(f.requests.filter(x=>x.url.endsWith('/commands/submit')).length,1);assert.equal(f.dom['phone-order'].hidden,false);assert.match(f.dom['phone-status'].textContent,/Gespeichert/);});
@@ -73,7 +73,7 @@ test('Bildschirmtastatur verkleinert den Inhaltsbereich; nach Schließen kehrt d
 
 test('Meine Nachweise öffnet eine eigene Seite und erhält den privaten Zugang beim Wechsel zum Deckel',()=>{
  const dom=nodes(),buttons=['portal-section','portal-evidence','account','more-training','deckel-more'].map(id=>{const n=new Node('button');n.dataset.deckelTarget=id;return n;});dom['deckel-nav'].querySelectorAll=()=>buttons;
- const hash='#test-private-access',ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},location:{hash},innerHeight:844,addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);ctx.DeckelMobile.jump('portal-evidence');assert.equal(dom['portal-page-evidence'].hidden,false);assert.equal(dom['portal-page-terms'].hidden,true);assert.equal(dom['portal-page-deckel'].hidden,true);assert.equal(buttons[1].attributes['aria-current'],'page');assert.equal(dom['portal-page-evidence'].focused,true);
+ const hash='#test-private-access',ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},location:{hash},innerHeight:844,addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);ctx.DeckelMobile.jump('portal-evidence');assert.equal(dom['portal-page-evidence'].hidden,false);assert.equal(dom['portal-page-terms'].hidden,true);assert.equal(dom['portal-page-deckel'].hidden,true);assert.equal(buttons.at(-1).attributes['aria-current'],'page');assert.equal(dom['portal-page-evidence'].focused,true);
  ctx.DeckelMobile.jump('account');assert.equal(dom['portal-page-evidence'].hidden,true);assert.equal(dom['portal-page-deckel'].hidden,false);assert.equal(ctx.location.hash,hash);
 });
 
@@ -161,10 +161,10 @@ test('Portal-Kacheln lassen sich verschieben, sortieren, kompakt anzeigen und zu
  const f=layoutFixture(),{dom,storage}=f;dom['portal-layout-open'].click();assert.equal(dom['portal-layout-dialog'].open,true);
  dom['portal-layout-item'].value='more-water';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
  let navTiles=dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(navTiles,['portal-section','portal-evidence','account','more-water']);
+ assert.deepEqual(navTiles,['portal-section','account','more-water']);
  dom['portal-layout-item'].value='account';dom['portal-layout-item'].change();dom['portal-layout-earlier'].click();
  navTiles=dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(navTiles,['portal-section','account','portal-evidence','more-water']);
+ assert.deepEqual(navTiles,['account','portal-section','more-water']);
  dom['portal-layout-item'].value='more-water';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
  assert.ok(!dom['deckel-nav'].querySelectorAll('[data-portal-tile]').some(tile=>tile.dataset.portalTile==='more-water'));
  assert.ok(dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').some(tile=>tile.dataset.portalTile==='more-water'));
@@ -172,10 +172,10 @@ test('Portal-Kacheln lassen sich verschieben, sortieren, kompakt anzeigen und zu
  dom['portal-layout-item'].value='account';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
  assert.equal(dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='account').dataset.portalCompact,'true','kompakte Menükacheln bleiben auch unter Mehr kompakt');
  dom['portal-layout-reset'].click();
- assert.deepEqual(dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile),['portal-section','portal-evidence','account','more-training'],'die Menüverwaltung stellt die Standardnavigation wieder her');
+ assert.deepEqual(dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile),['portal-section','account'],'die Menüverwaltung stellt die Standardnavigation wieder her');
  assert.ok(JSON.parse(storage.get('h2o_portal_layout_v1')).more.includes('more-water'));
  const restored=layoutFixture(storage),restoredNav=restored.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(restoredNav,['portal-section','portal-evidence','account','more-training']);
+ assert.deepEqual(restoredNav,['portal-section','account']);
  assert.equal(restored.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').at(-1).dataset.portalTile,'more-bundesliga');
  assert.equal(restored.dom['deckel-nav'].querySelector('[data-portal-pinned="more"]')!==null,true,'Mehr bleibt als Rückweg angeheftet');
 });
@@ -189,7 +189,7 @@ test('Langes Drücken verschiebt Kacheln ohne Scrollen und Wischnavigation',()=>
  f.dom['deckel-main'].dispatch('pointerup',{...start,target:account,clientX:80,clientY:20,timeStamp:610});
  assert.equal(f.dom['portal-menu-title'].textContent,'Termine','langer Druck löst keine Wischnavigation aus');
  const navIds=f.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(navIds,['portal-section','portal-evidence','account','more-water']);
+ assert.deepEqual(navIds,['portal-section','account','more-water']);
  assert.ok(JSON.parse(f.storage.get('h2o_portal_layout_v1')).main.includes('more-water'));
 });
 
@@ -216,16 +216,16 @@ test('Ausbildungsunterseiten markieren den Menüeintrag passend zur Kachelanordn
    assert.deepEqual(active.map(tile=>tile.dataset.deckelTarget),[target],page);
   }
  };
- verify('more-training');
+ verify('deckel-more');
  dom['portal-layout-item'].value='more-training';dom['portal-layout-item'].change();
  dom['portal-layout-transfer'].click();
- verify('deckel-more');
+ verify('more-training');
 });
 
 test('Wischen folgt verschobenen Hauptkacheln auch nach erneutem Laden',()=>{
  const f=layoutFixture(),{dom,storage}=f;
  const select=id=>{dom['portal-layout-item'].value=id;dom['portal-layout-item'].change();};
- select('portal-evidence');dom['portal-layout-transfer'].click();
+ select('more-training');dom['portal-layout-transfer'].click();
  select('more-water');dom['portal-layout-transfer'].click();dom['portal-layout-earlier'].click();
  const check=f=>{
   const main=f.dom['deckel-main'],base={pointerId:1,pointerType:'touch',isPrimary:true,clientX:250,clientY:200,timeStamp:0,target:{closest:()=>null}};
@@ -244,7 +244,7 @@ test('Wischen folgt verschobenen Hauptkacheln auch nach erneutem Laden',()=>{
 test('Einfügemarkierungen verschwinden nach Ablegen, Abbruch und Ablegen außerhalb',()=>{
  for(const finish of ['drop','cancel','outside']){
   const f=layoutFixture(),main=f.dom['deckel-main'],nav=f.dom['deckel-nav'];
-  const water=f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='more-water'),account=nav.querySelectorAll('[data-portal-tile]')[2];
+  const water=f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='more-water'),account=nav.querySelectorAll('[data-portal-tile]')[1];
   const start={target:water,button:0,pointerId:1,pointerType:'touch',clientX:20,clientY:20,timeStamp:0,isPrimary:true};
   f.setUnder(water);main.dispatch('pointerdown',start);[...f.timers.values()].find(timer=>timer.delay===520).fn();
   f.setUnder(account);const end={...start,clientX:80,timeStamp:600};main.dispatch('pointermove',end);
@@ -288,17 +288,34 @@ test('Ursprüngliche Hauptkacheln erhalten unter Mehr ebenfalls einen Rückweg',
  const f=layoutFixture(),{dom}=f;
  for(const [id,page] of [['portal-section','terms'],['portal-evidence','evidence'],['account','deckel'],['more-training','more-training']]){
   const back=new Node('button');back.classList.add('portal-more-back');dom['portal-page-'+page].append(back);
-  f.ctx.DeckelMobile.jump(id);assert.equal(back.hidden,true);
-  dom['portal-layout-item'].value=id;dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();assert.equal(back.hidden,false,id);
-  dom['portal-layout-transfer'].click();assert.equal(back.hidden,true,id);
+  const inMain=['portal-section','account'].includes(id);
+  f.ctx.DeckelMobile.jump(id);assert.equal(back.hidden,inMain);
+  dom['portal-layout-item'].value=id;dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();assert.equal(back.hidden,!inMain,id);
+  dom['portal-layout-transfer'].click();assert.equal(back.hidden,inMain,id);
  }
 });
 
-test('Neue Standardreihenfolge: Feuerwehr zuerst, alter Standard wird aktualisiert, persönliche Reihenfolge bleibt',()=>{
- const expected=['more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga'],main=['portal-section','portal-evidence','account','more-training'],oldMain=['portal-section','portal-evidence','account','portal-points'],oldMore=['more-training','more-year-plan','more-breathing','more-hydrants','more-regulations','more-water','more-contacts','more-help','theater-phone-section','more-bundesliga','more-security'],key='h2o_portal_layout_v1',order=f=>f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').map(t=>t.dataset.portalTile);
- assert.deepEqual(order(layoutFixture()),expected);
- const storage=new Map([[key,JSON.stringify({main:oldMain,more:oldMore})]]),migrated=layoutFixture(storage);assert.deepEqual(order(migrated),expected);assert.deepEqual(JSON.parse(storage.get(key)),{main,more:expected});
- const customMore=['theater-phone-section',...oldMore.filter(id=>id!=='theater-phone-section')],customStorage=new Map([[key,JSON.stringify({main:oldMain,more:customMore})]]),personal=layoutFixture(customStorage);
- assert.deepEqual(order(personal),customMore.filter(id=>id!=='more-training'));assert.deepEqual(JSON.parse(customStorage.get(key)),{main,more:customMore.filter(id=>id!=='more-training')});
- personal.dom['portal-layout-reset'].click();assert.deepEqual(order(personal),expected);
+test('Standardmenü wird auf den Alltag gekürzt und persönliche Reihenfolgen bleiben erhalten',()=>{
+ const main=['portal-section','account'];
+ const previousMain=['portal-section','portal-evidence','account','more-training'];
+ const previousMore=['more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga'];
+ const expected=['portal-evidence','more-training',...previousMore];
+ const oldMain=['portal-section','portal-evidence','account','portal-points'];
+ const oldMore=['more-training','more-year-plan','more-breathing','more-hydrants','more-regulations','more-water','more-contacts','more-help','theater-phone-section','more-bundesliga','more-security'];
+ const key='h2o_portal_layout_v1';
+ const order=(f,id)=>f.dom[id].querySelectorAll('[data-portal-tile]').map(t=>t.dataset.portalTile);
+ const fresh=layoutFixture();
+ assert.deepEqual(order(fresh,'deckel-nav'),main);
+ assert.deepEqual(order(fresh,'portal-more-grid'),expected);
+ for(const stored of [{main:oldMain,more:oldMore},{main:previousMain,more:previousMore}]){
+  const storage=new Map([[key,JSON.stringify(stored)]]),migrated=layoutFixture(storage);
+  assert.deepEqual(order(migrated,'portal-more-grid'),expected);
+  assert.deepEqual(JSON.parse(storage.get(key)),{main,more:expected});
+ }
+ const custom={main:['account','portal-section','more-training'],more:['more-bundesliga','portal-evidence',...previousMore.filter(id=>id!=='more-bundesliga')]};
+ const saved=new Map([[key,JSON.stringify(custom)]]),personal=layoutFixture(saved);
+ assert.deepEqual(order(personal,'deckel-nav'),custom.main);
+ assert.deepEqual(order(personal,'portal-more-grid'),custom.more);
+ personal.dom['portal-layout-reset'].click();
+ assert.deepEqual(order(personal,'portal-more-grid'),expected);
 });

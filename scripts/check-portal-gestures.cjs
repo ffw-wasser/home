@@ -23,12 +23,12 @@ const root=path.resolve(__dirname,'..');
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();
  const cdp=await page.context().newCDPSession(page);
  async function swipe(x1,y1,x2,y2){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1}]});for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x1+(x2-x1)*i/5,y:y1+(y2-y1)*i/5}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
- await swipe(300,210,100,210);assert.equal(await page.locator('#portal-page-evidence').isVisible(),true);await ready();await swipe(100,210,300,210);assert.equal(await page.locator('#portal-page-terms').isVisible(),true);await ready();
+ await swipe(300,210,100,210);assert.equal(await page.locator('#portal-page-deckel').isVisible(),true);await ready();await swipe(100,210,300,210);assert.equal(await page.locator('#portal-page-terms').isVisible(),true);await ready();
  await swipe(200,450,205,250);assert.equal(await page.locator('#portal-page-terms').isVisible(),true);
  await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
  const dateBox=await page.locator('.portal-event-date').boundingBox(),touch={x:dateBox.x+dateBox.width*.7,y:dateBox.y+dateBox.height/2};
- await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x-52,y:touch.y+10}]});assert.equal(await page.locator('#portal-page-evidence').isVisible(),true,'kurzer Wisch über Datum reagiert vor Loslassen');
- await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x+60,y:touch.y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await page.locator('#portal-page-evidence').isVisible(),true,'keine Umkehr oder zweiter Wechsel');assert.equal(await calendar.isVisible(),false,'Wischen öffnet keinen Kalender');assert.equal(replies,2);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x-52,y:touch.y+10}]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'kurzer Wisch über Datum reagiert vor Loslassen');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x+60,y:touch.y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'keine Umkehr oder zweiter Wechsel');assert.equal(await calendar.isVisible(),false,'Wischen öffnet keinen Kalender');assert.equal(replies,2);
  // Saving a later card must retain the actual focused node and scroll position.
  many=true;supported=true;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();
  await page.locator('.portal-agenda-entry[data-event-id=test-event]').evaluate(entry=>entry.open=true);

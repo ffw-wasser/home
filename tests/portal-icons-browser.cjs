@@ -14,14 +14,20 @@ const root=path.resolve(__dirname,'..');
    const versionBox=await version.boundingBox(),arrangeBox=await page.locator('#portal-layout-open').boundingBox();assert.ok(versionBox.x>=arrangeBox.x+arrangeBox.width,'version sits beside Anordnen');assert.ok(versionBox.y<arrangeBox.y+arrangeBox.height,'same toolbar row');
    for(const scale of [100,200]){await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await page.locator('.portal-more-toolbar').evaluate(n=>n.scrollWidth>n.clientWidth+1),false,'toolbar fits '+width+'/'+scale);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
    await page.evaluate(()=>document.documentElement.style.fontSize='');
-   assert.deepEqual(await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga'],'fire brigade topics precede leisure and account');
-   assert.deepEqual(await page.locator('#deckel-nav [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-section','portal-evidence','account','more-training']);
+   assert.deepEqual(await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga'],'fire brigade topics precede leisure and account');
+   assert.deepEqual(await page.locator('#deckel-nav [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-section','account']);
    assert.equal(await page.locator('[data-portal-tile="portal-points"]').count(),0);
    for(const retired of ['portal-points','portal-challenge'])assert.equal(await page.evaluate(id=>DeckelMobile.jump(id),retired),false);
    assert.equal(await page.evaluate(()=>DeckelMobile.jump('more-training')),false,'training requires verified access');
    await page.evaluate(()=>{H2OPortal.hasAccess=()=>true;H2OPortal.canCheckIn=()=>true;});
    await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
    const accessible=await page.locator('#deckel-nav button:not([hidden])').evaluateAll(buttons=>buttons.map(b=>({name:b.getAttribute('aria-label'),title:b.title,hiddenLabel:getComputedStyle(b.querySelector('strong')).display})));assert.ok(accessible.every(b=>b.name&&b.title&&b.hiddenLabel!=='none'),'bottom navigation shows short labels with accessible names and tooltips');
+   const buttons=await page.locator('#deckel-nav button:visible').evaluateAll(items=>items.map(button=>{
+    const {width,height}=button.getBoundingClientRect();
+    return {label:button.querySelector('strong').textContent,width,height};
+   }));
+   assert.deepEqual(buttons.map(button=>button.label),['Termine','Deckel','Check-in','Mehr']);
+   assert.ok(buttons.every(button=>button.width>=70&&button.height>=52&&Math.abs(button.width-buttons[0].width)<1),'four evenly sized daily shortcuts');
    const compactLabels=await page.locator('#deckel-nav button:not([hidden])>strong').evaluateAll(ns=>ns.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,line:parseFloat(getComputedStyle(n).lineHeight),scroll:n.scrollWidth,width:n.clientWidth})));assert.ok(compactLabels.every(n=>n.height<=2*n.line+1&&n.scroll<=n.width+1),'default labels remain readable: '+JSON.stringify(compactLabels));
    const headings=await page.locator('#portal-more-grid [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const i=tile.querySelector('.portal-more-icon,.portal-nav-symbol'),h=tile.querySelector('strong'),d=tile.querySelector('.portal-tile-description'),a=i.getBoundingClientRect(),b=h.getBoundingClientRect(),c=d.getBoundingClientRect();return {id:tile.dataset.portalTile,iconRight:a.right,titleLeft:b.left,iconTop:a.top,iconBottom:a.bottom,titleTop:b.top,titleBottom:b.bottom,contentBottom:Math.max(a.bottom,b.bottom),descriptionTop:c.top,descriptionLeft:c.left,iconLeft:a.left,background:getComputedStyle(i).backgroundColor};}));
    for(const h of headings){assert.ok(h.titleLeft>=h.iconRight+6&&Math.abs((h.titleTop+h.titleBottom)/2-(h.iconTop+h.iconBottom)/2)<=1,'icon is centered beside the complete heading: '+JSON.stringify(h));assert.ok(h.descriptionTop>=h.contentBottom+4&&Math.abs(h.descriptionLeft-h.iconLeft)<1,'description starts below the heading at the left edge: '+JSON.stringify(h));assert.equal(h.background,'rgba(0, 0, 0, 0)','no separate icon badge');}
@@ -29,7 +35,7 @@ const root=path.resolve(__dirname,'..');
    const originalLabels=await page.locator('[data-portal-tile]').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.portalTile,n.querySelector('strong').innerHTML])));
    // Reproduce the original drag-and-drop of the hydrant tile into the bottom menu.
    const from=await page.locator('[data-portal-tile="more-hydrants"]').boundingBox(),nav=await page.locator('#deckel-nav').boundingBox();
-   await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.waitForTimeout(600);await page.mouse.move(nav.x+nav.width*.65,nav.y+nav.height/2,{steps:8});await page.mouse.up();
+   await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.waitForTimeout(600);await page.mouse.move(nav.x+nav.width*.42,nav.y+nav.height/2,{steps:8});await page.mouse.up();
    await page.waitForFunction(()=>document.querySelector('#deckel-nav [data-portal-tile="more-hydrants"]'));
    const verify=async(group,size,artSize)=>{
     const metrics=await page.locator(group+' [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const icon=tile.querySelector('.portal-nav-symbol,.portal-more-icon'),art=icon?.querySelector('svg,img,.portal-icon-art'),r=icon?.getBoundingClientRect(),a=art?.getBoundingClientRect();return {id:tile.dataset.portalTile,w:r?.width,h:r?.height,top:r.top-tile.getBoundingClientRect().top,font:getComputedStyle(icon).fontSize,art:a?{w:a.width,h:a.height}:null,center:Math.abs(r.left+r.width/2-(a?a.left+a.width/2:r.left+r.width/2)),overflow:tile.scrollWidth>tile.clientWidth+1};}));

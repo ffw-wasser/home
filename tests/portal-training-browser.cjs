@@ -26,11 +26,12 @@ material.library['training-radio']=material.library['training-radio'].replace('<
  },material);
  await page.getByText('Die Ausbildungsunterlagen sind gerade nicht erreichbar. Bitte öffne „Ausbildung“ erneut.').waitFor();
  assert.equal(await page.evaluate(()=>trainingAttempts),2);
- await page.locator('#deckel-nav').getByRole('button',{name:'Ausbildung'}).click();
+ await page.locator('#deckel-nav').getByRole('button',{name:'Mehr'}).click();
+ await page.locator('#portal-more-grid').getByRole('button',{name:/Ausbildung/}).click();
  await page.locator('.radio-original').waitFor({state:'attached'});
  assert.equal(await page.evaluate(()=>trainingAttempts),4);
  const trainingPage=page.locator('#portal-page-more-training'),backToMore=trainingPage.locator('.portal-more-back');
- assert.equal(await backToMore.evaluate(button=>button.hidden),true,'async training markup follows the bottom navigation');
+ assert.equal(await backToMore.evaluate(button=>button.hidden),false,'training opened from More has a return button');
  if(process.env.CAPTURE_AUSBILDUNG_HELP){
   await page.setViewportSize({width:390,height:780});
   const directory=path.join(root,'assets/help/guide');
@@ -47,10 +48,8 @@ material.library['training-radio']=material.library['training-radio'].replace('<
   document.getElementById('portal-layout-transfer').click();
   DeckelMobile.jump('deckel-more');
  });
- await page.locator('#portal-more-grid').getByRole('button',{name:/Ausbildung/}).click();
- await backToMore.waitFor({state:'visible'});
- await backToMore.click();
- await page.locator('#portal-more-grid').waitFor({state:'visible'});
+ await page.locator('#deckel-nav').getByRole('button',{name:'Ausbildung'}).click();
+ await backToMore.waitFor({state:'hidden'});
  await page.evaluate(()=>document.getElementById('portal-layout-reset').click());
  await page.evaluate(()=>{
   window.trainingAttempts=0;
