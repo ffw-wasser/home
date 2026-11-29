@@ -22,7 +22,7 @@
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;
-  justify-content: center;
+  justify-content: flex-start;
 }
 /* Large labels keep the short viewport usable without a second line of icons. */
 @container portal-navigation (max-width: 10em) {
