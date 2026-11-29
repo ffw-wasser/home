@@ -36,7 +36,28 @@
 
   </section></div>
 <div id="portal-page-evidence" class="portal-page" tabindex="-1" hidden><section id="portal-evidence" class="portal-evidence" aria-labelledby="portal-evidence-heading" hidden><button type="button" class="secondary portal-more-back" data-more-target="deckel-more" hidden>← Zurück zu Mehr</button><h2 id="portal-evidence-heading" class="portal-page-heading" tabindex="-1">Meine Nachweise</h2><aside id="portal-priority" class="portal-priority" aria-labelledby="portal-priority-heading" hidden><h3 id="portal-priority-heading">Nachweise prüfen</h3><div id="portal-priority-text"></div><button id="portal-priority-open" type="button" class="secondary">Nachweise ansehen</button></aside><div id="portal-evidence-details"></div><footer class="portal-data-status"><p id="portal-evidence-status" role="status" aria-live="polite"></p></footer></section></div>
-<div id="portal-page-deckel" class="portal-page" tabindex="-1" hidden><section id="account" hidden tabindex="-1" aria-label="Dein Getränkekonto"><button type="button" class="secondary portal-more-back" data-more-target="deckel-more" hidden>← Zurück zu Mehr</button>
+<div id="portal-page-deckel" class="portal-page" tabindex="-1" hidden><button type="button" class="secondary portal-more-back" data-more-target="deckel-more" hidden>← Zurück zu Mehr</button>
+<section id="phone-menu" class="phone-menu" hidden tabindex="-1" aria-labelledby="phone-heading">
+      <div class="section-heading"><div><p class="eyebrow">Deine nächste Runde</p><h2 id="phone-heading">Getränke eintragen</h2></div><img class="section-symbol" src="assets/drinks/bierglas.svg" alt="" width="32" height="32"></div>
+      <p id="phone-setup" class="note">Handyeingaben sind noch nicht freigeschaltet. Du kannst deinen Kontostand ansehen und mit PayPal bezahlen.</p>
+      <p class="phone-hint">Antippen, prüfen, gemeinsam speichern.</p>
+      <div class="phone-grid">
+        <div class="drink-choice drink-choice-beer"><div class="drink-tile"><img class="drink-icon" src="assets/drinks/bierglas.svg" alt="" width="40" height="40"><strong>Bier</strong><span class="price">1,50&nbsp;€</span></div><div class="drink-quantity"><button id="phone-minus-beer" class="secondary" type="button" aria-label="Ein vorgemerktes Bier entfernen" disabled>−</button><output id="phone-count-beer" aria-label="Vorgemerkte Bier" aria-live="polite">0</output><button id="phone-beer" type="button" aria-label="Ein Bier vormerken">+</button></div></div>
+        <div class="drink-choice drink-choice-wine"><div class="drink-tile"><img class="drink-icon" src="assets/drinks/weinglas.svg" alt="" width="40" height="40"><strong>Wein</strong><span class="price">3,00&nbsp;€</span></div><div class="drink-quantity"><button id="phone-minus-wine" class="secondary" type="button" aria-label="Ein vorgemerktes Wein entfernen" disabled>−</button><output id="phone-count-wine" aria-label="Vorgemerkte Wein" aria-live="polite">0</output><button id="phone-wine" type="button" aria-label="Ein Wein vormerken">+</button></div></div>
+      </div>
+      <div id="phone-order" class="phone-order">
+        <p id="phone-summary" role="status" aria-live="polite"></p>
+        <div id="phone-glasses" class="phone-glasses" aria-label="Vorgemerkte Getränke" hidden></div>
+      <p id="phone-status" role="status" aria-live="polite" tabindex="-1"></p>
+        <div class="phone-order-actions"><button id="phone-save" type="button">Getränke speichern</button><div class="phone-edit"><button id="phone-discard-all" class="secondary" type="button" disabled>Verwerfen</button></div></div>
+      </div>
+      <details class="phone-rewards"><summary>Mit Treuepunkten bestellen</summary><div class="phone-grid"><button id="phone-points-beer" type="button">Bier für Punkte</button><button id="phone-points-wine" type="button">Wein für Punkte</button></div><p class="note">Die benötigten Punkte werden vor dem Speichern geprüft.</p></details>
+      <button id="phone-undo" class="secondary" type="button" hidden>Letzten gespeicherten Eintrag zurücknehmen</button>
+      <button id="phone-retry" class="secondary" type="button" hidden>Status erneut prüfen</button>
+      <button id="phone-retired" class="secondary" type="button" hidden>Alte Vormerkung nach Prüfung entfernen</button>
+      <details class="phone-sync-info"><summary>Wann ist meine Buchung gespeichert?</summary><p id="phone-storage-note" class="note">Nach Bestätigung wird dein Konto aktualisiert.</p></details>
+    </section>
+<section id="account" hidden tabindex="-1" aria-label="Dein Getränkekonto">
     <h2 class="portal-page-heading">Mein Deckel</h2>
     <div class="deckel-overview">
     <div class="coaster-column"><div class="coaster-wrap">
@@ -80,26 +101,7 @@
   <ul id="deckel-recent-list"></ul>
 </section>
 <dialog id="phone-cash-dialog" class="cash-dialog" aria-labelledby="phone-cash-title"><div class="cash-dialog-heading"><h2 id="phone-cash-title">Geld bar einzahlen</h2><button id="phone-cash-close" class="secondary" type="button" aria-label="Schließen">×</button></div><p id="phone-cash-state" role="status" aria-live="polite"></p><form id="phone-cash-form"><label for="phone-amount">Betrag in Euro</label><input id="phone-amount" type="text" inputmode="decimal" autocomplete="off" aria-describedby="phone-cash-error" required placeholder="z. B. 10,00"><p id="phone-cash-error" class="cash-error" role="alert" hidden></p><label class="cash-confirm"><input id="phone-cash-confirm" type="checkbox" required><span>Ich habe das Geld tatsächlich in die Getränkekasse gelegt.</span></label><button id="phone-cash-submit" type="submit">Einzahlung speichern</button></form><button id="phone-cash-retry" class="secondary" type="button" hidden>Speicherung erneut prüfen</button></dialog>
-<section id="phone-menu" class="phone-menu" hidden tabindex="-1" aria-labelledby="phone-heading">
-      <div class="section-heading"><div><p class="eyebrow">Deine nächste Runde</p><h2 id="phone-heading">Getränke eintragen</h2></div><img class="section-symbol" src="assets/drinks/bierglas.svg" alt="" width="32" height="32"></div>
-      <p id="phone-setup" class="note">Handyeingaben sind noch nicht freigeschaltet. Du kannst deinen Kontostand ansehen und mit PayPal bezahlen.</p>
-      <p class="phone-hint">Antippen, prüfen, gemeinsam speichern.</p>
-      <div class="phone-grid">
-        <div class="drink-choice drink-choice-beer"><div class="drink-tile"><img class="drink-icon" src="assets/drinks/bierglas.svg" alt="" width="40" height="40"><strong>Bier</strong><span class="price">1,50&nbsp;€</span></div><div class="drink-quantity"><button id="phone-minus-beer" class="secondary" type="button" aria-label="Ein vorgemerktes Bier entfernen" disabled>−</button><output id="phone-count-beer" aria-label="Vorgemerkte Bier" aria-live="polite">0</output><button id="phone-beer" type="button" aria-label="Ein Bier vormerken">+</button></div></div>
-        <div class="drink-choice drink-choice-wine"><div class="drink-tile"><img class="drink-icon" src="assets/drinks/weinglas.svg" alt="" width="40" height="40"><strong>Wein</strong><span class="price">3,00&nbsp;€</span></div><div class="drink-quantity"><button id="phone-minus-wine" class="secondary" type="button" aria-label="Ein vorgemerktes Wein entfernen" disabled>−</button><output id="phone-count-wine" aria-label="Vorgemerkte Wein" aria-live="polite">0</output><button id="phone-wine" type="button" aria-label="Ein Wein vormerken">+</button></div></div>
-      </div>
-      <div id="phone-order" class="phone-order">
-        <p id="phone-summary" role="status" aria-live="polite"></p>
-        <div id="phone-glasses" class="phone-glasses" aria-label="Vorgemerkte Getränke" hidden></div>
-      <p id="phone-status" role="status" aria-live="polite" tabindex="-1"></p>
-        <div class="phone-order-actions"><button id="phone-save" type="button">Getränke speichern</button><div class="phone-edit"><button id="phone-discard-all" class="secondary" type="button" disabled>Verwerfen</button></div></div>
-      </div>
-      <details class="phone-rewards"><summary>Mit Treuepunkten bestellen</summary><div class="phone-grid"><button id="phone-points-beer" type="button">Bier für Punkte</button><button id="phone-points-wine" type="button">Wein für Punkte</button></div><p class="note">Die benötigten Punkte werden vor dem Speichern geprüft.</p></details>
-      <button id="phone-undo" class="secondary" type="button" hidden>Letzten gespeicherten Eintrag zurücknehmen</button>
-      <button id="phone-retry" class="secondary" type="button" hidden>Status erneut prüfen</button>
-      <button id="phone-retired" class="secondary" type="button" hidden>Alte Vormerkung nach Prüfung entfernen</button>
-      <details class="phone-sync-info"><summary>Wann ist meine Buchung gespeichert?</summary><p id="phone-storage-note" class="note">Nach Bestätigung wird dein Konto aktualisiert.</p></details>
-    </section>
+
 
 </div>
 <div id="portal-page-points" class="portal-page" tabindex="-1" hidden><section id="portal-points" tabindex="-1" aria-labelledby="portal-points-heading"><button type="button" class="secondary portal-more-back" data-more-target="deckel-more" hidden>← Zurück zu Mehr</button><h2 id="portal-points-heading" class="portal-page-heading">Meine Treuepunkte</h2><section class="loyalty-card" aria-labelledby="loyalty-heading">
