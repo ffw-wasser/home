@@ -367,6 +367,9 @@
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
    ...(includeProposal?{proposal:{unit,assignments:staffingProposalAssignments(planned.assignments,people)}}:{})};
  }
+ function hasParticipationRules(event){
+  return Boolean(event.minimumParticipation||event.tacticalStaffing||event.staffingRequirements);
+ }
  function fitnessParticipant(event,memberId,members,trainers){
   return members.has(memberId)&&isRecipient(event,memberId)&&!trainers.has(memberId);
  }
@@ -387,7 +390,7 @@
   return {count:rows.length,versions:JSON.stringify(Object.fromEntries(rows.map(row=>[row.member,row.version])))};
  }
  async function eventParticipation(env,events,roster,now=Date.now(),options={}){
-  const tracked=new Map(events.filter(event=>event.minimumParticipation||event.tacticalStaffing||event.staffingRequirements).map(event=>[event.id,event]));
+  const tracked=new Map(events.filter(event=>options.includeCounts||hasParticipationRules(event)).map(event=>[event.id,event]));
   const replies=new Map([...tracked.keys()].map(id=>[id,[]]));
   const members=new Map((roster?.members||[]).map(person=>[person.id,person]));
   const groups=events.some(event=>event.minimumParticipation)?(await audienceGroups(env)).groups:[];
@@ -406,6 +409,7 @@
   }
   return new Map([...tracked].map(([id,event])=>{
    const people=replies.get(id);
+   if(!hasParticipationRules(event))return [id,{confirmed:people.length}];
    if(!event.minimumParticipation)return [id,staffingSummary(event,people,options)];
    const required=event.minimumParticipation,confirmed=people.length,enough=confirmed>=required;
    const state=now<event.start?(enough?'ready':'pending'):(enough?'confirmed':'cancelled');
@@ -1026,8 +1030,15 @@
   if(path==='/admin/portal/classify')return classify(env,data,cal,roster);
   if(path==='/portal/list'){
    const ownBirthday=!guest&&cal.events.some(e=>e.kind==='birthday'&&e.memberId===record.memberId&&berlinDay(e.start)===berlinDay(Date.now())),birthdayRow=ownBirthday?await env.DB.prepare('SELECT * FROM portal_birthdays WHERE member=? AND year=?').bind(record.memberId,Number(berlinDay(Date.now()).slice(0,4))).first():null,birthday=ownBirthday?{today:true,awarded:!!birthdayRow,awardUnits:birthdayRow?(await open(env,birthdayRow,'birthday:'+record.memberId+':'+berlinDay(Date.now()).slice(0,4))).awardUnits:(await birthdayPolicy(env)).value.awardUnits}:null;const replies=(await env.DB.prepare('SELECT * FROM portal_replies WHERE member=?').bind(record.memberId).all()).results,map=new Map();for(const row of replies)map.set(row.event,{status:(await open(env,row,'portal-reply:'+row.event+':'+record.memberId)).status,version:row.version,updatedAt:row.updated_at||null});const requestedId=typeof data.eventId==='string'&&/^[A-Za-z0-9_-]{43}$/.test(data.eventId)?data.eventId:null;const requestedEvent=requestedId?cal.events.find(e=>e.id===requestedId):null;const eventLinkStatus=!requestedId?null:!requestedEvent?.completedAt&&requestedEvent?.approved&&requestedEvent.kind==='probe'&&requestedEvent.end>Date.now()?(visibleEvent(requestedEvent)?null:'not-relevant'):'unavailable';const now=Date.now(),events=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&e.end>now&&visibleEvent(e));
-   const participation=await eventParticipation(env,events,roster,now,{memberId:record.memberId});
-   const result={...cal,eventLinkStatus,memberName:roster?.members.find(m=>m.id===record.memberId)?.name||'',uncertainReplies:true,birthday:guest?null:birthday,fitnessTrainer:guest,leader,events:events.map(e=>({...memberEvent(e,record.memberId),...(participation.has(e.id)&&(!participation.get(e.id).minimum||isRecipient(e,record.memberId)||e.organizerId===record.memberId||canManage(e))?{participation:participation.get(e.id)}:{}),canReply:isRecipient(e,record.memberId)&&participation.get(e.id)?.state!=='cancelled',canManage:canManage(e),calendarManaged:false,calendarLinkOnly:true,...(isRecipient(e,record.memberId)?map.get(e.id)||{status:'open',version:0}:{status:'open',version:0})}))};
+   const participation=await eventParticipation(env,events,roster,now,{memberId:record.memberId,includeCounts:true});
+   const result={...cal,eventLinkStatus,memberName:roster?.members.find(m=>m.id===record.memberId)?.name||'',uncertainReplies:true,birthday:guest?null:birthday,fitnessTrainer:guest,leader,events:events.map(event=>{
+    const stats=participation.get(event.id),recipient=isRecipient(event,record.memberId),organizes=event.organizerId===record.memberId,manage=canManage(event);
+    const showCount=recipient||organizes||manage;
+    const showParticipation=hasParticipationRules(event)&&(!stats.minimum||showCount);
+    return {...memberEvent(event,record.memberId),...(showCount?{confirmedCount:stats.confirmed}:{}),
+     ...(showParticipation?{participation:stats}:{}),canReply:recipient&&stats.state!=='cancelled',canManage:manage,
+     calendarManaged:false,calendarLinkOnly:true,...(recipient&&map.get(event.id)||{status:'open',version:0})};
+   })};
    if(data.widget===true){const upcoming=g.CalendarPresentation.widgetEvents(result.events);result.widgetReply=await widgetGrant(env,auth,upcoming);}
    return result;
   }
@@ -1076,8 +1087,8 @@
    if(!isRecipient(event,record.memberId))fail('Dieser Termin betrifft dich nicht.',403);
    if(!['yes','excused','maybe','open'].includes(data.status)||!REV.test(data.requestId||'')||!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion<0)fail('Ungültige Rückmeldung.',400);
    const replyResult=async(status,version,updatedAt)=>{
-    const participation=(await eventParticipation(env,[event],roster,Date.now(),{memberId:event.minimumParticipation||status==='yes'?record.memberId:undefined})).get(event.id);
-    return {ok:true,status,version,updatedAt,...(participation?{participation}:{})};
+    const participation=(await eventParticipation(env,[event],roster,Date.now(),{memberId:event.minimumParticipation||status==='yes'?record.memberId:undefined,includeCounts:true})).get(event.id);
+    return {ok:true,status,version,updatedAt,confirmedCount:participation.confirmed,...(hasParticipationRules(event)?{participation}:{})};
    };
    const old=await env.DB.prepare('SELECT * FROM portal_replies WHERE event=? AND member=?').bind(event.id,record.memberId).first(),previous=await open(env,old,'portal-reply:'+event.id+':'+record.memberId);
    if(previous?.requestId===data.requestId){if(previous.status!==data.status)fail('Vorgangsnummer wurde bereits anders verwendet.');return replyResult(previous.status,old.version,old.updated_at||null);}

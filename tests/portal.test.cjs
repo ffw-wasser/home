@@ -144,6 +144,36 @@ test('Offene Rückmeldungen bei älterer Freigabe folgen der Terminzuordnung und
  assert.deepEqual(Array.from(admin.value.pendingReplyMemberIds),[leader.memberId,assigned.memberId]);
 });
 
+test('Die Terminliste liefert nur die Zahl der gültigen Zusagen für Teilnahmeberechtigte',async()=>{
+ const f=await fixture(),[leader,member,removed]=f.people;
+ const id=(await f.call('list')).value.events[0].id;
+ const count=async person=>(await f.call('list',{},person)).value.events[0].confirmedCount;
+ const reply=(person,status,expectedVersion=0)=>f.call('reply',{eventId:id,status,expectedVersion,requestId:crypto.randomUUID()},person);
+ assert.equal(await count(member),0);
+ const yes=await reply(member,'yes');
+ assert.equal(yes.value.confirmedCount,1);
+ assert.equal(yes.value.participation,undefined);
+ assert.equal((await reply(removed,'yes')).value.confirmedCount,2);
+ assert.equal(await count(leader),2);
+
+ const members=f.people.filter(person=>person!==removed).map(person=>({id:person.memberId,name:person.memberId,leader:person===leader}));
+ assert.equal((await f.call('roster',{members},null,true)).status,200);
+ assert.equal(await count(leader),1,'departed member no longer counts');
+ assert.equal((await reply(member,'maybe',1)).value.confirmedCount,0);
+ assert.equal((await reply(member,'yes',2)).value.confirmedCount,1);
+ assert.equal((await reply(member,'excused',3)).value.confirmedCount,0);
+
+ const groups=(await f.call('groups',{},null,true)).value;
+ const observer=f.people[3];
+ assert.equal((await f.call('groups',{groups:groups.groups,observerIds:[observer.memberId],expectedVersion:groups.version},null,true)).status,200);
+ const calendar=(await f.call('list',{},null,true)).value;
+ assert.equal((await f.call('classify',{eventId:id,kind:'probe',approved:true,recipientMode:'groups',groupIds:[],includeIds:[leader.memberId,member.memberId],excludeIds:[],expectedVersion:calendar.rulesVersion,expectedGroupsVersion:calendar.groupsVersion},null,true)).status,200);
+ assert.equal((await reply(member,'yes',4)).value.confirmedCount,1);
+ const observed=(await f.call('list',{},observer)).value.events[0];
+ assert.equal(observed.observerOnly,true);
+ assert.equal(observed.confirmedCount,undefined);
+});
+
 test('Öffentlicher Kalender enthält nur neutrale freigegebene Termine und keine privaten Daten',async()=>{
  const f=await fixture(),r=await f.c.worker.fetch(new Request('https://test.example/calendar/public',{headers:{Origin:'https://ffw-wasser.github.io'}}),f.env);assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');const data=await r.json();assert.equal(data.events.length,1);assert.ok(['Probe','Sonderprobe'].includes(data.events[0].title));assert.deepEqual(Object.keys(data.events[0]).sort(),['allDay','approved','attendanceType','audienceRestricted','end','id','kind','sessionType','start','title']);assert.equal(data.events[0].audienceRestricted,false);assert.ok(!JSON.stringify(data).includes('Testperson'));assert.ok(!JSON.stringify(data).includes('calendar.google.com'));assert.equal(data.rulesVersion,undefined);
  const forbidden=await f.c.worker.fetch(new Request('https://test.example/admin/portal/list',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),f.env);assert.equal(forbidden.status,401);

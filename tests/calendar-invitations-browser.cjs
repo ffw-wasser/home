@@ -44,7 +44,8 @@ const root=path.resolve(__dirname,'..');
  await responsePage.reload();await responsePage.locator('#chosen [data-reply="yes"]:enabled').waitFor();await responsePage.locator('#chosen [data-reply="yes"]').click();await responsePage.getByText('✓ Gespeichert!',{exact:true}).waitFor();await responsePage.reload();await responsePage.locator('#chosen').waitFor({state:'visible'});assert.equal(await responsePage.locator('#chosen [data-reply="yes"]').getAttribute('aria-pressed'),'true');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_calendar_invites').get().n,priorCopies,'answering from the subscription link creates no calendar copy');await responsePage.close();
  await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.waitForFunction(id=>document.getElementById('portal-event-'+id)?.dataset.status==='yes',job.event);await page.locator('.portal-agenda-summary').first().click();await card.locator('.portal-event-date').click();assert.equal(await page.getByRole('link',{name:'Termin übernehmen – Kalenderdatei öffnen',exact:true}).count(),0);await page.getByRole('button',{name:'Schließen',exact:true}).click();
  const entry=page.locator('.portal-agenda-entry[data-event-id="'+job.event+'"]');
- const summary=entry.locator('summary'),replyUrl='**/portal/reply';
+ const summary=entry.locator('summary'),count=summary.locator('.portal-agenda-confirmed'),replyUrl='**/portal/reply';
+ assert.equal(await count.isVisible(),false,'confirmation count is in the collapsed summary');
  await page.route(replyUrl,route=>route.fulfill({
   status:409,headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},json:{error:'Synthetischer Speicherkonflikt'}
  }),{times:1});
@@ -56,6 +57,8 @@ const root=path.resolve(__dirname,'..');
   const button=card.locator('button[data-reply="'+answer+'"]');await button.press('Enter');await page.waitForFunction(({id,answer})=>document.getElementById('portal-event-'+id)?.dataset.status===answer,{id:job.event,answer});
   assert.equal(await entry.evaluate(n=>n.open),false,'a confirmed reply collapses the card');
   assert.equal(await entry.locator('.portal-agenda-status').getAttribute('data-state'),answer);
+  assert.equal(await count.innerText(),answer==='yes'?'1 Zusage':'0 Zusagen');
+  assert.equal(await count.isVisible(),true);
   assert.equal(await summary.evaluate(n=>n===document.activeElement),true,'keyboard focus returns to the collapsed summary');
   await summary.click();
   assert.equal(await button.getAttribute('aria-pressed'),'true','reopening retains the selected reply');
@@ -179,16 +182,22 @@ const root=path.resolve(__dirname,'..');
  if(process.env.CAPTURE_INVITATIONS_TERMS_HELP){
   await overview.getByRole('button',{name:'Schließen',exact:true}).click();
   const list=(await f.call('list',{},person)).value;
-  await page.route('**/portal/list',route=>route.fulfill({json:{...list,events:[...list.events,{...list.events[0],id:'b'.repeat(43),title:'Infoabend',start:list.events[0].start+1800000,observerOnly:true,canReply:false,canManage:false,status:'open'}],leader:false}}));
+  await page.route('**/portal/list',route=>route.fulfill({json:{...list,events:[...list.events,{...list.events[0],id:'b'.repeat(43),title:'Infoabend',start:list.events[0].start+1800000,observerOnly:true,canReply:false,canManage:false,confirmedCount:undefined,status:'open'}],leader:false}}));
   await page.setViewportSize({width:390,height:780});await page.reload();
   const observer=page.locator('.portal-event-observer').first();
   const observerSummary=page.locator('.portal-agenda-entry').filter({has:observer}).locator('summary').first();
   await summary.getByText('✓ Dabei',{exact:true}).waitFor();
+  await summary.getByText('4 Zusagen',{exact:true}).waitFor();
   assert.equal(await entry.evaluate(n=>n.open),false);
   await observerSummary.getByText('Nur zur Information',{exact:true}).waitFor();
   assert.equal(await observer.locator('[data-reply]').count(),0);
   assert.equal(await observer.evaluate(node=>getComputedStyle(node).borderTopColor),'rgb(130, 188, 231)');
   assert.equal(await observer.locator('.portal-month-tab').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(130, 188, 231)');
+  await page.setViewportSize({width:320,height:780});
+  await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+  assert.equal(await summary.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'reply and count fit at 320 px and doubled text');
+  await page.setViewportSize({width:390,height:780});
+  await page.evaluate(()=>{document.documentElement.style.fontSize='100%';document.activeElement?.blur();});
   await page.screenshot({path:path.join(root,'assets/help/guide/h2o-termine.jpg'),type:'jpeg',quality:80,animations:'disabled'});
  }
  assert.deepEqual(errors,[]);console.log('PASS preset Apple/Google subscription, copy/fallback/retry and invalid URL protection, subscription link, no extra consent/address, immediate authorized replies without release, corrections, GF reminders, no new calendar copies and responsive layout.');
