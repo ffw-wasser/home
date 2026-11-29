@@ -148,7 +148,7 @@
   box.dataset.state=message?'unknown':issues.some(item=>item.status==='expired')?'expired':issues.some(item=>item.status==='missing')?'missing':'soon';
   const title=message?'Nachweise nicht aktuell geprüft':issues.length+' Nachweis'+(issues.length===1?'':'e')+' prüfen';
   if($('priority-heading'))$('priority-heading').textContent=title;
-  const badge=$('evidence-count'),tab=document.querySelector?.('[data-deckel-target="portal-evidence"]');
+  const badge=$('evidence-count'),tab=document.querySelector?.('[data-portal-tile="portal-evidence"]');
   if(badge){badge.hidden=box.hidden;badge.textContent=message?'!':String(issues.length);badge.dataset.state=box.dataset.state;}
   if(tab){if(box.hidden)tab.removeAttribute('aria-label');else tab.setAttribute('aria-label','Meine Nachweise · '+title);}
  }

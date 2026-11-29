@@ -32,7 +32,23 @@ const {chromium}=require('playwright'),root=path.resolve(__dirname,'..');
  for(const width of [320,390,768,1024]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'member portal overflow '+width);}
  await page.locator('.portal-agenda-summary').click();
  await page.getByRole('button',{name:'Bin dabei',exact:true}).click();assert.equal(await page.evaluate(()=>H2OPortal.hasUnsaved()),true);await page.evaluate(()=>DeckelUpdate.reload());assert.match(await page.locator('#deckel-pull-refresh').textContent(),/Termin-Rückmeldungen/);
- for(const [label,target] of [['Mein Deckel','portal-page-deckel'],['Ausbildung','portal-page-more-training'],['Mehr','portal-page-more'],['Termine','portal-page-terms']]){await page.locator('#deckel-nav').getByRole('button',{name:label,exact:true}).click();assert.equal(await page.locator('#'+target).isVisible(),true);assert.equal(await page.locator('#portal-more-grid').isVisible(),label==='Mehr');}assert.equal(await page.evaluate(()=>H2OPortal.hasUnsaved()),true);console.log('Handy-Navigation, Kalenderlayout und Schutz unbestätigter Rückmeldung OK');
+ const navigation=page.locator('#deckel-nav');
+ await navigation.getByRole('button',{name:'Mein Deckel',exact:true}).click();
+ assert.equal(await page.locator('#portal-page-deckel').isVisible(),true);
+ await navigation.getByRole('button',{name:'Mehr',exact:true}).click();
+ const more=page.locator('#portal-more-grid');
+ assert.equal(await more.isVisible(),true);
+ await more.locator('[data-portal-tile="more-training"]').click();
+ assert.equal(await page.locator('#portal-page-more-training').isVisible(),true);
+ assert.equal(await more.isVisible(),false);
+ await navigation.getByRole('button',{name:'Mehr',exact:true}).click();
+ assert.equal(await more.isVisible(),true);
+ await more.locator('[data-portal-tile="portal-evidence"]').click();
+ assert.equal(await page.locator('#portal-page-evidence').isVisible(),true);
+ await navigation.getByRole('button',{name:'Termine',exact:true}).click();
+ assert.equal(await page.locator('#portal-page-terms').isVisible(),true);
+ assert.equal(await page.evaluate(()=>H2OPortal.hasUnsaved()),true);
+ console.log('Handy-Navigation, Kalenderlayout und Schutz unbestätigter Rückmeldung OK');
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);console.log('Keine JavaScript-Laufzeitfehler oder fehlenden lokalen Ressourcen.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
 
