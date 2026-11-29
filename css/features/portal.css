@@ -889,12 +889,25 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 .portal-agenda-featured .portal-agenda-topic { font-size: 1.25rem; }
 .portal-agenda-meta,
 .portal-agenda-status,
+.portal-agenda-confirmed,
 .portal-agenda-start { font-size: .875rem; line-height: 1.35; }
 .portal-agenda-meta,
-.portal-agenda-status { color: var(--portal-muted, #425d77); }
-.portal-agenda-status {
+.portal-agenda-status,
+.portal-agenda-confirmed { color: var(--portal-muted, #425d77); }
+.portal-agenda-response {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .65rem;
   margin-top: .15rem;
-  padding-block: .12rem;
+}
+.portal-agenda-response:not(:has(> :not([hidden]))),
+.portal-agenda-entry[open] > .portal-agenda-summary .portal-agenda-confirmed,
+.portal-agenda-entry[open] > .portal-agenda-summary .portal-agenda-response:has(> .portal-agenda-status[hidden]) { display: none; }
+.portal-agenda-status { padding-block: .12rem; }
+.portal-agenda-confirmed {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .portal-agenda-timing {
   display: flex;
