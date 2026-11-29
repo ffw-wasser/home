@@ -39,7 +39,8 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
   await page.locator('#portal-page-more').waitFor({state:'visible'});
   await page.evaluate(()=>DeckelMobile.jump('portal-section'));
-  await card.waitFor({state:'visible'});
+  await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+  assert.equal(await card.isVisible(),false,'returning to the calendar keeps the answered appointment collapsed');
   await page.waitForFunction(()=>widgetMessages.at(-1)?.action==='update');
   await page.evaluate(()=>{
    syntheticHidden=true;document.dispatchEvent(new Event('visibilitychange'));

@@ -43,8 +43,22 @@ const root=path.resolve(__dirname,'..');
  const responsePage=await page.context().newPage(),link=await page.evaluate(id=>CalendarPresentation.responseLink(id),job.event);await responsePage.goto(link);await responsePage.locator('#chosen').waitFor({state:'visible'});assert.equal(await responsePage.locator('#chosen [data-reply]:enabled').count(),3,'answers are immediately available without administrative request');
  await responsePage.reload();await responsePage.locator('#chosen [data-reply="yes"]:enabled').waitFor();await responsePage.locator('#chosen [data-reply="yes"]').click();await responsePage.getByText('✓ Gespeichert!',{exact:true}).waitFor();await responsePage.reload();await responsePage.locator('#chosen').waitFor({state:'visible'});assert.equal(await responsePage.locator('#chosen [data-reply="yes"]').getAttribute('aria-pressed'),'true');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_calendar_invites').get().n,priorCopies,'answering from the subscription link creates no calendar copy');await responsePage.close();
  await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.waitForFunction(id=>document.getElementById('portal-event-'+id)?.dataset.status==='yes',job.event);await page.locator('.portal-agenda-summary').first().click();await card.locator('.portal-event-date').click();assert.equal(await page.getByRole('link',{name:'Termin übernehmen – Kalenderdatei öffnen',exact:true}).count(),0);await page.getByRole('button',{name:'Schließen',exact:true}).click();
+ const entry=page.locator('.portal-agenda-entry[data-event-id="'+job.event+'"]');
+ const summary=entry.locator('summary'),replyUrl='**/portal/reply';
+ await page.route(replyUrl,route=>route.fulfill({
+  status:409,headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},json:{error:'Synthetischer Speicherkonflikt'}
+ }),{times:1});
+ await card.locator('[data-reply="excused"]').click();
+ await card.locator('.portal-answer').filter({hasText:'Synthetischer Speicherkonflikt'}).waitFor();
+ assert.equal(await entry.evaluate(n=>n.open),true,'failed writes leave the card open');
+ assert.equal(await entry.locator('.portal-agenda-status').innerText(),'✓ Dabei');
  for(const [answer,background,ink] of [['excused','rgb(244, 197, 66)','rgb(102, 80, 6)'],['maybe','rgb(232, 117, 36)','rgb(122, 53, 8)'],['yes','rgb(40, 125, 73)','rgb(23, 86, 49)']]){
-  const button=card.locator('button[data-reply="'+answer+'"]');await button.click();await page.waitForFunction(({id,answer})=>document.getElementById('portal-event-'+id)?.dataset.status===answer,{id:job.event,answer});
+  const button=card.locator('button[data-reply="'+answer+'"]');await button.press('Enter');await page.waitForFunction(({id,answer})=>document.getElementById('portal-event-'+id)?.dataset.status===answer,{id:job.event,answer});
+  assert.equal(await entry.evaluate(n=>n.open),false,'a confirmed reply collapses the card');
+  assert.equal(await entry.locator('.portal-agenda-status').getAttribute('data-state'),answer);
+  assert.equal(await summary.evaluate(n=>n===document.activeElement),true,'keyboard focus returns to the collapsed summary');
+  await summary.click();
+  assert.equal(await button.getAttribute('aria-pressed'),'true','reopening retains the selected reply');
   assert.deepEqual(await button.evaluate(n=>({background:getComputedStyle(n,"::before").backgroundColor,ink:getComputedStyle(n).color})),{background,ink},'Status colors match Apple and Android widgets: '+answer);
  }
  for(const person of f.people.slice(1))await f.call('subscribe',{endpoint:'https://fcm.googleapis.com/'+person.memberId},person);
@@ -126,6 +140,8 @@ const root=path.resolve(__dirname,'..');
   const ownRole=eventCard.locator('.portal-own-role');
   await ownRole.getByText('Gruppenführer',{exact:true}).waitFor();
   await eventCard.locator('[data-reply="yes"]').click();
+  await page.waitForFunction(id=>document.getElementById('portal-event-'+id)?.dataset.status==='open',job.event);
+  assert.equal(await entry.evaluate(n=>n.open),true,'withdrawing a reply keeps the card open');
   await ownRole.waitFor({state:'hidden'});
   assert.equal(await notice.evaluate(n=>n.offsetWidth===n.parentElement.clientWidth-2*parseFloat(getComputedStyle(n.parentElement).paddingInlineEnd)),true,'staffing uses the full width without an assignment');
   const direct=await page.context().newPage();
@@ -163,10 +179,12 @@ const root=path.resolve(__dirname,'..');
  if(process.env.CAPTURE_INVITATIONS_TERMS_HELP){
   await overview.getByRole('button',{name:'Schließen',exact:true}).click();
   const list=(await f.call('list',{},person)).value;
-  await page.route('**/portal/list',route=>route.fulfill({json:{...list,events:list.events.map((event,index)=>index===0?{...event,observerOnly:true,canReply:false,canManage:false,status:'open'}:event),leader:false}}));
+  await page.route('**/portal/list',route=>route.fulfill({json:{...list,events:[...list.events,{...list.events[0],id:'b'.repeat(43),title:'Infoabend',start:list.events[0].start+1800000,observerOnly:true,canReply:false,canManage:false,status:'open'}],leader:false}}));
   await page.setViewportSize({width:390,height:780});await page.reload();
   const observer=page.locator('.portal-event-observer').first();
   const observerSummary=page.locator('.portal-agenda-entry').filter({has:observer}).locator('summary').first();
+  await summary.getByText('✓ Dabei',{exact:true}).waitFor();
+  assert.equal(await entry.evaluate(n=>n.open),false);
   await observerSummary.getByText('Nur zur Information',{exact:true}).waitFor();
   assert.equal(await observer.locator('[data-reply]').count(),0);
   assert.equal(await observer.evaluate(node=>getComputedStyle(node).borderTopColor),'rgb(130, 188, 231)');

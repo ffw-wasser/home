@@ -10,10 +10,11 @@ const root=path.resolve(__dirname,'..');
  }const file=path.resolve(root,'.'+u.pathname);if(u.hostname!=='localhost'||!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();return route.fulfill({path:file,contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'}[path.extname(file)]||'application/octet-stream'});});
  await page.goto('http://localhost/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.waitForFunction(()=>!DeckelReload.isLoading()&&!DeckelUpdate.isRefreshing());
  await page.evaluate(async()=>{history.replaceState(null,'','#a='+'1'.repeat(32));await H2OPortal.render({actions:{central:true,origin:'https://test.account.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});
+ const summary=page.locator('.portal-agenda-summary');
  const ready=()=>page.waitForFunction(()=>!document.getElementById('portal-refresh').disabled);
  await ready();await page.locator('.portal-agenda-summary').click();const initialReads=reads;await page.locator('[data-reply="maybe"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='maybe');await ready();assert.equal(replies,1);
  assert.equal(await page.locator('.portal-answer').textContent(),'✓ Rückmeldung gespeichert.');assert.equal(await page.locator('.portal-event').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');assert.equal(await page.locator('.is-event-day strong').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 117, 36)');
- await page.locator('[data-reply="yes"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='yes');await ready();assert.equal(reads,initialReads,'Antworten laden Termine und Nachweise nicht erneut');supported=false;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();await page.locator('[data-reply="maybe"]').click();assert.equal(replies,2);assert.match(await page.locator('#portal-status').textContent(),/Cloudflare-Dienst aktualisieren/);
+ await summary.click();await page.locator('[data-reply="yes"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='yes');await ready();assert.equal(reads,initialReads,'Antworten laden Termine und Nachweise nicht erneut');supported=false;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();await summary.click();await page.locator('[data-reply="maybe"]').click();assert.equal(replies,2);assert.match(await page.locator('#portal-status').textContent(),/Cloudflare-Dienst aktualisieren/);
  await page.locator('.portal-event-date').click();const calendar=page.getByRole('dialog');assert.equal(await calendar.isVisible(),true);assert.match(await calendar.getByRole('link',{name:'Tag im Kalender öffnen'}).getAttribute('href'),/^https:\/\/calendar.google.com/);
  assert.equal(await calendar.getByRole('link',{name:'Termin übernehmen',exact:false}).count(),0,'individual imports stay removed even with older snapshots');assert.equal(await calendar.locator('a[download]').count(),0);assert.match(await calendar.locator('.portal-calendar-note').textContent(),/Daten und Sicherheit abonnieren/);assert.equal(replies,2,'Kalender verändert keine Rückmeldung');
  for(const width of [320,390,768]){await page.setViewportSize({width,height:844});assert.equal(await calendar.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);}
@@ -29,13 +30,14 @@ const root=path.resolve(__dirname,'..');
  const dateBox=await page.locator('.portal-event-date').boundingBox(),touch={x:dateBox.x+dateBox.width*.7,y:dateBox.y+dateBox.height/2};
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x-52,y:touch.y+10}]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'kurzer Wisch über Datum reagiert vor Loslassen');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x+60,y:touch.y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'keine Umkehr oder zweiter Wechsel');assert.equal(await calendar.isVisible(),false,'Wischen öffnet keinen Kalender');assert.equal(replies,2);
- // Saving a later card must retain the actual focused node and scroll position.
+ // A reply changes only its own card and leaves keyboard focus on a visible control.
  many=true;supported=true;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();
- await page.locator('.portal-agenda-entry[data-event-id=test-event]').evaluate(entry=>entry.open=true);
+ const replyEntry=page.locator('.portal-agenda-entry[data-event-id=test-event]');
  for(const width of [320,390,768]){
   await page.setViewportSize({width,height:844});
   for(const answer of ['maybe','open','yes','excused']){
    const value=answer==='open'?'maybe':answer,button=page.locator('#portal-event-test-event [data-reply="'+value+'"]');
+   if(!await replyEntry.evaluate(entry=>entry.open))await replyEntry.locator('summary').click();
    await button.scrollIntoViewIfNeeded();await button.focus();
    await page.evaluate(value=>{window.qaReplyButton=document.querySelector('#portal-event-test-event [data-reply="'+value+'"]');window.qaReplyCard=document.getElementById('portal-event-test-event');window.qaOtherCards=[...document.querySelectorAll('.portal-event')].filter(n=>n!==qaReplyCard);},value);
    const beforeReplies=replies,arrived=new Promise(resolve=>onReplyReceived=resolve);holdReply=true;releaseReply=null;
@@ -46,11 +48,18 @@ const root=path.resolve(__dirname,'..');
    const before=await page.evaluate(()=>({scroll:document.getElementById('deckel-main').scrollTop,top:qaReplyCard.getBoundingClientRect().top}));
    releaseReply();await ready();holdReply=false;
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   const after=await page.evaluate(()=>({scroll:document.getElementById('deckel-main').scrollTop,top:qaReplyCard.getBoundingClientRect().top,focus:document.activeElement===qaReplyButton,button:qaReplyButton.isConnected,card:document.getElementById('portal-event-test-event')===qaReplyCard,others:qaOtherCards.every(n=>n.isConnected)}));
-   assert.equal(after.focus,true,'saved reply retains focus '+width+'/'+answer);assert.equal(after.button&&after.card&&after.others,true,'saved reply does not replace any cards or buttons');assert.ok(Math.abs(after.scroll-before.scroll)<2&&Math.abs(after.top-before.top)<2,'no scroll jump on saved reply '+JSON.stringify({width,answer,before,after}));
+   const after=await replyEntry.evaluate((entry,answer)=>({
+    scroll:document.getElementById('deckel-main').scrollTop,top:qaReplyCard.getBoundingClientRect().top,open:entry.open,
+    focus:document.activeElement===(answer==='open'?qaReplyButton:entry.querySelector('summary')),
+    stableNodes:qaReplyButton.isConnected&&document.getElementById('portal-event-test-event')===qaReplyCard&&qaOtherCards.every(n=>n.isConnected)
+   }),answer);
+   assert.equal(after.focus,true,'keyboard focus stays on a visible control '+width+'/'+answer);
+   assert.equal(after.stableNodes,true,'saved reply does not replace any cards or buttons');
+   assert.equal(after.open,answer==='open');
+   if(after.open)assert.ok(Math.abs(after.scroll-before.scroll)<2&&Math.abs(after.top-before.top)<2,'withdrawing a reply leaves scroll unchanged '+JSON.stringify({width,before,after}));
    assert.equal(await page.locator('#portal-event-test-event').getAttribute('data-status'),answer);
   }
  }
- assert.deepEqual(errors,[]);console.log('Portal: ? speichern/zurücknehmen, neutrale Karte mit violettem Zahlenfenster, alter Worker, echte Touch-Wischgesten sowie stabiler Fokus und Scrollposition beim Speichern späterer Karten geprüft.');
+ assert.deepEqual(errors,[]);console.log('Portal: ? speichern/zurücknehmen, neutrale Karte mit violettem Zahlenfenster, alter Worker, echte Touch-Wischgesten sowie Tastaturfokus sowie Auf- und Zuklappen späterer Karten geprüft.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 
