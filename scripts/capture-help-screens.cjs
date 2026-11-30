@@ -57,14 +57,25 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
   await page.setViewportSize({width:1366,height:900});
   if(only==='geraetehaus-datenstatus'){fs.writeFileSync(path.join(out,'screens.json'),JSON.stringify(sizes,null,2)+'\n');if(errors.length)throw Error(errors.join('\n'));return;}
  }
- await page.getByRole('button',{name:'Anwesenheit erfassen',exact:true}).click();await page.evaluate(()=>{saveQuickMemberStatus('help-a','Anwesend');saveQuickMemberStatus('help-b','Entschuldigt');});await shot('geraetehaus-anwesenheit','#attendanceSelectionWorkspace .members-panel');await shot('geraetehaus-uebernehmen','#desktopSaveButtonDock');
+ await page.evaluate(()=>{
+  let delivered=false;
+  PortalAdmin.checkin=async action=>{
+   if(action==='open')return {window:'help-demo'};
+   if(action==='close')return {ok:true};
+   const requests=delivered?[]:[{member:'help-receipt',memberId:'help-c'}];
+   delivered=true;
+   return {code:'00000000-0000-4000-8000-000000000001.123.'+'a'.repeat(43),requests};
+  };
+ });
+ await page.getByRole('button',{name:'Anwesenheit erfassen',exact:true}).click();
+ await page.locator('#attendanceQrCode').waitFor();
+ await page.evaluate(()=>{saveQuickMemberStatus('help-a','Anwesend');saveQuickMemberStatus('help-b','Entschuldigt');});
+ await shot('geraetehaus-anwesenheit','#attendanceSelectionWorkspace .attendance-manual');
+ await shot('geraetehaus-uebernehmen','#desktopSaveButtonDock');
  let checkinImage='';
  if(!only||only.split(',').some(name=>['geraetehaus-checkin-qr','h2o-checkin-scanner'].includes(name))){
-  await page.evaluate(()=>{PortalAdmin.checkin=async action=>action==='open'?{window:'help-demo'}:{code:'00000000-0000-4000-8000-000000000001.123.'+'a'.repeat(43),requests:[]};});
-  await page.locator('#attendanceQrButton').click();await page.locator('#attendanceQrCode').waitFor();
   checkinImage=await page.locator('#attendanceQrCode').evaluate(canvas=>({size:canvas.width,data:Array.from(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data)}));
   await shot('geraetehaus-checkin-qr','#attendanceSelectionWorkspace .members-panel');
-  await page.locator('#attendanceQrDialog button').click();
  }
  await page.evaluate(()=>{commitPendingMemberStatuses();window.SmartWorkflow.confirm('Termin abschließen',[['Terminart','Allgemeine Probe'],['Datum',today()],['Thema','Technische Hilfe'],['Ablage','Cloudflare · Berichte / Terminpakete'],['Anwesend','1'],['Absagen','1'],['Als Fehlt exportiert','2']],[],{people:['Beispiel, Clara','Muster, Daniel']});});await page.setViewportSize({width:1366,height:960});await shot('geraetehaus-abschluss');await page.setViewportSize({width:1366,height:900});await page.locator('#smartCompletionDialog [data-smart-cancel]').first().click();
  await page.evaluate(()=>{adminUnlocked=true;resetAdminTimeout();showView('attendanceView');});await page.locator('#menuToggleButton').click();await shot('geraetehaus-verwaltung');await page.locator('#menuToggleButton').click();

@@ -7658,43 +7658,57 @@ html body .participant-command-header .compact-menu {
 .app-update-banner button{min-height:46px;max-width:100%;white-space:normal}
 
 
-.attendance-qr-dialog{box-sizing:border-box;width:min(94vw,480px);max-height:90dvh;overflow:auto;padding:20px;border:0;border-radius:18px;background:#fff;color:#152d40;text-align:center}
-.attendance-qr-dialog::backdrop{background:#071927b3}
-.attendance-qr-dialog canvas:not([hidden]){display:block;width:min(100%,48dvh,320px);height:auto;margin:12px auto}
-.attendance-qr-dialog button{min-height:48px;padding:10px 18px}
-.attendance-manual { min-width: 0; }
-.attendance-qr-dialog[open]:not(:modal) {
-  position: static;
-  align-self: start;
-  width: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid #d9d3ce;
+/* QR check-in stays beside the manual attendance cards on large displays. */
+.attendance-manual{min-width:0}
+.attendance-qr-panel{
+  min-width:0;margin:0 0 12px;padding:12px;border:1px solid #d9bcc5;border-radius:12px;
+  background:#f8f2f4;color:#35272d;overflow-wrap:anywhere
 }
-.attendance-qr-dialog[open]:not(:modal) h2 { margin-block: 0 .5rem; font-size: 1.25rem; }
+.attendance-qr-panel h4,.attendance-qr-panel h5{margin:0;color:#73233c}
+.attendance-qr-panel h4{font-size:1.1rem}
+.attendance-qr-panel h5{font-size:.9rem}
+.attendance-qr-scan{display:grid;gap:10px;align-items:center;margin-top:8px}
+.attendance-qr-frame{
+  box-sizing:border-box;width:min(100%,208px);aspect-ratio:1;justify-self:center;
+  border:1px solid #e1cfd6;border-radius:8px;background:#fff;overflow:hidden
+}
+.attendance-qr-frame canvas:not([hidden]){display:block;width:100%;height:100%}
+.attendance-qr-copy p{margin:0;font-size:.875rem;line-height:1.35}
+#attendanceQrStatus{margin-top:6px;font-weight:750}
+.attendance-qr-panel button{min-height:44px;max-width:100%;white-space:normal}
+#attendanceQrRetry:not([hidden]){margin-top:8px}
+.attendance-qr-count{margin:10px 0 0;color:#235837;font-size:.875rem;font-weight:800}
+.attendance-qr-recent,.attendance-qr-review{border-top:1px solid #e4d4d9;margin-top:8px;padding-top:8px}
+.attendance-qr-panel ol,.attendance-qr-panel ul{list-style:none;padding:0;margin:4px 0 0}
+.attendance-qr-recent li{
+  display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+  column-gap:8px;padding:4px 6px;border-radius:6px;font-size:.875rem
+}
+.attendance-qr-recent li:first-child{font-weight:750;color:#235837}
+.attendance-qr-recent li.is-new{animation:attendance-qr-confirmed 2s ease-out}
+@keyframes attendance-qr-confirmed{from{background:#c8ead3}to{background:transparent}}
+@media(prefers-reduced-motion:reduce){.attendance-qr-recent li.is-new{animation:none}}
+.attendance-qr-review summary{cursor:pointer;color:#794912;font-size:.875rem;font-weight:800;min-height:32px}
+.attendance-qr-review li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:4px 0;font-size:.875rem}
 @media (min-width: 56rem) {
-  #attendanceSelectionWorkspace .members-panel:has(> .attendance-qr-dialog[open]:not(:modal)) {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 14px;
-    align-items: start;
+  #attendanceSelectionWorkspace .members-panel {
+    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start
   }
-  #attendanceSelectionWorkspace .members-panel:has(> .attendance-qr-dialog[open]:not(:modal)) > .panel-heading {
-    grid-column: 1 / -1;
-    margin-bottom: 0;
-  }
+  #attendanceSelectionWorkspace .members-panel>.panel-heading{grid-column:1/-1;margin-bottom:0}
+  .attendance-qr-panel{margin:0}
+}
+@media (max-width: 55.99rem) {
+  .attendance-qr-scan{grid-template-columns:minmax(0,144px) minmax(0,1fr);min-block-size:160px}
+}
+@media (max-width: 340px) {
+  .attendance-qr-scan{grid-template-columns:minmax(0,112px) minmax(0,1fr)}
 }
 
-/* Compact attendance header: primary action stays visible, details are disclosed. */
-#attendanceSelectionWorkspace .members-panel>.panel-heading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;margin-bottom:10px}
+/* Compact attendance header; further actions stay in the details. */
+#attendanceSelectionWorkspace .members-panel>.panel-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:10px}
 #attendanceSelectionWorkspace #memberStepNumber{display:none}
 #attendanceSelectionWorkspace #memberStepTitle{grid-column:1;grid-row:1;min-width:0;margin:0;overflow-wrap:normal;word-break:normal}
 #attendanceSelectionWorkspace #memberCount{grid-column:2;grid-row:1;margin:0;max-width:100%;font-size:.875rem;line-height:1.4}
-#attendanceSelectionWorkspace #attendanceQrButton{grid-column:3;grid-row:1;display:flex;align-items:center;justify-content:center;gap:12px;width:auto;min-height:60px;padding:14px 20px;max-width:100%;background:#f5e6eb;border:1px solid #cdaab6;color:#791a35;font-size:1.05rem;font-weight:750;line-height:1.25;border-radius:12px;box-shadow:0 2px 6px #176b3320}
-#attendanceSelectionWorkspace #attendanceQrButton:hover{background:#ecd4dd;border-color:#791a35}
-#attendanceSelectionWorkspace #attendanceQrButton:focus-visible{outline:3px solid #791a35;outline-offset:3px}
-.attendance-qr-icon{width:30px;height:30px;flex:0 0 30px}
 .attendance-options{margin:0 0 12px;border-bottom:1px solid #d9e2e5;padding:0 0 8px}
 .attendance-options>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:.9rem;color:#485e69;font-weight:650;list-style:none}
 .attendance-options>summary::after{content:'⌄';margin-left:8px}.attendance-options[open]>summary::after{content:'⌃'}
