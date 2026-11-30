@@ -541,30 +541,29 @@
   -webkit-appearance:none!important;
   appearance:none!important;
 }
-.participant-entries-panel td:last-child{min-width:78px!important;text-align:center!important}
-.participant-entries-panel .delete-entry{
-  display:inline-flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  min-width:52px!important;
-  min-height:48px!important;
-  padding:8px 12px!important;
-  border:2px solid #9b1b1b!important;
-  border-radius:10px!important;
-  color:#fff!important;
-  background:#b32121!important;
-  font-size:1.15rem!important;
-  font-weight:900!important;
-  touch-action:manipulation!important;
-  pointer-events:auto!important;
+/* Keep attendance rows compact while preserving touch targets. */
+.participant-entries-panel th,.participant-entries-panel td{padding:3px 6px;overflow-wrap:anywhere}
+.participant-entries-panel .entry-time{min-width:6ch;white-space:nowrap}
+.participant-entries-panel td:last-child{width:1%;white-space:nowrap}
+.participant-entries-panel .entry-mobile-meta{display:none}
+.participant-entries-panel .entry-actions{display:flex;gap:4px;justify-content:flex-end}
+.participant-entries-panel .entry-actions button{
+  display:inline-grid;place-items:center;min-width:44px;min-height:44px;
+  padding:0;border:1px solid #c9d5db;border-radius:8px;
+  color:#344c59;background:#fff;font-size:1.05rem;font-weight:750;
+  touch-action:manipulation
 }
-.participant-entries-panel .delete-entry::after{content:" Löschen";font-size: .875rem;margin-left:4px}
+.participant-entries-panel .entry-actions .delete-entry{color:#8e252b;border-color:#e4c4c6;background:#fff5f5}
+.participant-entries-panel .today-reset-area{margin-top:8px;padding-top:8px}
+.participant-entries-panel .ux-other-actions{margin:0;padding:0}
 @media(max-width:760px){
   .probe-topic-dialog{width:calc(100vw - 20px)!important;margin:auto!important}
   .probe-topic-form{padding:18px 15px!important}
   .probe-topic-form #probeTopicInput{min-height:180px!important}
-  .participant-entries-panel .table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch!important}
-  .participant-entries-panel table{min-width:620px!important}
+  .participant-entries-panel .entry-time,.participant-entries-panel .entry-status{display:none}
+  .participant-entries-panel .entry-mobile-meta{display:block;color:#52636e;font-size:inherit;line-height:1.25}
+  .participant-entries-panel .entry-actions{flex-wrap:wrap}
+  .participant-entries-panel table{width:100%;min-width:0}
 }
 
 /* FFW 2.11.0: Probetermin, Ausschuss und freie manuelle Taktik */

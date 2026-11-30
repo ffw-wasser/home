@@ -54,5 +54,25 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   correctArchiveItem('synthetic-group-report',{audience:{recipientIds:['team','extra']}});
  });
  assert.equal(await page.locator('#archiveCorrectionList .archive-correction-person:visible').count(),1);assert.equal(await page.locator('#archiveCorrectionList .archive-correction-person').count(),2,'existing outside-group row stays in the report');assert.equal(await page.locator('#archiveCorrectionAddPerson option').count(),2);assert.equal(await page.locator('#archiveCorrectionAddPerson option').last().innerText(),await page.evaluate(()=>nameForTile(members[2])));
+ // The iPad keyboard shrinks and offsets the visual viewport while the topic is edited.
+ await page.evaluate(()=>byId('archiveCorrectionDialog').close());
+ for(const [width,visibleHeight,offset] of [[320,260,32],[768,360,48],[1024,310,36]]){
+  await page.setViewportSize({width,height:820});
+  await page.evaluate(({visibleHeight,offset})=>{
+   Object.defineProperty(visualViewport,'height',{configurable:true,value:visibleHeight});
+   Object.defineProperty(visualViewport,'offsetTop',{configurable:true,value:offset});
+   openProbeTopicDialog();
+   visualViewport.dispatchEvent(new Event('resize'));
+  },{visibleHeight,offset});
+  await page.locator('#probeTopicInput').fill('Gerätekunde');
+  const dialog=page.locator('#probeTopicDialog'),button=dialog.getByRole('button',{name:'Weiter zum Abschluss'});
+  assert.equal(await button.evaluate(el=>{
+   const rect=el.getBoundingClientRect();
+   return rect.top>=visualViewport.offsetTop&&rect.bottom<=visualViewport.offsetTop+visualViewport.height;
+  }),true,'completion action stays above the keyboard at '+width);
+  assert.equal(await dialog.locator('.probe-topic-fields').evaluate(el=>getComputedStyle(el).overflowY),'auto');
+  await dialog.evaluate(el=>el.close());
+ }
+ await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;});
  console.log('PASS participants-first date change preserves session and completion, Unterricht supports not applicable, Veranstaltung uses attendance statuses.');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

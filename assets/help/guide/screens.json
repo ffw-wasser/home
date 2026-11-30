@@ -4,8 +4,8 @@
     "height": 900
   },
   "geraetehaus-anwesenheit": {
-    "width": 611,
-    "height": 275
+    "width": 964,
+    "height": 233
   },
   "geraetehaus-uebernehmen": {
     "width": 340,
@@ -245,7 +245,7 @@
   },
   "geraetehaus-fitness-gruppe": {
     "width": 1040,
-    "height": 1460
+    "height": 1561
   },
   "geraetehaus-fitness-rolle": {
     "width": 774,

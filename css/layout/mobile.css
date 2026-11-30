@@ -127,10 +127,22 @@ body.ios-keyboard-visible #probeTopicDialog.ios-keyboard-host{
   left:0!important;right:0!important;
   margin:0 auto!important;
   max-height:calc(var(--ios-visual-height,100dvh) - 24px)!important;
-  overflow:auto!important;
-  overscroll-behavior:contain;
+  overflow:hidden!important;
 }
-body.ios-keyboard-visible #probeTopicDialog .probe-topic-form{padding:14px!important;gap:8px!important}
+body.ios-keyboard-visible #probeTopicDialog .probe-topic-form{
+  grid-template-rows:minmax(0,1fr) auto;
+  max-height:calc(var(--ios-visual-height,100dvh) - 24px);
+  padding:12px!important;gap:8px!important
+}
+body.ios-keyboard-visible .probe-topic-fields{
+  overflow:auto;min-height:0;align-content:start;overscroll-behavior:contain
+}
+body.ios-keyboard-visible #probeTopicDialog .probe-topic-actions{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)
+}
+body.ios-keyboard-visible #probeTopicDialog .probe-topic-actions button{
+  min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere
+}
 body.ios-keyboard-visible #probeTopicDialog #probeTopicInput{
   min-height:88px!important;
   height:clamp(88px,calc(var(--ios-visual-height,100dvh) - 260px),150px)!important;
@@ -147,6 +159,14 @@ body.ios-keyboard-visible dialog.ios-keyboard-host{
 body.ios-keyboard-visible dialog.ios-keyboard-host textarea:not([readonly]){scroll-margin:12px;min-height:88px!important;max-height:150px!important}
 body.ios-keyboard-visible .ios-keyboard-host input{scroll-margin:18px}
 
+/* Keep the active calendar editor's save action above the on-screen keyboard. */
+body.ios-keyboard-visible #settingsCalendarView .ios-keyboard-host > [data-keyboard-action]:not([hidden]){
+  position:fixed;z-index:150;
+  top:calc(var(--ios-visual-top,0px) + var(--ios-visual-height,100dvh) - 8px);
+  left:50%;transform:translate(-50%,-100%);
+  min-width:128px;max-width:calc(100% - 24px);min-height:44px;
+  margin:0;white-space:normal;
+}
 body.ios-input-keyboard-open.ios-keyboard-visible main.app-shell{padding-bottom:calc(var(--ios-keyboard-height,0px) + 100px)!important}
 
 /* iPhone-Aktionsdock V3: beide Originalaktionen in einem gemeinsamen Container. */

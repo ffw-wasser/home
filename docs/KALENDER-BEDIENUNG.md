@@ -37,6 +37,16 @@ Lokale Änderungen bleiben bei späteren Importen erhalten. Unter „Weitere Akt
 kann man ausdrücklich wieder die Google-Angaben übernehmen; dabei lokale
 Ausnahmen vorher prüfen. Titel, Zeiten und Originalbeschreibung werden über den
 Google-Editor in derselben Anwendung geändert; Zusatzinfos lokal separat speichern.
+## Gerätehaus-Anwesenheit je Gruppe und Termin
+
+Unter Kalender → Gruppen → Gruppe bearbeiten legt **Gerätehaus-Anwesenheit** fest,
+ob Termine vor Ort erfasst werden oder nur eine Rückmeldung im H₂O Portal brauchen.
+Bestehende Gruppen erfassen standardmäßig weiterhin Anwesenheit. Bei gemeinsamen
+Terminen mehrerer Gruppen genügt eine Gruppe mit Anwesenheitspflicht, damit der
+Termin zur Erfassung angeboten wird. Unter Termine → Bearbeiten lässt sich die
+Gruppenvorgabe für diesen Termin ausdrücklich ändern. „Nur Rückmeldung“ bleibt im
+Kalender sichtbar und bietet keine Gerätehaus-Erfassung an.
+
 ## Vergangene Termine erfassen und korrigieren
 
 Im Gerätehaus-Kalender mit „Vorheriger Monat“ zurückblättern und einen vergangenen Termin auswählen.

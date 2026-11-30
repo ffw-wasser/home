@@ -15,7 +15,9 @@
     cancelAnimationFrame(raf);
     raf=requestAnimationFrame(()=>{
       if(!active?.isConnected||active!==document.activeElement)return;
-      const bounds=active.getBoundingClientRect(),visibleTop=(viewport?.offsetTop||0)+12,visibleBottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight)-18;
+      const bounds=active.getBoundingClientRect(),visibleTop=(viewport?.offsetTop||0)+12;
+      const action=keyboardHeight>120?host?.querySelector?.("[data-keyboard-action]"):null;
+      const visibleBottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight)-18-(action?.getBoundingClientRect().height||0);
       if(bounds.top<visibleTop||bounds.bottom>visibleBottom){
         active.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
         const after=active.getBoundingClientRect();
@@ -26,7 +28,7 @@
   }
   function open(input){
     active=input;host?.classList.remove("ios-keyboard-host");
-    host=input.closest("dialog,[role=dialog],.page-access-gate-critical,.cloud-sync-dialog,.panel")||input.parentElement;
+    host=input.closest("dialog,[role=dialog],[data-keyboard-action-host],.page-access-gate-critical,.cloud-sync-dialog,.panel")||input.parentElement;
     host?.classList.add("ios-keyboard-host");document.body.classList.toggle("ios-password-keyboard-open",isPassword(input));document.body.classList.toggle("ios-input-keyboard-open",!isPassword(input));
     update();setTimeout(update,80);setTimeout(update,280);setTimeout(update,520);
   }

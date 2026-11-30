@@ -15,7 +15,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await page.locator('#appStartup').waitFor({state:'hidden'});
  await page.evaluate(qrCode=>{
   showView('attendanceView');
-  members=[{id:'qa-a',firstName:'Anna',lastName:'Beispiel'},{id:'qa-b',firstName:'Ben',lastName:'Muster'},{id:'qa-c',firstName:'Clara',lastName:'Muster'},{id:'qa-d',firstName:'David',lastName:'Nicht eingeladen'},{id:'qa-e',firstName:'Eva',lastName:'Beispiel'}];
+  members=[{id:'qa-a',firstName:'Anna',lastName:'Beispiel'},{id:'qa-b',firstName:'Ben',lastName:'Muster'},{id:'qa-c',firstName:'Clara',lastName:'Muster'},{id:'qa-d',firstName:'David',lastName:'Nicht eingeladen'},{id:'qa-e',firstName:'Eva',lastName:'Beispiel'},{id:'qa-f',firstName:'Frida',lastName:'Muster'}];
   entries=[];currentOperationId='';currentSessionId='qa-termin';sessionType='Unterricht';
   const absence=attendanceEntry(members[0],'Entschuldigt','10:00');
   const other=attendanceEntry(members[4],'Betrifft nicht','10:00');
@@ -23,7 +23,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   pendingMemberStatuses.set('qa-b','Entschuldigt');
   oneDriveAdministrationReady=()=>true;saveEntries=()=>{};
   window.qaReceipt=[];window.qaClosed=false;window.qaCameraCalls=0;window.qaOpens=0;window.qaAudiencePending=true;window.qaDelivered=false;
-  PortalAdmin.attendanceAudience=()=>qaAudiencePending?{pending:true}:{recipientIds:['qa-a','qa-b','qa-c','qa-e']};
+  PortalAdmin.attendanceAudience=()=>qaAudiencePending?{pending:true}:{recipientIds:['qa-a','qa-b','qa-c','qa-e','qa-f']};
   Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>{qaCameraCalls++;throw Error('unexpected camera');}}});
   PortalAdmin.checkin=async(action,data)=>{
    if(action==='open'){qaOpens++;return {window:'qa-window'};}
@@ -70,11 +70,27 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await page.locator('#todayCount').textContent(),'4');
  assert.equal(await page.locator('#excusedCount').textContent(),'0');
  assert.equal(await page.getByText('manuell prüfen').count(),0);
+ for(const [width,scale] of [[320,100],[390,200],[1024,100]]){
+  await page.setViewportSize({width,height:850});
+  await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  const table=page.locator('.participant-entries-panel .table-wrap');
+  assert.equal(await table.evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'attendance fits '+width+'/'+scale);
+  const person=table.locator('tbody tr').first();
+  assert.match(await person.getByRole('button',{name:/Status ändern für Anna|Status ändern für Beispiel/}).getAttribute('aria-label'),/Anna/);
+  if(width<760)assert.match(await person.locator('.entry-mobile-meta').innerText(),/Anwesend/);
+ }
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
  assert.equal(await page.evaluate(()=>qaOpens),1);
  await page.locator('[data-quick-member="qa-c"][data-quick-status="Anwesend"]').click();
+ await page.locator('[data-quick-member="qa-f"][data-quick-status="Entschuldigt"]').click();
  assert.equal(await canvas.isVisible(),true,'manual selection leaves the QR active');
- await page.locator('#saveButton').click();
+ await page.getByRole('button',{name:/Übernehmen:.*Clara/}).click();
  assert.equal(await page.evaluate(()=>entries.length),5);
+ assert.equal(await page.evaluate(()=>pendingMemberStatuses.has('qa-c')),false);
+ assert.equal(await page.evaluate(()=>pendingMemberStatuses.get('qa-f')),'Entschuldigt');
+ assert.match(await page.locator('#entries tr').first().innerText(),/Clara/);
+ await page.locator('#saveButton').click();
+ assert.equal(await page.evaluate(()=>entries.length),6);
  assert.equal(await page.locator('#attendanceQrCount').innerText(),'4 per QR erfasst');
  await page.evaluate(()=>showView('helpView'));await page.waitForFunction(()=>qaClosed);
  assert.equal(await canvas.isVisible(),false);

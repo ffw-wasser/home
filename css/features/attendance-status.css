@@ -529,6 +529,11 @@
 }
 
 
+#attendanceSelectionWorkspace .member-commit:not([hidden]){
+  display:block;width:100%;min-height:44px;margin:6px 0 0;padding:4px;
+  overflow-wrap:anywhere;white-space:normal;
+}
+
 /* Give manual actions room when the QR panel shares the tablet view. */
 @media (min-width: 56rem) {
   #attendanceSelectionWorkspace .members-panel:has(> .attendance-qr-panel) .member-subgrid {

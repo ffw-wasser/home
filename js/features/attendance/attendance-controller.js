@@ -85,7 +85,7 @@ function renderMembers() {
     const organizationSelected = selected && chosenRole === "Orga";
     const extra=["Sonderprobe","Fitness","Unterricht","Veranstaltung"].includes(sessionType)?`<button type="button" class="member-status-action status-na ${pendingMemberStatuses.get(member.id)==="Betrifft nicht"?"selected":""}" aria-pressed="${pendingMemberStatuses.get(member.id)==="Betrifft nicht"}" data-quick-status="Betrifft nicht" data-quick-member="${escapeHtml(member.id)}"><span class="status-icon">−</span></button>`:sessionType==="Allgemeine Probe"?`<button type="button" class="member-status-action status-orga ${pendingMemberStatuses.get(member.id)==="Orga"?"selected":""}" aria-pressed="${pendingMemberStatuses.get(member.id)==="Orga"}" data-quick-status="Orga" data-quick-member="${escapeHtml(member.id)}"><span class="status-icon">O</span></button>`:"";
     const excused=sessionType==="Einsatz"?"":`<button type="button" class="member-status-action status-excused ${pendingMemberStatuses.get(member.id)==="Entschuldigt"?"selected":""}" aria-pressed="${pendingMemberStatuses.get(member.id)==="Entschuldigt"}" data-quick-status="Entschuldigt" aria-label="Absage" title="Absage" data-quick-member="${escapeHtml(member.id)}"><span class="status-icon">E</span></button>`;
-    return `<article class="member-direct-card ${member.ageDepartment ? "age-member-card" : ""}"><strong class="member-name-two-lines"><span class="member-last-name">${escapeHtml(member.lastName)}</span><span class="member-first-name">${escapeHtml(member.firstName)}</span></strong><div class="member-direct-actions"><button type="button" class="member-status-action status-present ${pendingMemberStatuses.get(member.id)==="Anwesend"?"selected":""}" aria-pressed="${pendingMemberStatuses.get(member.id)==="Anwesend"}" data-quick-status="Anwesend" data-quick-member="${escapeHtml(member.id)}"><span class="status-icon">✓</span></button>${excused}${extra}</div></article>`;
+    return `<article class="member-direct-card ${member.ageDepartment ? "age-member-card" : ""}"><strong class="member-name-two-lines"><span class="member-last-name">${escapeHtml(member.lastName)}</span><span class="member-first-name">${escapeHtml(member.firstName)}</span></strong><div class="member-direct-actions"><button type="button" class="member-status-action status-present ${pendingMemberStatuses.get(member.id)==="Anwesend"?"selected":""}" aria-pressed="${pendingMemberStatuses.get(member.id)==="Anwesend"}" data-quick-status="Anwesend" data-quick-member="${escapeHtml(member.id)}"><span class="status-icon">✓</span></button>${excused}${extra}</div><button type="button" class="outline-button member-commit" data-commit-member="${escapeHtml(member.id)}" aria-label="Übernehmen: ${escapeHtml(nameForTile(member))}"${pendingMemberStatuses.has(member.id)?"":" hidden"}>Übernehmen</button></article>`;
   };
   const visibleMembers=availableMembers;
   const activeMembers=visibleMembers.filter(member=>!member.ageDepartment),ageMembers=visibleMembers.filter(member=>member.ageDepartment);
@@ -193,6 +193,9 @@ function updateSelection() {
   if(byId("participantOverview"))byId("participantOverview").hidden = !multiMode || chosenMemberIds.size === 0;
   if(byId("participantCount"))byId("participantCount").textContent = selectedMultiMembers.length;
   if(byId("participantList"))byId("participantList").innerHTML = selectedMultiMembers.length ? selectedMultiMembers.map(member => `<li>${escapeHtml(nameForTile(member))}</li>`).join("") : "<li>Noch keine Mitglieder ausgewählt</li>";
+  for(const button of document.querySelectorAll('#members [data-commit-member]')){
+    button.hidden=!pendingMemberStatuses.has(button.dataset.commitMember);
+  }
   document.querySelector(".current-selection")?.classList.toggle("training-selection", isTraining);
   if(byId("saveButton"))byId("saveButton").textContent=pendingMemberStatuses.size?`${pendingMemberStatuses.size} Markierung${pendingMemberStatuses.size===1?"":"en"} übernehmen`:"Auswahl übernehmen";
   if(byId("saveButton"))byId("saveButton").disabled=pendingMemberStatuses.size===0;
@@ -223,13 +226,22 @@ function renderEntries() {
   const exportMembers=(committee?members.filter(member=>member.committeeMember):members).filter(member=>member.fitnessTrainer!==true);
   const allowedNames=new Set(exportMembers.flatMap(member=>[nameForStorage(member),nameForTile(member)]));
   const current=committee?allCurrent.filter(entry=>allowedNames.has(entry.storedName)||allowedNames.has(entry.displayName)):allCurrent;
-  byId("entries").innerHTML = current.map(entry => `
+  byId("entries").innerHTML = current.map(entry => {
+    const name=escapeHtml(entry.displayName||entry.storedName||""),time=escapeHtml(entry.time||"");
+    const status=entry.role==="Orga"?"Organisation":entry.status==="Anwesend"&&entry.role
+      ?"Anwesend · "+entry.role:entry.status||entry.role||"";
+    const label=escapeHtml(status);
+    return `
     <tr>
-      <td>${escapeHtml(entry.time)}</td>
-      <td><strong>${escapeHtml(entry.displayName)}</strong></td>
-      <td>${escapeHtml(entry.role === "Orga" ? "Organisation" : ((entry.status === "Entschuldigt" || entry.status === "Betrifft nicht") ? (entry.status === "Entschuldigt" ? "Absage" : entry.status) : entry.role))}</td>
-      <td><button type="button" class="outline-button" data-edit-entry="${escapeHtml(entry.id)}">Status ändern</button> <button type="button" class="delete-entry" data-entry="${escapeHtml(entry.id)}" aria-label="Anmeldung von ${escapeHtml(entry.displayName)} löschen">✕</button></td>
-    </tr>`).join("");
+      <td class="entry-time">${time}</td>
+      <td><strong>${name}</strong><small class="entry-mobile-meta">${[time,label].filter(Boolean).join(" · ")}</small></td>
+      <td class="entry-status">${label}</td>
+      <td><div class="entry-actions">
+        <button type="button" class="outline-button" data-edit-entry="${escapeHtml(entry.id)}" aria-label="Status ändern für ${name}" title="Status ändern">✎</button>
+        <button type="button" class="delete-entry" data-entry="${escapeHtml(entry.id)}" aria-label="Anmeldung von ${name} löschen" title="Löschen">✕</button>
+      </div></td>
+    </tr>`;
+  }).join("");
   const presentCount = current.filter(entry => entry.status === "Anwesend").length;
   const excusedCount = current.filter(entry => entry.status === "Entschuldigt").length;
   const recordedNames = new Set(current.flatMap(entry => [entry.storedName, entry.displayName].filter(Boolean)));
@@ -358,13 +370,35 @@ function recordQrAttendance(requests){
   persistAttendanceDraft();renderMembers();renderEntries();updateSelection();updateProbeWorkflow();updatePrimaryAction();
   return receipts;
 }
-function commitPendingMemberStatuses(){
-  if(!pendingMemberStatuses.size)return false;
+function commitPendingMemberStatuses(memberId=null){
+  const marks=memberId===null?[...pendingMemberStatuses]:pendingMemberStatuses.has(memberId)?[[memberId,pendingMemberStatuses.get(memberId)]]:[];
+  if(!marks.length)return false;
   const time=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
-  let count=0;
-  pendingMemberStatuses.forEach((status,id)=>{const member=members.find(item=>item.id===id);if(!member||member.fitnessTrainer===true)return;entries.unshift(attendanceEntry(member,status,time));count++;});
-  saveEntries();window.WorkflowUX?.clearSelectionUndo();pendingMemberStatuses.clear();chosenMemberIds.clear();chosenMemberId="";
+  const added=[];
+  for(const [id,status] of marks){
+    const member=members.find(item=>item.id===id);
+    if(member&&member.fitnessTrainer!==true)added.push(attendanceEntry(member,status,time));
+  }
+  const previous=entries,count=added.length;
+  if(count){
+    entries=[...added.reverse(),...entries];
+    try{saveEntries();}catch(error){
+      entries=previous;
+      showToast("Anwesenheit konnte nicht gespeichert werden. Die Markierungen sind noch offen.","error");
+      return false;
+    }
+  }
+  for(const [id] of marks){
+    pendingMemberStatuses.delete(id);chosenMemberIds.delete(id);
+    if(chosenMemberId===id)chosenMemberId="";
+  }
+  window.WorkflowUX?.clearSelectionUndo();
+  if(memberId===null){chosenMemberIds.clear();chosenMemberId="";}
   renderMembers();renderEntries();renderAdmin();updateSelection();updateProbeWorkflow();updatePrimaryAction();
+  if(memberId!==null){
+    if(count)showToast(`${added[0].displayName} wurde übernommen.`);
+    return count>0;
+  }
   const scrollToActiveDepartment=()=>{
     const target=document.querySelector("#members .member-section-active .member-section-heading") || document.querySelector("#members .member-section-active") || byId("members");
     if(!target)return;

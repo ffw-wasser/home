@@ -36,6 +36,25 @@ setTimeout(()=>{console.error('Calendar display fixture exceeded 60 seconds');pr
   const info=page.locator('#portal-admin-review-events .portal-event').filter({hasText:'INFO: Probe und Geburtstag Hinweis'});await info.waitFor();assert.equal(await info.getByRole('button',{name:'Bearbeiten',exact:true}).count(),0);assert.equal(await info.locator('.calendar-display-editor').evaluate(n=>n.open),true,'deep link opens an information editor without restarting');await page.context().grantPermissions(['clipboard-read','clipboard-write']);await info.getByRole('button',{name:'Bearbeitungslink für Google Kalender kopieren'}).click();await info.locator('.portal-event-feedback').filter({hasText:'Link kopiert'}).waitFor();await info.locator('select').selectOption('selected');await info.locator('fieldset input').nth(1).check();await info.locator('input[type=checkbox]').first().uncheck();await info.locator('textarea').fill('Lokale Zusatzinfo');await info.getByRole('button',{name:'Zusatzinfo speichern'}).click();await info.locator(':scope>p').filter({hasText:'Lokale Zusatzinfo'}).waitFor({state:'attached'});await info.locator('summary').click();assert.equal(await info.locator('textarea').inputValue(),'Lokale Zusatzinfo');assert.equal(await info.locator(':scope>p').filter({hasText:'Lokale Zusatzinfo'}).count(),1);for(const width of [320,390,768]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'calendar editor overflow '+width);}assert.equal((await f.call('list',{},null,true)).value.events.find(e=>e.id==='iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii').kind,'info');
   const unresolved=page.locator('#portal-admin-review-events .portal-event').filter({hasText:'Sonderprobe GF + Ausschuss'});assert.match(await unresolved.locator('.portal-google-issues').textContent(),/GF und Ausschuss/);assert.equal(await unresolved.locator('.portal-review-audience').textContent(),'Gruppen · keine Personen zugeordnet');assert.match(await unresolved.textContent(),/Betroffene Mitglieder \(0\)/);
   const normal=page.locator('#portal-admin-review-events .portal-event').filter({hasText:'Sonderprobe Atemschutz'}).first();await normal.getByRole('button',{name:'Bearbeiten',exact:true}).click();assert.ok(!(await normal.locator('select[aria-label="Terminart"] option').allTextContents()).includes('Einsatz'));
+  await normal.getByLabel('Gerätehaus-Anwesenheit für diesen Termin').selectOption('reply');
+  await normal.getByRole('button',{name:'Teilnehmer einzeln auswählen'}).click();
+  await normal.locator('.portal-recipient-exceptions .portal-recipient-list input').first().check();
+  await normal.getByLabel('Ort für diesen Termin').selectOption('custom');
+  await page.evaluate(()=>{
+   Object.defineProperty(visualViewport,'height',{configurable:true,value:300});
+   Object.defineProperty(visualViewport,'offsetTop',{configurable:true,value:32});
+  });
+  await normal.getByLabel('Ort als Freitext').fill('Übungsplatz');
+  const saveWithKeyboard=normal.getByRole('button',{name:'Speichern',exact:true});
+  assert.equal(await saveWithKeyboard.evaluate(button=>{
+   const rect=button.getBoundingClientRect();
+   return getComputedStyle(button).position==='fixed'&&rect.top>=visualViewport.offsetTop&&rect.bottom<=visualViewport.offsetTop+visualViewport.height;
+  }),true,'calendar save stays reachable while typing');
+  await saveWithKeyboard.click();
+  await normal.locator('.portal-event-editor').waitFor({state:'hidden'});
+  assert.equal((await f.call('list',{},null,true)).value.events.find(event=>event.title==='Sonderprobe Atemschutz').location,'Übungsplatz');
+  assert.equal((await f.call('list',{},null,true)).value.events.find(event=>event.title==='Sonderprobe Atemschutz').attendanceRequired,false);
+  await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;});
   await page.evaluate(()=>PortalAdmin.loadCalendar());await page.locator('#calendar-google-colors details').waitFor({state:'attached'});assert.equal(await page.locator('input[type=color]').count(),0);assert.equal(await page.locator('#calendar-google-colors input[type=checkbox]').count(),0,'Google colour source has no competing switch');assert.equal((await f.call('google-colors',{},null,true)).value.configured,true);
   // The sidebar receives a synthetic annual response, independently of the event picker.
   await page.evaluate(()=>showView('settingsView'));assert.match(await page.locator('#smartTasks').innerText(),/Termine prüfen/);await page.locator('#smartTasks button').filter({hasText:'Termine prüfen'}).click();assert.equal(await page.locator('#portal-admin-review-toggle').getAttribute('aria-pressed'),'true');await page.waitForFunction(()=>!document.getElementById('portal-admin-review-toggle').disabled);
