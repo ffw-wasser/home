@@ -241,6 +241,7 @@ function renderEntries() {
   byId("excusedCount").textContent = excusedCount;
   byId("missingCount").textContent = missingCount;
   byId("emptyEntries").hidden = current.length > 0;
+  window.AttendanceQr?.render();
 }
 function renderAdmin() {
   members = sortMembers(members);
@@ -327,26 +328,33 @@ function attendanceEntry(member,status,time){
 }
 function recordQrAttendance(requests){
   const time=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
-  const current=todayEntries(),added=[],selected=[];
+  const current=todayEntries(),added=[],selected=[],review=[];
   const people=new Map(members.map(member=>[String(member.id),member]));
+  const audience=sessionType==="Einsatz"?null:window.PortalAdmin?.attendanceAudience?.();
+  const invited=Array.isArray(audience?.recipientIds)?new Set(audience.recipientIds.map(String)):null;
   const receipts=requests.map(({member,memberId})=>{
-    const state={member,state:"manual"},person=people.get(memberId);
-    if(!person||person.fitnessTrainer===true||(sessionType==="Einsatz"&&person.ageDepartment)||(sessionType==="Ausschuss Sitzung"&&!person.committeeMember))return state;
+    const person=people.get(memberId);
+    const manual=(reason,entryId)=>{
+      review.push({receipt:member,memberId:person?.id,entryId,name:person&&nameForTile(person),reason});
+      return {member,state:"manual"};
+    };
+    if(!person||person.fitnessTrainer===true||(sessionType==="Einsatz"&&person.ageDepartment)||(sessionType==="Ausschuss Sitzung"&&!person.committeeMember))return manual("Bitte manuell zuordnen.");
     const existing=current.find(entry=>entry.storedName===nameForStorage(person)||entry.displayName===nameForTile(person));
-    if(existing)return existing.status==="Anwesend"?{member,state:"recorded"}:state;
+    if(existing)return existing.status==="Anwesend"?{member,state:"recorded"}:manual(existing.status==="Entschuldigt"?"Bereits entschuldigt.":"Bereits anders erfasst.",existing.id);
+    if(invited&&!invited.has(String(person.id)))return manual("Für diesen Termin nicht zugeordnet.");
     const pending=pendingMemberStatuses.get(person.id);
-    if(pending&&pending!=="Anwesend")return state;
-    const entry=attendanceEntry(person,"Anwesend",time);
+    if(pending&&pending!=="Anwesend")return manual(pending==="Entschuldigt"?"Als entschuldigt vorgemerkt.":"Anderer Status vorgemerkt.");
+    const entry={...attendanceEntry(person,"Anwesend",time),source:"QR-Check-in"};
     added.push(entry);current.push(entry);selected.push(person.id);
     return {member,state:"recorded"};
   });
-  if(!added.length)return receipts;
+  if(!added.length)return {receipts,review};
   entries.unshift(...added.reverse());
   try{saveEntries();}catch(error){entries.splice(0,added.length);throw error;}
   for(const id of selected){pendingMemberStatuses.delete(id);chosenMemberIds.delete(id);}
   window.WorkflowUX?.clearSelectionUndo();
   persistAttendanceDraft();renderMembers();renderEntries();updateSelection();updateProbeWorkflow();updatePrimaryAction();
-  return receipts;
+  return {receipts,review};
 }
 function commitPendingMemberStatuses(){
   if(!pendingMemberStatuses.size)return false;
@@ -666,7 +674,7 @@ function setHomeFlowStage(stage){
   if(stage===2)window.PortalAdmin?.autoStageCalendarReplies?.();
   updatePrimaryAction();
   window.syncHeaderProbeSummary?.();
-  syncHomeFlowProgress(stage);if(stage===1)window.CalendarSidebar?.refresh();else window.CalendarSidebar?.hide();window.WorkflowUX?.attendance();
+  syncHomeFlowProgress(stage);window.AttendanceQr?.sync();if(stage===1)window.CalendarSidebar?.refresh();else window.CalendarSidebar?.hide();window.WorkflowUX?.attendance();
 }
 
 function continueToAttendance(){
@@ -781,7 +789,7 @@ function ensureStagedHomeFlow(){
   workspace.classList.add("home-flow-card","home-flow-stage-2");
   if(!byId("stage2Heading")){const h=document.createElement("div");h.id="stage2Heading";h.className="attendance-term-options";(byId("attendanceOptionsBody")||workspace).prepend(h);}
   const stage2Heading=byId("stage2Heading");
-  if(stage2Heading&&!byId("probeDateInput")){const dateWrap=document.createElement("label");dateWrap.className="probe-date-control";dateWrap.innerHTML=`<span>Termindatum</span><input id="probeDateInput" type="date" value="${escapeHtml(today())}">`;stage2Heading.appendChild(dateWrap);byId("probeDateInput").addEventListener("change",event=>{const linkedDate=window.PortalAdmin?.selectedDate();if(linkedDate&&event.target.value!==linkedDate){event.target.value=linkedDate;showToast("Das Datum kommt aus dem verknüpften Kalendertermin.","error");return;}const nextDate=event.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(nextDate||"")||Number.isNaN(Date.parse(nextDate))){event.target.value=today();return;}const currentRows=todayEntries();currentProbeDate=nextDate;if(sessionType!=="Einsatz"){currentRows.forEach(entry=>entry.date=nextDate);if(currentRows.length)saveEntries();}persistAttendanceDraft();renderEntries();renderMembers();updatePrimaryAction();updateProbeWorkflow();});}
+  if(stage2Heading&&!byId("probeDateInput")){const dateWrap=document.createElement("label");dateWrap.className="probe-date-control";dateWrap.innerHTML=`<span>Termindatum</span><input id="probeDateInput" type="date" value="${escapeHtml(today())}">`;stage2Heading.appendChild(dateWrap);byId("probeDateInput").addEventListener("change",event=>{const linkedDate=window.PortalAdmin?.selectedDate();if(linkedDate&&event.target.value!==linkedDate){event.target.value=linkedDate;showToast("Das Datum kommt aus dem verknüpften Kalendertermin.","error");return;}const nextDate=event.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(nextDate||"")||Number.isNaN(Date.parse(nextDate))){event.target.value=today();return;}const currentRows=todayEntries();currentProbeDate=nextDate;window.AttendanceQr?.sync();if(sessionType!=="Einsatz"){currentRows.forEach(entry=>entry.date=nextDate);if(currentRows.length)saveEntries();}persistAttendanceDraft();renderEntries();renderMembers();updatePrimaryAction();updateProbeWorkflow();});}
 
   const step3ActionButton=byId("exportResetButton");
   if(step3ActionButton){

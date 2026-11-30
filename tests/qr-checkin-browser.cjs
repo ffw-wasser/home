@@ -15,28 +15,34 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await page.locator('#appStartup').waitFor({state:'hidden'});
  await page.evaluate(qrCode=>{
   showView('attendanceView');
-  members=[{id:'qa-a',firstName:'Anna',lastName:'Beispiel'},{id:'qa-b',firstName:'Ben',lastName:'Muster'},{id:'qa-c',firstName:'Clara',lastName:'Muster'}];
+  members=[{id:'qa-a',firstName:'Anna',lastName:'Beispiel'},{id:'qa-b',firstName:'Ben',lastName:'Muster'},{id:'qa-c',firstName:'Clara',lastName:'Muster'},{id:'qa-d',firstName:'David',lastName:'Nicht eingeladen'}];
   entries=[];currentOperationId='';currentSessionId='qa-termin';sessionType='Unterricht';
   pendingMemberStatuses.set('qa-b','Entschuldigt');
-  setHomeFlowStage(2);renderMembers();
   oneDriveAdministrationReady=()=>true;saveEntries=()=>{};
-  window.qaReceipt=[];window.qaClosed=false;window.qaCameraCalls=0;
+  window.qaReceipt=[];window.qaClosed=false;window.qaCameraCalls=0;window.qaOpens=0;window.qaAudiencePending=true;
+  PortalAdmin.attendanceAudience=()=>qaAudiencePending?{pending:true}:{recipientIds:['qa-a','qa-b','qa-c']};
   Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>{qaCameraCalls++;throw Error('unexpected camera');}}});
   PortalAdmin.checkin=async(action,data)=>{
-   if(action==='open')return {window:'qa-window'};
+   if(action==='open'){qaOpens++;return {window:'qa-window'};}
    if(action==='close'){qaClosed=true;return {ok:true};}
    if(data.receipts.length)qaReceipt=data.receipts;
-   return {code:qrCode,requests:qaReceipt.length?[]:[{member:'receipt-a',memberId:'qa-a'},{member:'receipt-b',memberId:'qa-b'}]};
+   return {code:qrCode,requests:qaReceipt.length?[]:[{member:'receipt-a',memberId:'qa-a'},{member:'receipt-b',memberId:'qa-b'},{member:'receipt-d',memberId:'qa-d'}]};
   };
  },code);
- await page.locator('#attendanceQrButton').click();
- const canvas=page.locator('#attendanceQrCode');await canvas.waitFor();
+ assert.equal(await page.evaluate(()=>qaOpens),0,'the start page does not expose a code');
+ await page.evaluate(()=>{setHomeFlowStage(2);renderMembers();});
+ const canvas=page.locator('#attendanceQrCode');
+ await page.getByText('Teilnehmerkreis wird geladen …').waitFor();
+ assert.equal(await canvas.isVisible(),false);
+ assert.equal(await page.evaluate(()=>entries.length),0);
+ await page.evaluate(()=>qaAudiencePending=false);
+ await canvas.waitFor();
  const [qrBounds,manualBounds]=await Promise.all([
-  page.locator('#attendanceQrDialog').boundingBox(),
+  page.locator('#attendanceQrPanel').boundingBox(),
   page.locator('#members').boundingBox()
  ]);
  assert.ok(qrBounds.x+qrBounds.width<=manualBounds.x,'tablet QR and manual attendance sit side by side');
- assert.equal(await page.locator('#attendanceQrDialog').evaluate(n=>n.matches(':modal')),false);
+ assert.equal(await page.locator('#attendanceQrPanel').evaluate(n=>n.matches(':modal')),false);
  for(const width of [1024,1366]){
   await page.setViewportSize({width,height:850});
   assert.ok(await page.locator('.attendance-manual .member-status-action').evaluateAll(buttons=>buttons.every(button=>{
@@ -48,16 +54,33 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(require('jsqr')(new Uint8ClampedArray(pixels.data),pixels.size,pixels.size).data,qrUrl);
  assert.equal(await page.locator('video').count(),0);
  assert.equal(await page.evaluate(()=>qaCameraCalls),0);
- await page.waitForFunction(()=>qaReceipt.length===2);
+ await page.waitForFunction(()=>qaReceipt.length===3);
  const attendance=await page.evaluate(()=>entries.map(({status,role,sessionId})=>({status,role,sessionId})));
  assert.deepEqual(attendance,[{status:'Anwesend',role:'Unterricht',sessionId:'qa-termin'}]);
- assert.deepEqual(await page.evaluate(()=>qaReceipt),[{member:'receipt-a',state:'recorded'},{member:'receipt-b',state:'manual'}]);
+ assert.deepEqual(await page.evaluate(()=>qaReceipt),[{member:'receipt-a',state:'recorded'},{member:'receipt-b',state:'manual'},{member:'receipt-d',state:'manual'}]);
  assert.equal(await page.evaluate(()=>pendingMemberStatuses.get('qa-b')),'Entschuldigt');
+ assert.match(await page.locator('#attendanceQrNames').innerText(),/Anna/);
+ assert.equal(await page.locator('#attendanceQrCount').innerText(),'1 per QR erfasst');
+ assert.match(await page.locator('#entries tr').first().innerText(),/Anna/);
+ assert.equal(await page.locator('#attendanceQrReviewSummary').innerText(),'2 manuell prüfen');
+ await page.locator('#attendanceQrReviewSummary').click();
+ assert.match(await page.locator('#attendanceQrReviewList').innerText(),/Ben.*vorgemerkt/s);
+ assert.match(await page.locator('#attendanceQrReviewList').innerText(),/David.*nicht zugeordnet/s);
+ await page.locator('#attendanceQrReviewList button').click();
+ assert.match(await page.evaluate(()=>document.activeElement.textContent),/Ben/);
+ assert.equal(await page.evaluate(()=>qaOpens),1);
  await page.locator('[data-quick-member="qa-c"][data-quick-status="Anwesend"]').click();
  assert.equal(await canvas.isVisible(),true,'manual selection leaves the QR active');
- await page.locator('#attendanceQrDialog button').click();await page.waitForFunction(()=>qaClosed);
  await page.locator('#saveButton').click();
  assert.equal(await page.evaluate(()=>entries.length),3);
+ assert.equal(await page.locator('#attendanceQrCount').innerText(),'1 per QR erfasst');
+ await page.evaluate(()=>showView('helpView'));await page.waitForFunction(()=>qaClosed);
+ assert.equal(await canvas.isVisible(),false);
+ await page.evaluate(()=>showView('attendanceView'));await canvas.waitFor();
+ assert.equal(await page.evaluate(()=>qaOpens),2);
+ assert.match(await page.locator('#attendanceQrNames').innerText(),/Anna/);
+ await page.evaluate(()=>setHomeFlowStage(1));
+ assert.equal(await canvas.isVisible(),false);
  assert.deepEqual(errors,[]);await page.close();
  // Real portal layout: the QR action is a separate navigation item.
  const portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let submissions=0,statusReads=0;portal.on('pageerror',e=>portalErrors.push(e.message));

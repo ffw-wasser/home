@@ -4,8 +4,8 @@
     "height": 900
   },
   "geraetehaus-anwesenheit": {
-    "width": 964,
-    "height": 379
+    "width": 611,
+    "height": 275
   },
   "geraetehaus-uebernehmen": {
     "width": 340,
@@ -57,7 +57,7 @@
   },
   "geraetehaus-checkin-qr": {
     "width": 964,
-    "height": 715
+    "height": 530
   },
   "geraetehaus-fortsetzen": {
     "width": 1366,
