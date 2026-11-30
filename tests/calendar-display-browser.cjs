@@ -58,6 +58,28 @@ setTimeout(()=>{console.error('Calendar display fixture exceeded 60 seconds');pr
 
  await page.evaluate(()=>{sidebarSource='other-source';CalendarSidebar.refresh();});await page.waitForFunction(()=>!document.getElementById('calendar-sidebar').textContent.includes('Information ohne Aktion'));
   await page.evaluate(async()=>{window.sidebarRealNow=Date.now;Date.now=()=>Date.parse('2026-11-24T10:00Z');CalendarSidebar.clear();sidebarSource='test-source';window.sidebarRequestedYears=[];DrinksPush.request=async(c,p,data)=>{sidebarRequestedYears.push(data.year);return {year:data.year,events:[{id:'january',title:'Januartermin',start:Date.parse(data.year+'-01-15T18:00Z'),end:Date.parse(data.year+'-01-15T20:00Z')},{id:'shared-year-boundary',title:'Jahreswechsel',start:Date.parse('2026-12-31T00:00+01:00'),end:Date.parse('2027-01-02T00:00+01:00'),allDay:true}]};};await CalendarSidebar.refresh();});assert.deepEqual(await page.locator('#calendar-sidebar section h3').allTextContents(),['November','Dezember','Januar 2027']);assert.deepEqual(await page.evaluate(()=>sidebarRequestedYears),[2026,2027]);assert.equal(await page.locator('.calendar-sidebar-event').filter({hasText:'Januartermin'}).count(),1,'future year appointments are loaded');assert.equal(await page.locator('.calendar-sidebar-event').filter({hasText:'Jahreswechsel'}).count(),2,'shared annual events are not duplicated');await page.getByRole('button',{name:'Kalender vergrößern',exact:true}).click();assert.equal(await page.locator('#calendar-sidebar section:visible').count(),3);assert.equal(await page.getByRole('button',{name:/Vorherige Monate|Nächste Monate/}).count(),0);await page.evaluate(async()=>{Date.now=()=>Date.parse('2026-12-24T10:00Z');await CalendarSidebar.refresh();});assert.deepEqual(await page.locator('#calendar-sidebar section h3').allTextContents(),['Dezember','Januar 2027','Februar 2027']);await page.evaluate(async()=>{Date.now=()=>Date.parse('2027-01-24T10:00Z');await CalendarSidebar.refresh();});assert.deepEqual(await page.locator('#calendar-sidebar section h3').allTextContents(),['Januar','Februar','März']);assert.deepEqual(await page.evaluate(()=>sidebarRequestedYears),[2026,2027,2026,2027,2027]);await page.evaluate(()=>{Date.now=sidebarRealNow;CalendarSidebar.clear();});
+  // A confirmed year is usable while the other year is loading or stale.
+  await page.evaluate(async()=>{
+   Date.now=()=>Date.parse('2026-12-24T10:00Z');CalendarSidebar.clear();
+   const event={id:'year-only-january',title:'Januar-Unterricht',kind:'probe',approved:true,attendanceType:'Unterricht',start:Date.parse('2027-01-15T18:00Z'),end:Date.parse('2027-01-15T20:00Z')};
+   const december={...event,id:'stale-december',title:'Alter Dezemberstand',start:Date.parse('2026-12-27T18:00Z'),end:Date.parse('2026-12-27T20:00Z')};
+   DrinksPush.request=async(c,p,data)=>{
+    if(p.endsWith('/replies'))return {event,replies:[]};
+    if(!p.endsWith('/year'))return {configured:true,events:[],fetchedAt:Date.now()-60000};
+    if(data.year===2026)await new Promise(resolve=>window.releaseDecember=resolve);
+    return {year:data.year,stale:data.year===2026,fetchedAt:Date.now(),events:data.year===2026?[december]:[event]};
+   };
+   await PortalAdmin.refreshAttendance(true);window.loadingBothYears=CalendarSidebar.refresh();
+  });
+  await page.waitForFunction(()=>window.releaseDecember);
+  await page.locator('button[data-calendar-event="year-only-january"]').click();
+  assert.equal(await page.locator('#portal-calendar-pick').inputValue(),'year-only-january');
+  assert.equal(await page.locator('#attendanceStartTitle').innerText(),'Januar-Unterricht');
+  assert.equal(await page.evaluate(()=>currentSessionId),'');
+  await page.evaluate(()=>{releaseDecember();return loadingBothYears;});
+  assert.equal(await page.locator('button[data-calendar-event="year-only-january"]').count(),1);
+  assert.equal(await page.locator('button[data-calendar-event="stale-december"]').count(),0);
+  await page.evaluate(()=>{Date.now=sidebarRealNow;CalendarSidebar.clear();});
   // On a cold start, resolving the saved device connection initializes the
   // store source. This is the first source assignment, not a folder change.
   await page.evaluate(async()=>{
