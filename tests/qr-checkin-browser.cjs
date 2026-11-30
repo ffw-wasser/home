@@ -70,6 +70,16 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await page.locator('#todayCount').textContent(),'4');
  assert.equal(await page.locator('#excusedCount').textContent(),'0');
  assert.equal(await page.getByText('manuell prüfen').count(),0);
+ for(const [width,scale] of [[320,100],[390,200],[1024,100]]){
+  await page.setViewportSize({width,height:850});
+  await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  const table=page.locator('.participant-entries-panel .table-wrap');
+  assert.equal(await table.evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'attendance fits '+width+'/'+scale);
+  const person=table.locator('tbody tr').first();
+  assert.match(await person.getByRole('button',{name:/Status ändern für Anna|Status ändern für Beispiel/}).getAttribute('aria-label'),/Anna/);
+  if(width<760)assert.match(await person.locator('.entry-mobile-meta').innerText(),/Anwesend/);
+ }
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
  assert.equal(await page.evaluate(()=>qaOpens),1);
  await page.locator('[data-quick-member="qa-c"][data-quick-status="Anwesend"]').click();
  assert.equal(await canvas.isVisible(),true,'manual selection leaves the QR active');

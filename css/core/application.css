@@ -3292,6 +3292,11 @@ body.printing-statistics .participant-target-card .participant-target-items {
   gap: 12px;
   padding: 22px}
 
+.probe-topic-fields {
+  display: grid;
+  gap: inherit;
+  min-width: 0}
+
 .probe-topic-form h2,.probe-topic-form p {
   margin: 0}
 

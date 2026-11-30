@@ -71,7 +71,7 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
  await page.getByRole('button',{name:'Anwesenheit erfassen',exact:true}).click();
  await page.locator('#attendanceQrCode').waitFor();
  await page.evaluate(()=>{saveQuickMemberStatus('help-a','Anwesend');saveQuickMemberStatus('help-b','Entschuldigt');});
- await shot('geraetehaus-anwesenheit','#attendanceSelectionWorkspace .attendance-manual');
+ await shot('geraetehaus-anwesenheit','#attendanceSelectionWorkspace .participant-entries-panel');
  await shot('geraetehaus-uebernehmen','#desktopSaveButtonDock');
  let checkinImage='';
  if(!only||only.split(',').some(name=>['geraetehaus-checkin-qr','h2o-checkin-scanner'].includes(name))){

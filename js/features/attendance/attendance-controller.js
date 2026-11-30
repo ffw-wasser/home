@@ -223,13 +223,22 @@ function renderEntries() {
   const exportMembers=(committee?members.filter(member=>member.committeeMember):members).filter(member=>member.fitnessTrainer!==true);
   const allowedNames=new Set(exportMembers.flatMap(member=>[nameForStorage(member),nameForTile(member)]));
   const current=committee?allCurrent.filter(entry=>allowedNames.has(entry.storedName)||allowedNames.has(entry.displayName)):allCurrent;
-  byId("entries").innerHTML = current.map(entry => `
+  byId("entries").innerHTML = current.map(entry => {
+    const name=escapeHtml(entry.displayName||entry.storedName||""),time=escapeHtml(entry.time||"");
+    const status=entry.role==="Orga"?"Organisation":entry.status==="Anwesend"&&entry.role
+      ?"Anwesend · "+entry.role:entry.status||entry.role||"";
+    const label=escapeHtml(status);
+    return `
     <tr>
-      <td>${escapeHtml(entry.time)}</td>
-      <td><strong>${escapeHtml(entry.displayName)}</strong></td>
-      <td>${escapeHtml(entry.role === "Orga" ? "Organisation" : ((entry.status === "Entschuldigt" || entry.status === "Betrifft nicht") ? (entry.status === "Entschuldigt" ? "Absage" : entry.status) : entry.role))}</td>
-      <td><button type="button" class="outline-button" data-edit-entry="${escapeHtml(entry.id)}">Status ändern</button> <button type="button" class="delete-entry" data-entry="${escapeHtml(entry.id)}" aria-label="Anmeldung von ${escapeHtml(entry.displayName)} löschen">✕</button></td>
-    </tr>`).join("");
+      <td class="entry-time">${time}</td>
+      <td><strong>${name}</strong><small class="entry-mobile-meta">${[time,label].filter(Boolean).join(" · ")}</small></td>
+      <td class="entry-status">${label}</td>
+      <td><div class="entry-actions">
+        <button type="button" class="outline-button" data-edit-entry="${escapeHtml(entry.id)}" aria-label="Status ändern für ${name}" title="Status ändern">✎</button>
+        <button type="button" class="delete-entry" data-entry="${escapeHtml(entry.id)}" aria-label="Anmeldung von ${name} löschen" title="Löschen">✕</button>
+      </div></td>
+    </tr>`;
+  }).join("");
   const presentCount = current.filter(entry => entry.status === "Anwesend").length;
   const excusedCount = current.filter(entry => entry.status === "Entschuldigt").length;
   const recordedNames = new Set(current.flatMap(entry => [entry.storedName, entry.displayName].filter(Boolean)));

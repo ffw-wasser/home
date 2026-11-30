@@ -91,8 +91,10 @@ function openProbeTopicDialog() {
   input.setSelectionRange(input.value.length,input.value.length);
 }
 async function confirmProbeTopic() {
-  const topic=byId("probeTopicInput").value.trim();
-  if(!topic){byId("probeTopicError").hidden=false;byId("probeTopicInput").focus();return;}
+  const input=byId("probeTopicInput");
+  const topic=input.value.trim();
+  if(!topic){byId("probeTopicError").hidden=false;input.focus();return;}
+  input.blur?.();
   currentClosingTopic=topic;
   const confirmButton=byId("confirmProbeTopicButton");
   if(confirmButton){confirmButton.disabled=true;confirmButton.textContent="Speicherzugriff wird geprüft …";}

@@ -272,7 +272,7 @@ continue;}
     const editButton=node('button','Bearbeiten');editButton.type='button';editButton.className='portal-review-edit-toggle';
     const setEdit=on=>{if(on){if(busy)return;if([...reviewOpen].some(id=>id!==e.id)&&!cancelChanges())return;editing=true;reviewOpen.add(e.id);}else{if(g.CalendarDisplayAdmin?.cancel()===false)return;if(reviewEdited.has(e.id)&&!confirm('Änderungen an diesem Termin verwerfen?'))return;resetEditor();}update();reviewControls();};
     editButton.onclick=()=>setEdit(true);
-    const fields=node('div');fields.className='portal-event-editor';fields.hidden=!editing;
+    const fields=node('div');fields.className='portal-event-editor';fields.dataset.keyboardActionHost='';fields.hidden=!editing;
     const kind=node('input');kind.type='hidden';kind.value=e.kind==='probe'&&e.sessionType==='Sonderprobe'?'special':e.kind;
     const attendanceTypeLabel=node('label','Terminart'),attendanceType=node('select');
     attendanceType.className='text-input';attendanceType.setAttribute('aria-label','Terminart');
@@ -366,7 +366,7 @@ continue;}
     const roleInputs=Object.entries(g.CalendarPresentation?.staffingRoles||{}).map(([role,[label]])=>[role,quantity(role==='AGT'?'Atemschutz (AGT)':label,e.staffingRequirements?.roles?.[role])]);
     const staffingInputs=[minimum,...roleInputs.map(([,input])=>input)];
     updateRecipients();
-    const note=node('p'),save=node('button','Speichern'),cancel=node('button','Abbrechen'),feedback=node('p');save.type=cancel.type='button';save.className='primary-button';cancel.className='outline-button';feedback.className='portal-event-feedback';feedback.setAttribute('role','status');
+    const note=node('p'),save=node('button','Speichern'),cancel=node('button','Abbrechen'),feedback=node('p');save.dataset.keyboardAction='';save.type=cancel.type='button';save.className='primary-button';cancel.className='outline-button';feedback.className='portal-event-feedback';feedback.setAttribute('role','status');
     const update=()=>{
      const ended=!currentEvent(e),probe=['probe','special'].includes(kind.value);fields.hidden=!editing;audienceDetails.hidden=editing||e.kind!=='probe';editButton.hidden=editing;editButton.disabled=ended;editButton.setAttribute('aria-expanded',String(editing));
      locationLabel.hidden=!editing||kind.value==='birthday';locationText.hidden=!editing||locationChoice.value!=='custom';clothingLabel.hidden=!editing||kind.value==='birthday';clothingText.hidden=!editing||clothing.value!=='custom';approvalLabel.hidden=!editing||!probe;personLabel.hidden=!editing||kind.value!=='birthday';attendanceTypeLabel.hidden=!editing||kind.value==='birthday';recipientsLabel.hidden=recipients.hidden=!editing||!probe;
@@ -404,6 +404,7 @@ continue;}
     individualButton.onclick=selectIndividual;
     audienceMode.onchange=()=>{if(audienceMode.value==='individual')return selectIndividual();recipientMode='manual';for(const c of groupChecks)c.checked=false;manualAudience();};for(const check of people)check.onchange=()=>{if(recipientMode==='groups'){includeIds=includeIds.filter(id=>id!==check.value);excludeIds=excludeIds.filter(id=>id!==check.value);(check.checked?includeIds:excludeIds).push(check.value);}manualAudience();};for(const [btn,on] of [[chooseVisible,true],[clearVisible,false]])btn.onclick=()=>{if(recipientMode!=='individual')recipientMode='manual';for(const c of groupChecks)c.checked=false;for(const row of peopleLabels)if(!row.choice.hidden)row.choice.children[0].checked=on;manualAudience();};update();
     save.onclick=()=>run(async()=>{
+      if(fields.contains?.(document.activeElement))document.activeElement.blur();
       const access=generation;if(reviewSnapshot?.stale||cal.stale)throw Error('Kalenderstand nicht aktuell. Bitte vor dem Speichern erneut laden.');if(!currentEvent(e))throw Error('Der Termin ist beendet. Es wurde nichts gespeichert.');
       if(kind.value!=='birthday'&&cal.locationVersion!==1)throw Error('Für die Ortsauswahl bitte die aktuelle Veröffentlichung des Kalenderdienstes abwarten und den Kalender neu laden.');
       if(kind.value!=='birthday'&&locationChoice.value==='custom'&&!locationText.value.trim())throw Error('Bitte einen Treffpunkt im Freitext eingeben.');
@@ -596,7 +597,7 @@ continue;}
   const answers=new Map(replyData.replies.map(r=>[String(r.memberId),r.status]));
   const known=new Set(todayEntries().flatMap(e=>[e.storedName,e.displayName]).filter(Boolean));
   const type=currentSessionId?sessionType:replyData.event.attendanceType||replyData.event.sessionType;if(type==='Einsatz')return [];
-  return members.filter(m=>(type!=='Ausschuss Sitzung'||m.committeeMember)&&(!Array.isArray(replyData.event.recipientIds)||replyData.event.recipientIds.includes(String(m.id)))&&['yes','excused'].includes(answers.get(String(m.id)))&&!known.has(nameForStorage(m))&&!known.has(nameForTile(m))&&!pendingMemberStatuses.has(m.id)).map(member=>({member,status:answers.get(String(member.id))==='yes'?'Anwesend':'Entschuldigt'}));
+  return members.filter(m=>(type!=='Ausschuss Sitzung'||m.committeeMember)&&(!Array.isArray(replyData.event.recipientIds)||replyData.event.recipientIds.includes(String(m.id)))&&answers.get(String(m.id))==='excused'&&!known.has(nameForStorage(m))&&!known.has(nameForTile(m))&&!pendingMemberStatuses.has(m.id)).map(member=>({member,status:'Entschuldigt'}));
  }
  function stageCalendarReplies(automatic=false){
   if(!replyData||replyData.stale||chosen()!==replyData.event.id||!oneDriveAdministrationReady()||typeof oneDriveStateConfirmed!=='undefined'&&!oneDriveStateConfirmed)return false;
@@ -610,16 +611,15 @@ continue;}
   chosenMemberIds=new Set(pendingMemberStatuses.keys());
   if(!automatic&&typeof setHomeFlowStage==='function')setHomeFlowStage(2);
   renderMembers();updateSelection();paintReplies();
-  const yes=plan.filter(p=>p.status==='Anwesend').length,excused=plan.length-yes;
-  if(!automatic)showToast(yes+' zugesagt · '+excused+' Absagen vorgemerkt. Vor Ort prüfen und Markierungen übernehmen.');return true;
+  if(!automatic)showToast(plan.length+(plan.length===1?' Absage vorgemerkt.':' Absagen vorgemerkt.'));return true;
  }
  function paintReplies(){g.renderEntries?.();const area=document.getElementById('portal-attendance-replies');if(!area)return;const expanded=new Map([...area.querySelectorAll('details')].map(d=>[d.dataset.replyStatus,d.open]));area.replaceChildren();area.hidden=!replyData;if(!replyData)return;
   area.append(node('h3',replyData.event.title+' · '+date(replyData.event)));if(replyData.stale)area.append(node('p','Kalender derzeit nicht aktuell bestätigt.'));
-  const plan=replyCandidates(),apply=node('button',plan.length+' Rückmeldung'+(plan.length===1?'':'en')+' vormerken');apply.type='button';apply.className='primary-button';apply.hidden=!plan.length;apply.disabled=replyData.stale||!oneDriveAdministrationReady()||typeof oneDriveStateConfirmed!=='undefined'&&!oneDriveStateConfirmed;apply.onclick=()=>stageCalendarReplies();area.append(apply);
+  const plan=replyCandidates(),apply=node('button',plan.length+(plan.length===1?' Absage':' Absagen')+' vormerken');apply.type='button';apply.className='primary-button';apply.hidden=!plan.length;apply.disabled=replyData.stale||!oneDriveAdministrationReady()||typeof oneDriveStateConfirmed!=='undefined'&&!oneDriveStateConfirmed;apply.onclick=()=>stageCalendarReplies();area.append(apply);
   const answers=new Map(replyData.replies.map(r=>[String(r.memberId),r.status]));
   const pendingIds=Array.isArray(replyData.pendingReplyMemberIds)?new Set(replyData.pendingReplyMemberIds):null;
   for(const [status,title] of [['yes','Zugesagt'],['excused','Absage'],['maybe','Noch unsicher'],['open','Ohne Rückmeldung']]){const people=members.filter(m=>(!Array.isArray(replyData.event.recipientIds)||replyData.event.recipientIds.includes(String(m.id)))&&(status!=='open'||!pendingIds||pendingIds.has(String(m.id)))&&(answers.get(String(m.id))||'open')===status),details=node('details'),summary=node('summary',title+' ('+people.length+')');details.append(summary);details.dataset.replyStatus=status;details.open=expanded.has(status)?expanded.get(status):false;const names=node('p',people.map(m=>[m.lastName,m.firstName].filter(Boolean).join(' ')).join(' · ')||'Keine');if(people.length)details.append(names);area.append(details);}
-  area.append(node('p',plan.length?'Mit einem Tippen Zusagen als „Anwesend“ und Absagen vormerken. Anschließend vor Ort prüfen und „Markierungen übernehmen“ wählen. Ohne Rückmeldung bleibt offen.':'Neue Rückmeldungen werden hier zur Vormerkung angeboten. Bereits erfasste Personen und eigene Markierungen bleiben erhalten.'));
+  area.append(node('p','Zusagen zeigen die Planung. Anwesenheit wird per QR-Check-in oder manuell erfasst.'));
   const reminder=node('button',manual?'Versand fortsetzen / erneut prüfen':'Alle außer Personen mit Absage erinnern');reminder.type='button';reminder.className='outline-button';reminder.disabled=replyData.stale||replyData.event.start<=Date.now();reminder.onclick=async()=>{if(!requireAdmin(!document.getElementById(CALENDAR).hidden?CALENDAR:VIEW))return;if(!manual&&!confirm('Alle für diesen Termin freigegebenen Mitglieder mit aktivierten Handy-Mitteilungen erinnern? Personen mit Absage erhalten keine Nachricht.'))return;manual=manual||{eventId:replyData.event.id,requestId:crypto.randomUUID()};reminder.disabled=true;try{const result=await request('remind',{eventId:manual.eventId,requestId:manual.requestId}),previous=manual.total||{accepted:0,failed:0,failures:[]};manual.total={accepted:previous.accepted+result.accepted,failed:previous.failed+result.failed,failures:[...previous.failures,...(result.failures||[])]};showToast(g.CalendarPresentation.reminderResult({...result,...manual.total}));if(!result.remaining)manual=null;paintReplies();}catch(e){showToast(e.message+' Denselben Versand erneut prüfen.','error');reminder.disabled=false;reminder.textContent='Versand erneut prüfen';}};area.append(reminder);
  }
  function clearAttendanceCalendar(){
