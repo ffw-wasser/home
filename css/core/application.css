@@ -7668,10 +7668,11 @@ html body .participant-command-header .compact-menu {
 .attendance-qr-panel h4{font-size:1.1rem}
 .attendance-qr-panel h5{font-size:.9rem}
 .attendance-qr-scan{display:grid;gap:10px;align-items:center;margin-top:8px}
-.attendance-qr-scan canvas:not([hidden]){
-  display:block;width:min(100%,208px);height:auto;justify-self:center;
-  border:1px solid #e1cfd6;border-radius:8px;background:#fff
+.attendance-qr-frame{
+  box-sizing:border-box;width:min(100%,208px);aspect-ratio:1;justify-self:center;
+  border:1px solid #e1cfd6;border-radius:8px;background:#fff;overflow:hidden
 }
+.attendance-qr-frame canvas:not([hidden]){display:block;width:100%;height:100%}
 .attendance-qr-copy p{margin:0;font-size:.875rem;line-height:1.35}
 #attendanceQrStatus{margin-top:6px;font-weight:750}
 .attendance-qr-panel button{min-height:44px;max-width:100%;white-space:normal}
@@ -7697,10 +7698,10 @@ html body .participant-command-header .compact-menu {
   .attendance-qr-panel{margin:0}
 }
 @media (max-width: 55.99rem) {
-  .attendance-qr-scan:has(canvas:not([hidden])){grid-template-columns:minmax(0,144px) minmax(0,1fr)}
+  .attendance-qr-scan{grid-template-columns:minmax(0,144px) minmax(0,1fr);min-block-size:160px}
 }
 @media (max-width: 340px) {
-  .attendance-qr-scan:has(canvas:not([hidden])){grid-template-columns:minmax(0,112px) minmax(0,1fr)}
+  .attendance-qr-scan{grid-template-columns:minmax(0,112px) minmax(0,1fr)}
 }
 
 /* Compact attendance header; further actions stay in the details. */
