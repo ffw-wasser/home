@@ -309,6 +309,14 @@ test('Kalenderwechsel schützt auch eine gerade gestartete Erfassung ohne Anwese
  const f=fixture(),original=f.privateCal.events[0];f.privateCal.events.push({...original,id:'next-event',start:original.start+86400000,end:original.end+86400000});f.init();await f.login();f.c.currentSessionId='just-started';f.c.PortalAdmin.sessionStarted();const date=f.c.currentProbeDate;
  assert.equal(f.c.PortalAdmin.selectCalendarEvent('next-event'),false);assert.equal(f.c.PortalAdmin.selectedEvent().id,original.id);assert.equal(f.get('portal-calendar-pick').value,original.id);assert.equal(f.c.currentProbeDate,date);assert.equal(f.c.currentSessionId,'just-started');
 });
+test('Nur Rückmeldung bleibt vom Gerätehaus-Terminstart ausgeschlossen',async()=>{
+ const f=fixture(),original=f.privateCal.events[0];
+ original.attendanceRequired=false;
+ await f.login();
+ assert.equal(f.c.PortalAdmin.selectedEvent(),null);
+ assert.equal(f.c.PortalAdmin.selectCalendarEvent(original.id,original),false);
+ assert.equal(f.get('portal-calendar-pick').options.some(option=>option.value===original.id),false);
+});
 test('Nicht freigegebene und unbekannte Termine bleiben gesperrt; rückwirkende Termine sind auswählbar',async()=>{
  const f=fixture(),original=f.privateCal.events[0];f.privateCal.events.push({...original,id:'not-approved',approved:false});await f.login();
  for(const id of ['not-approved','unknown']){assert.equal(f.c.PortalAdmin.selectCalendarEvent(id),false);assert.equal(f.c.PortalAdmin.selectedEvent().id,original.id);}

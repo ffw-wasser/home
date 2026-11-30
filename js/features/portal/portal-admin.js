@@ -97,7 +97,7 @@
    const recount=()=>{
     const ids=g.PortalGroups.members(group,{members:groupSnapshot.members});heading.textContent=group.name;count.textContent=ids.length+' Personen';
     const minimum=group.minimumParticipation??5,maximum=group.maximumParticipation??Math.max(minimum,g.PortalGroups.DEFAULT_FITNESS_MAXIMUM);
-    sourceNote.textContent=(group.enabled?'Aktiv':'Deaktiviert')+' · '+groupSources[group.source]+(group.general?' · Bei Allgemeinen Proben: Staffel als Mindestbesetzung, Gruppe als Ziel':'')+(g.PortalGroups.normalize(group.name)==='fitness'?' · '+minimum+' bis '+maximum+' Teilnehmende ohne Trainer':'');
+    sourceNote.textContent=(group.enabled?'Aktiv':'Deaktiviert')+' · '+groupSources[group.source]+(groupSnapshot.attendanceModeVersion===1?' · '+(group.attendanceRequired===false?'Nur Rückmeldung':'Anwesenheit erfassen'):'')+(group.general?' · Bei Allgemeinen Proben: Staffel als Mindestbesetzung, Gruppe als Ziel':'')+(g.PortalGroups.normalize(group.name)==='fitness'?' · '+minimum+' bis '+maximum+' Teilnehmende ohne Trainer':'');
     namesTitle.textContent='Zugeordnete Personen ('+ids.length+')';names.replaceChildren(nameList(ids,groupSnapshot.members));search.hidden=ids.length<8;
     filter();if(!ids.length){empty.hidden=false;empty.textContent='Keine Personen zugeordnet.';}
    };
@@ -126,10 +126,18 @@
      }
      form.append(node('p','Gilt für alle Fitnesstermine. Zugeordnete Trainer zählen nicht mit.'));
      const trainers=node('fieldset');trainers.append(node('legend','Trainer · nur diese Fitnessgruppe'));for(const person of sortedPeople(groupSnapshot.members)){const label=node('label'),check=node('input');check.type='checkbox';check.checked=group.trainerIds?.includes(person.id)===true;label.append(check,node('span',person.name));trainers.append(label);check.onchange=()=>{group.trainerIds=(group.trainerIds||[]).filter(id=>id!==person.id);if(check.checked)group.trainerIds.push(person.id);mark();};}trainers.append(node('p','Trainerrechte ausschließlich in dieser Fitnessgruppe vergeben. Das Kennzeichen „Gast“ wird unabhängig davon in der Mitgliederakte verwaltet.'));form.append(trainers);}
+    if(groupSnapshot.attendanceModeVersion===1){
+     const mode=field('Gerätehaus-Anwesenheit',node('select'));mode.className='text-input';mode.setAttribute('aria-label','Gerätehaus-Anwesenheit');
+     for(const [value,label] of [['required','Anwesenheit erfassen'],['reply','Nur Rückmeldung']]){
+      const option=node('option',label);option.value=value;mode.append(option);
+     }
+     mode.value=group.attendanceRequired===false?'reply':'required';
+     mode.onchange=()=>{group.attendanceRequired=mode.value==='required';mark();recount();};
+    }
     const enabled=node('input');enabled.type='checkbox';enabled.checked=group.enabled;field('Gruppe zur Auswahl anbieten ',enabled);enabled.onchange=()=>{group.enabled=enabled.checked;mark();recount();};
     const save=node('button','Gruppe speichern'),cancel=node('button','Abbrechen'),remove=node('button','Gruppe löschen');for(const b of [save,cancel,remove])b.type='button';save.className='primary-button';cancel.className=remove.className='outline-button';remove.className+=' portal-delete-group';
     const feedback=node('p');feedback.setAttribute('role','status');
-    const persist=async groups=>{const result=await request('groups',{groups:g.PortalGroups.validate(groups),expectedVersion:groupSnapshot.version});if(result.version!==groupSnapshot.version+1)throw Error('Speicherung nicht bestätigt. Bitte den gespeicherten Stand prüfen.');admin();groupsDirty=false;groupEditing=null;await loadGroups();await reviewCalendar();};
+    const persist=async groups=>{const result=await request('groups',{groups:g.PortalGroups.validate(groups),expectedVersion:groupSnapshot.version});if(result.version!==groupSnapshot.version+1)throw Error('Speicherung nicht bestätigt. Bitte den gespeicherten Stand prüfen.');admin();groupsDirty=false;groupEditing=null;await loadGroups();await reviewCalendar();await refreshAttendance(true);};
     save.onclick=()=>run(()=>persist(groupDraft),feedback);cancel.onclick=()=>{if(cancelChanges())paintGroups();};
     remove.onclick=()=>{if(!confirm('Gruppe „'+group.name+'“ löschen? Die automatische Zuordnung kommender Termine kann sich dadurch ändern.'))return;return run(()=>persist(groupDraft.filter(g=>g.id!==group.id)),feedback);};
     const actions=node('div');actions.className='portal-calendar-actions';actions.append(save,cancel);form.append(actions,feedback,remove);box.append(form);
@@ -279,6 +287,13 @@ continue;}
     for(const [value,label] of [['Allgemeine Probe','Probe'],['Sonderprobe','Sonderprobe'],['Unterricht','Unterricht'],['Ausschuss Sitzung','Ausschusssitzung'],['Fitness','Fitness'],['Veranstaltung','Veranstaltung'],['other','Sonstiger Kalendereintrag']]){const o=node('option',label);o.value=value;attendanceType.append(o);}
     attendanceType.value=kind.value==='other'?'other':['Allgemeine Probe','Sonderprobe','Unterricht','Ausschuss Sitzung','Fitness','Veranstaltung'].includes(e.attendanceType)?e.attendanceType:(kind.value==='probe'?'Allgemeine Probe':'Sonderprobe');
     attendanceTypeLabel.append(attendanceType);
+    const attendanceModeLabel=node('label','Gerätehaus-Anwesenheit'),attendanceMode=node('select');
+    attendanceMode.setAttribute('aria-label','Gerätehaus-Anwesenheit für diesen Termin');attendanceMode.className='text-input';
+    for(const [value,label] of [['','Gruppenvorgabe verwenden'],['required','Anwesenheit erfassen'],['reply','Nur Rückmeldung']]){
+     const option=node('option',label);option.value=value;attendanceMode.append(option);
+    }
+    attendanceMode.value=e.attendanceRequiredOverride===false?'reply':e.attendanceRequiredOverride===true?'required':'';
+    attendanceModeLabel.append(attendanceMode);
     const locationLabel=node('label','Ort'),locationChoice=node('select'),locationText=node('input');
     locationChoice.className=locationText.className='text-input';locationChoice.setAttribute('aria-label','Ort für diesen Termin');locationText.setAttribute('aria-label','Ort als Freitext');locationText.maxLength=300;locationText.placeholder='Individuellen Treffpunkt eingeben';
     for(const [value,label] of [['GH Wasser','GH Wasser'],['custom','Freitext']]){const o=node('option',label);o.value=value;locationChoice.append(o);}
@@ -370,6 +385,7 @@ continue;}
     const update=()=>{
      const ended=!currentEvent(e),probe=['probe','special'].includes(kind.value);fields.hidden=!editing;audienceDetails.hidden=editing||e.kind!=='probe';editButton.hidden=editing;editButton.disabled=ended;editButton.setAttribute('aria-expanded',String(editing));
      locationLabel.hidden=!editing||kind.value==='birthday';locationText.hidden=!editing||locationChoice.value!=='custom';clothingLabel.hidden=!editing||kind.value==='birthday';clothingText.hidden=!editing||clothing.value!=='custom';approvalLabel.hidden=!editing||!probe;personLabel.hidden=!editing||kind.value!=='birthday';attendanceTypeLabel.hidden=!editing||kind.value==='birthday';recipientsLabel.hidden=recipients.hidden=!editing||!probe;
+     attendanceModeLabel.hidden=!editing||!probe||cal.attendanceModeVersion!==1;
      const staffingAvailable=cal.staffingVersion===1&&probe&&attendanceType.value!=='Fitness';
      staffingOptions.hidden=organizerLabel.hidden=!editing||!staffingAvailable;individualButton.hidden=!staffingAvailable||recipientMode==='individual';
      if(individualOption)individualOption.disabled=!staffingAvailable;
@@ -383,11 +399,11 @@ continue;}
      if(ended){badge.textContent='Termin beendet';if(editing)feedback.textContent='Dieser Termin ist beendet. Die Eingaben bleiben bis zum Abbrechen sichtbar; Speichern ist nicht mehr möglich.';}
     };
     const changed=()=>{reviewEdited.add(e.id);card.dataset.saved='false';card.dataset.state='edited';feedback.textContent='Änderungen noch nicht gespeichert.';update();reviewControls();};
-    const controls=[kind,attendanceType,locationChoice,locationText,clothing,clothingText,approval,person,audienceMode,...groupChecks,...people,...staffingInputs,organizer],initial=controls.map(c=>[c,c.value,c.checked]);
+    const controls=[kind,attendanceType,attendanceMode,locationChoice,locationText,clothing,clothingText,approval,person,audienceMode,...groupChecks,...people,...staffingInputs,organizer],initial=controls.map(c=>[c,c.value,c.checked]);
     const resetEditor=()=>{for(const [control,value,checked] of initial){control.value=value;control.checked=checked;}recipientMode=e.recipientMode||'legacy';includeIds=[...(e.includeIds||[])];excludeIds=[...(e.excludeIds||[])];clothingEdited=false;kind.dataset.previousKind='';editing=false;reviewEdited.delete(e.id);reviewOpen.delete(e.id);card.dataset.saved=String(e.automatic===false);card.dataset.state=needsReview(e)?'unresolved':'saved';feedback.textContent='';audienceOrigin.textContent=origin;updateRecipients();update();};
     reviewEditors.set(e.id,{close:resetEditor,expire:update});cancel.onclick=()=>setEdit(false);
     kind.onchange=()=>{const prior=kind.dataset.previousKind||(e.kind==='probe'&&e.sessionType==='Sonderprobe'?'special':e.kind),oldDefault=prior==='probe'?'Allgemeine Probe':prior==='special'?'Sonderprobe':null,nextDefault=kind.value==='probe'?'Allgemeine Probe':kind.value==='special'?'Sonderprobe':null;if(oldDefault&&nextDefault&&attendanceType.value===oldDefault)attendanceType.value=nextDefault;if(!clothingEdited&&clothing.value===(prior==='probe'?'Einsatzkleidung':prior==='special'?'Tagesdienst':''))clothing.value=kind.value==='probe'?'Einsatzkleidung':kind.value==='special'?'Tagesdienst':'';kind.dataset.previousKind=kind.value;changed();};
-    locationChoice.onchange=changed;locationText.oninput=changed;clothing.onchange=()=>{clothingEdited=true;changed();};clothingText.oninput=()=>{clothingEdited=true;changed();};attendanceType.onchange=()=>{kind.value=attendanceType.value==='other'?'other':attendanceType.value==='Allgemeine Probe'?'probe':'special';kind.onchange();};approval.onchange=changed;person.onchange=changed;
+    attendanceMode.onchange=changed;locationChoice.onchange=changed;locationText.oninput=changed;clothing.onchange=()=>{clothingEdited=true;changed();};clothingText.oninput=()=>{clothingEdited=true;changed();};attendanceType.onchange=()=>{kind.value=attendanceType.value==='other'?'other':attendanceType.value==='Allgemeine Probe'?'probe':'special';kind.onchange();};approval.onchange=changed;person.onchange=changed;
     for(const input of staffingInputs)input.oninput=changed;organizer.onchange=changed;
     const manualAudience=()=>{
      if(!['groups','individual'].includes(recipientMode))recipientMode='manual';
@@ -433,7 +449,8 @@ continue;}
       const roles=Object.fromEntries(roleInputs.map(([role,input])=>[role,value(input)]).filter(([,count])=>count>0));
       const requirements=value(minimum)||Object.keys(roles).length?{minimum:value(minimum),roles}:null;
       if(staffingAvailable&&latest&&latest.staffingVersion!==1)throw Error('Der Kalenderdienst unterstützt die Besetzung noch nicht. Bitte neu laden.');
-      const data={eventId:e.id,...(staffingAvailable?{staffingRequirements:requirements,organizerId:organizer.value||null}:{}),...(kind.value!=='birthday'?{location:locationChoice.value==='custom'?locationText.value.trim():'GH Wasser'}:{}),clothing:kind.value==='birthday'?'':clothing.value==='custom'?clothingText.value.trim():clothing.value,kind:kind.value==='special'?'probe':kind.value,...(isProbe?{sessionType:kind.value==='special'?'Sonderprobe':'Probe'}:{}),approved:isProbe&&approval.checked,memberId:kind.value==='birthday'?person.value:null,...(isProbe?{attendanceType:attendanceType.value,recipientIds:ids,recipientMode,expectedGroupsVersion:cal.groupsVersion,...(recipientMode==='groups'?{groupIds:groupChecks.filter(c=>c.checked).map(c=>c.value),includeIds,excludeIds}:{} )}:{}),expectedVersion:cal.rulesVersion};
+      const attendanceRequiredOverride=attendanceMode.value===''?null:attendanceMode.value==='required';
+      const data={eventId:e.id,...(isProbe&&cal.attendanceModeVersion===1?{attendanceRequiredOverride}:{}),...(staffingAvailable?{staffingRequirements:requirements,organizerId:organizer.value||null}:{}),...(kind.value!=='birthday'?{location:locationChoice.value==='custom'?locationText.value.trim():'GH Wasser'}:{}),clothing:kind.value==='birthday'?'':clothing.value==='custom'?clothingText.value.trim():clothing.value,kind:kind.value==='special'?'probe':kind.value,...(isProbe?{sessionType:kind.value==='special'?'Sonderprobe':'Probe'}:{}),approved:isProbe&&approval.checked,memberId:kind.value==='birthday'?person.value:null,...(isProbe?{attendanceType:attendanceType.value,recipientIds:ids,recipientMode,expectedGroupsVersion:cal.groupsVersion,...(recipientMode==='groups'?{groupIds:groupChecks.filter(c=>c.checked).map(c=>c.value),includeIds,excludeIds}:{} )}:{}),expectedVersion:cal.rulesVersion};
       const matches=entry=>restricted?Array.isArray(entry?.recipientIds)&&entry.recipientIds.length===ids.length&&ids.every(id=>entry.recipientIds.includes(id)):!Array.isArray(entry?.recipientIds);
       // Current Workers validate recipients and approval together, in one D1
       // rules update. Never temporarily turn off approval: a timeout between
@@ -452,6 +469,7 @@ continue;}
       }
       if(access!==generation)return;admin();const stored=confirmed.events.find(item=>item.id===e.id);
       if(staffingAvailable&&(JSON.stringify(stored?.staffingRequirements??null)!==JSON.stringify(requirements)||(stored?.organizerId??null)!==data.organizerId))throw Error('Die Terminbesetzung wurde nicht bestätigt. Bitte Kalender neu laden und prüfen.');
+      if(isProbe&&cal.attendanceModeVersion===1&&(stored?.attendanceRequiredOverride??null)!==attendanceRequiredOverride)throw Error('Die Einstellung für die Gerätehaus-Anwesenheit wurde nicht bestätigt.');
       if(isProbe&&!matches(stored))throw Error('Die Empfängerauswahl konnte nach dem Speichern nicht bestätigt werden. Bitte Kalender neu laden und Empfänger prüfen.');
       if(stored?.approved!==data.approved)throw Error('Die Freigabe für die Terminanzeige wurde nicht wie gewünscht übernommen. Bitte den Termin prüfen.');
       if(['probe','special'].includes(kind.value)&&stored?.attendanceType!==data.attendanceType)throw Error('Die iPad-Terminart wurde nicht wie gewünscht gespeichert. Bitte Kalender neu laden und prüfen.');
@@ -460,7 +478,7 @@ continue;}
       reviewPinned.add(e.id);reviewEdited.delete(e.id);reviewOpen.delete(e.id);lastLoad=0;await reviewCalendar({snapshot:confirmed});
       const savedCard=[...$('review-events').children].find(c=>c.dataset.eventId===e.id),savedFeedback=savedCard?.querySelector('.portal-event-feedback');
       if(savedFeedback)savedFeedback.textContent='Änderungen gespeichert.';$('status').textContent=savedCard?'':'Änderungen gespeichert.';
-     },feedback);fields.append(node('p','Anpassungen hier gelten für H₂O und bleiben bei späteren Google-Importen erhalten.'),attendanceTypeLabel,locationLabel,clothingLabel,approvalLabel,personLabel,recipientsLabel,recipients,organizerLabel,staffingOptions,note,save,cancel);if(g.CalendarDisplayAdmin)fields.append(g.CalendarDisplayAdmin.editor(e,roster,request,()=>reviewCalendar()));const more=node('details');more.className='portal-event-more';more.append(node('summary','Weitere Aktionen'),googleRestore);fields.append(more);card.append(selection,badge,h,when,meta,googleSource,googleIssues,audienceSummary,audienceDetails,editButton,fields,feedback);if(e.googleColor)card.style.borderInlineStart='4px solid '+g.CalendarPresentation.style(e,cal.colors).accent;$('review-events').append(card);
+     },feedback);fields.append(node('p','Anpassungen hier gelten für H₂O und bleiben bei späteren Google-Importen erhalten.'),attendanceTypeLabel,attendanceModeLabel,locationLabel,clothingLabel,approvalLabel,personLabel,recipientsLabel,recipients,organizerLabel,staffingOptions,note,save,cancel);if(g.CalendarDisplayAdmin)fields.append(g.CalendarDisplayAdmin.editor(e,roster,request,()=>reviewCalendar()));const more=node('details');more.className='portal-event-more';more.append(node('summary','Weitere Aktionen'),googleRestore);fields.append(more);card.append(selection,badge,h,when,meta,googleSource,googleIssues,audienceSummary,audienceDetails,editButton,fields,feedback);if(e.googleColor)card.style.borderInlineStart='4px solid '+g.CalendarPresentation.style(e,cal.colors).accent;$('review-events').append(card);
     if(e.kind==='probe'){
      const responseLink=node('a','Rückmeldelink öffnen'),copyResponse=node('button','Rückmeldelink kopieren'),writeResponse=node('button','Rückmeldelink in Google ergänzen');
      responseLink.href=g.CalendarPresentation.responseLink(e.id);responseLink.target='_blank';responseLink.rel='noopener noreferrer';
@@ -645,7 +663,7 @@ continue;}
    // event ends. Past events remain available for direct calendar selection;
    // the automatic start card advances to the next future or ongoing event.
    const previous=list.find(e=>e.id===current);
-   list=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&(e.end>now-366*86400000||(running&&e.id===current))).sort((a,b)=>a.start-b.start);
+   list=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&(e.attendanceRequired!==false||running&&e.id===current)&&(e.end>now-366*86400000||(running&&e.id===current))).sort((a,b)=>a.start-b.start);
    // A rolling snapshot may predate a calendar selection. A later, confirmed
    // list can replace it, while an active capture keeps its original link.
    const preserveYearSelection=selectedYearFetchedAt>0&&(cal.stale||selectedYearFetchedAt>Number(cal.fetchedAt||0))&&!cal.events.some(e=>e.id===current);
@@ -677,10 +695,10 @@ continue;}
   if(!picker||!oneDriveAdministrationReady()||!g.PortalCalendar.withoutDeleted([{id}],g.DrinksStore.sourceKey()).length)return false;
   if((currentOperationId||currentSessionId)&&id!==chosen()){showToast('Eine Erfassung läuft bereits. Bitte diesen Termin zuerst abschließen oder verwerfen.','error');return false;}
   if(manual){showToast('Bitte zuerst den unbestätigten Erinnerungsversand erneut prüfen.','error');return false;}
-  let event=list.find(e=>e.id===id&&!e.completedAt&&e.approved&&e.kind==='probe');
+  let event=list.find(e=>e.id===id&&!e.completedAt&&e.approved&&e.kind==='probe'&&e.attendanceRequired!==false);
   let fallback=false;
   // The confirmed annual view can load before the rolling attendance list.
-  if(!event&&yearEvent?.id===id&&yearEvent.approved===true&&yearEvent.kind==='probe'&&!yearEvent.completedAt&&Number.isFinite(yearEvent.start)&&Number.isFinite(yearEvent.end)&&yearEvent.end>=yearEvent.start){
+  if(!event&&yearEvent?.id===id&&yearEvent.approved===true&&yearEvent.kind==='probe'&&yearEvent.attendanceRequired!==false&&!yearEvent.completedAt&&Number.isFinite(yearEvent.start)&&Number.isFinite(yearEvent.end)&&yearEvent.end>=yearEvent.start){
    fallback=true;event={...yearEvent};
    list.push(event);list.sort((a,b)=>a.start-b.start);
    const option=node('option',date(event)+' · '+(event.title||event.attendanceType||'Termin'));

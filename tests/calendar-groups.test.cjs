@@ -33,6 +33,33 @@ test('Gruppen-API: nur Admin, verschlüsselt, dauerhafte IDs, konkurrierende Ver
  const bad=structuredClone(g.groups);bad[1].keywords.push('GF');assert.equal((await f.call('groups',{groups:bad,expectedVersion:1},null,true)).status,400);
  await rename(f,'Ausschusssitzung');await automatic(f);assert.deepEqual((await list(f)).events[0].recipientIds,['member-3']);
 });
+test('Gerätehaus-Anwesenheit folgt den Gruppen und kann pro Termin abweichen',async()=>{
+ const f=await setup();
+ const groups=(await f.call('groups',{},null,true)).value;
+ assert.equal(groups.attendanceModeVersion,1);
+ groups.groups.find(group=>group.id==='agt').attendanceRequired=false;
+ assert.equal((await f.call('groups',{groups:groups.groups,expectedVersion:groups.version},null,true)).status,200);
+ assert.equal((await f.call('groups',{},null,true)).value.groups.find(group=>group.id==='agt').attendanceRequired,false);
+ await rename(f,'Sonderprobe Atemschutz');
+ assert.equal((await automatic(f)).status,200);
+ let snapshot=await list(f);
+ assert.equal(snapshot.events[0].attendanceRequired,false);
+ const classify=async(groupIds,attendanceRequiredOverride)=>{
+  snapshot=await list(f);
+  return f.call('classify',{eventId:snapshot.events[0].id,kind:'probe',approved:true,sessionType:'Sonderprobe',recipientMode:'groups',groupIds,attendanceRequiredOverride,expectedVersion:snapshot.rulesVersion,expectedGroupsVersion:snapshot.groupsVersion},null,true);
+ };
+ assert.equal((await classify(['agt','gf'],null)).status,200);
+ assert.equal((await list(f)).events[0].attendanceRequired,true,'mixed event defaults to attendance');
+ assert.equal((await classify(['agt','gf'],false)).status,200);
+ assert.equal((await list(f)).events[0].attendanceRequired,false);
+ const event=(await list(f)).events[0];
+ assert.equal((await f.call('reply',{eventId:event.id,status:'yes',expectedVersion:0,requestId:require('node:crypto').randomUUID()})).status,200,'RSVP remains available');
+ assert.equal((await classify(['agt'],true)).status,200);
+ assert.equal((await list(f)).events[0].attendanceRequired,true);
+ assert.equal((await classify(['agt'],null)).status,200);
+ assert.equal((await list(f)).events[0].attendanceRequired,false);
+ assert.equal((await classify(['agt'],'yes')).status,400);
+});
 test('Einführung: bestehende null- und eingeschränkte Listen sowie Rückmeldungen bleiben geschützt',async()=>{
  const f=await setup(),before=await list(f),id=before.events[0].id;
  assert.equal(before.events[0].recipientMode,'legacy');assert.equal(before.events[0].recipientIds,null);
