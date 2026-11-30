@@ -5,6 +5,7 @@
  const dateLabel=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}),monthLabel=new Intl.DateTimeFormat('de-DE',{month:'long',timeZone:'UTC'}),weekdayLabel=new Intl.DateTimeFormat('de-DE',{weekday:'short',timeZone:'UTC'}),clockLabel=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
  let expanded=false,monthOffset=0,paintedKey='',paintedPeriod='',paintedLoading=false;
  let generation=0,source='',loadedAt=0,pending=false,cached=null,refreshRequested=false,googleForceRequested=false,latestTiming={},timings=[],archiveVerified=false,archiveLoading=null;
+ const eventKey=e=>JSON.stringify([e.id||e.title,e.start,e.end]);
  const now=()=>g.performance?.now?.()??Date.now();
  function recordTiming(values){latestTiming={...latestTiming,...values};timings.push({...latestTiming});if(timings.length>20)timings.shift();}
  function status(message,retry=false){
@@ -13,6 +14,11 @@
   const label=retry?'Google erneut prüfen':'Google aktualisieren',hasButton=retry||(!pending&&loadedAt);
   if(box.querySelector('small')?.textContent===message&&Boolean(box.querySelector('button'))===Boolean(hasButton)&&(!hasButton||box.querySelector('button').getAttribute('aria-label')===label))return;
   box.replaceChildren(node('small',message));if(hasButton){const button=node('button','↻');button.type='button';button.className='outline-button';button.setAttribute('aria-label',label);button.title=label;button.onclick=()=>{googleForceRequested=true;refreshRequested=true;void refresh();};box.append(button);}
+ }
+ function setFooterLoading(loading){
+  const indicator=document.getElementById('calendarFooterStatus');
+  const text=loading?'Kalender wird geladen …':'';
+  if(indicator&&indicator.textContent!==text)indicator.textContent=text;
  }
  function stand(){return loadedAt?'Stand '+new Date(Number(cached?.fetchedAt)||loadedAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';}
  function mountDiagnostics(){
@@ -32,7 +38,7 @@
   box.style.setProperty('--calendar-expanded-right',Math.max(8,g.innerWidth-bounds.right)+'px');
  }
  function hide(){paintedKey='';paintedPeriod='';expanded=false;host()?.classList.remove('is-expanded');host()?.replaceChildren();if(host())host().hidden=true;}
- function clear(){generation++;pending=false;hide();source='';loadedAt=0;cached=null;refreshRequested=false;googleForceRequested=false;latestTiming={};timings=[];archiveVerified=false;archiveLoading=null;}
+ function clear(){generation++;pending=false;setFooterLoading(false);hide();source='';loadedAt=0;cached=null;refreshRequested=false;googleForceRequested=false;latestTiming={};timings=[];archiveVerified=false;archiveLoading=null;}
  function eventDeleted(){if(cached){cached={...cached,events:g.PortalCalendar.withoutDeleted(cached.events,g.DrinksStore.sourceKey())};if(active())paint(cached,cached.year);}}
  async function verifyArchive(){
   if(archiveLoading)return archiveLoading;
@@ -57,7 +63,7 @@
   const todayKey=day(Date.now()),period=year+':'+monthOffset+':'+todayKey;
   const events=g.PortalCalendar.withoutDeleted(cal.events,g.DrinksStore.sourceKey());
   // Transport timestamps and refresh flags do not change the appointment cards.
-  const key=JSON.stringify([period,cal.colors,Boolean(cal.stale),Boolean(cal.loading),Boolean(cal.stale&&!cal.refreshing),events.map(e=>[e,archiveStatus(e)])]);
+  const key=JSON.stringify([period,cal.colors,Boolean(cal.stale),Boolean(cal.loading),Boolean(cal.stale&&!cal.refreshing),events.map(e=>[e,archiveStatus(e),cal.confirmedAt?.has(eventKey(e))])]);
   if(paintedKey===key&&host().querySelector('.calendar-sidebar-scroll')){host().hidden=false;syncSelection();status(cal.loading?'Termine werden geladen …':stand()+(cal.refreshing?' · Wird aktualisiert …':cal.stale?' · Aktualisierung nicht bestätigt':''));return;}
   const previousScroll=host().querySelector('.calendar-sidebar-scroll'),retainPosition=paintedPeriod===period&&previousScroll&&!paintedLoading;
   const scrollTop=previousScroll?.scrollTop||0,monthScroll=[...(previousScroll?.querySelectorAll('section')||[])].map(n=>n.scrollTop);
@@ -68,7 +74,7 @@
    const indexed=new Map();for(const e of g.PortalCalendar.withoutDeleted(cal.events,g.DrinksStore.sourceKey())){if(e.kind==='birthday'||!Number.isFinite(e.start)||!Number.isFinite(e.end))continue;const from=day(e.start),to=day(Math.max(e.start,e.end-1));for(let t=Math.max(Date.parse(from+'T12:00Z'),fromMonth);t<=Math.min(Date.parse(to+'T12:00Z'),toMonth);t+=86400000){const key=new Date(t).toISOString().slice(0,10);if(!indexed.has(key))indexed.set(key,[]);indexed.get(key).push(e);}}
    const indexedAt=now();for(let offset=0;offset<3;offset++){const stamp=new Date(Date.UTC(year,firstMonth+offset,15)),month=stamp.getUTCMonth(),monthYear=stamp.getUTCFullYear(),section=node('section'),heading=node('h3',monthLabel.format(stamp)+(monthYear!==year?' '+monthYear:''));section.setAttribute('aria-label',monthLabel.format(stamp)+' '+monthYear);section.append(heading);scroll.append(section);
     for(let d=1;d<=new Date(Date.UTC(monthYear,month+1,0)).getUTCDate();d++){const key=monthYear+'-'+String(month+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),stamp=Date.parse(key+'T12:00Z'),row=node('div');row.className='calendar-sidebar-day';row.dataset.date=key;if(indexed.has(key))row.classList.add('has-events');if(new Date(stamp).getUTCDay()===0)row.classList.add('is-sunday');if(key===today)row.classList.add('is-today');row.append(node('strong',d+' '+weekdayLabel.format(stamp)));
-     const content=node('div');for(const holiday of g.SchoolHolidays.forDay(key)){row.classList.add('is-holiday');content.append(node('small',holiday.name));}for(const holiday of g.PublicHolidays.forDay(key)){const label=node('small',holiday.name);label.className='year-plan-public-holiday';content.append(label);}for(const e of indexed.get(key)||[]){const time=e.allDay?'Ganztägig':clockLabel.format(e.start)+' Uhr',selectable=e.approved===true&&e.kind==='probe'&&!cal.stale,recordState=archiveStatus(e),completed=recordState==='completed',overdue=selectable&&recordState==='open',review=selectable&&recordState==='review',unknown=selectable&&recordState==='unknown',item=node(selectable?'button':'div'),style=g.CalendarPresentation.style(e,cal.colors);item.className='calendar-sidebar-event';if(overdue)item.classList.add('is-past-unrecorded');if(review||unknown)item.classList.add('is-past-review');if(selectable){item.type='button';item.dataset.calendarEvent=e.id;item.setAttribute('aria-label',(completed?'Abgeschlossenen Termin korrigieren: ':overdue?'Vergangenen Termin nachtragen: ':review?'Vergangenen Termin in Historie prüfen: ':'Termin erfassen: ')+e.title);item.onclick=async()=>{if(!active()||source!==g.DrinksStore.sourceKey())return;if(e.end<=Date.now()){
+     const content=node('div');for(const holiday of g.SchoolHolidays.forDay(key)){row.classList.add('is-holiday');content.append(node('small',holiday.name));}for(const holiday of g.PublicHolidays.forDay(key)){const label=node('small',holiday.name);label.className='year-plan-public-holiday';content.append(label);}for(const e of indexed.get(key)||[]){const time=e.allDay?'Ganztägig':clockLabel.format(e.start)+' Uhr',selectable=e.approved===true&&e.kind==='probe'&&cal.confirmedAt?.has(eventKey(e)),recordState=archiveStatus(e),completed=recordState==='completed',overdue=selectable&&recordState==='open',review=selectable&&recordState==='review',unknown=selectable&&recordState==='unknown',item=node(selectable?'button':'div'),style=g.CalendarPresentation.style(e,cal.colors);item.className='calendar-sidebar-event';if(overdue)item.classList.add('is-past-unrecorded');if(review||unknown)item.classList.add('is-past-review');if(selectable){item.type='button';item.dataset.calendarEvent=e.id;item.setAttribute('aria-label',(completed?'Abgeschlossenen Termin korrigieren: ':overdue?'Vergangenen Termin nachtragen: ':review?'Vergangenen Termin in Historie prüfen: ':'Termin erfassen: ')+e.title);item.onclick=async()=>{if(!active()||source!==g.DrinksStore.sourceKey())return;if(e.end<=Date.now()){
       if(e.completedAt){await g.openCompletedCalendarEvent?.(e);return;}
       const checked=await verifyArchive();
       if(!checked){if(typeof showToast==="function")showToast("Cloudflare-Historie nicht geprüft. Nachtragen zum Schutz vor Doppelberichten gesperrt.","error");return;}
@@ -77,7 +83,8 @@
       if(state==="review"){if(typeof showToast==="function")showToast("Für diesen Tag gibt es einen möglicherweise passenden Bericht. Bitte zuerst in der Historie prüfen.","info");return;}
       if(state!=="open")return;
      }
-     if(g.PortalAdmin?.selectCalendarEvent(e.id,e)){expanded=false;layout();focusToday();if(e.end<=Date.now()&&typeof continueToAttendance==='function')continueToAttendance();else document.getElementById('continueToAttendanceButton')?.focus();}};}item.style.borderColor=style.accent;item.style.background=style.background;
+     const confirmedAt=cached?.confirmedAt.get(eventKey(e));
+     if(confirmedAt&&active()&&source===g.DrinksStore.sourceKey()&&g.PortalAdmin?.selectCalendarEvent(e.id,e,confirmedAt)){expanded=false;layout();focusToday();if(e.end<=Date.now()&&typeof continueToAttendance==='function')continueToAttendance();else document.getElementById('continueToAttendanceButton')?.focus();}};}item.style.borderColor=style.accent;item.style.background=style.background;
      const sheet=node('span'),sheetMonth=node('span',new Intl.DateTimeFormat('de-DE',{month:'short',timeZone:'UTC'}).format(stamp).replace('.','').toLocaleUpperCase('de-DE')),sheetDay=node('strong',String(d));sheet.className='calendar-date-sheet';sheetMonth.className='calendar-date-month';sheetDay.className='calendar-date-number';sheet.append(sheetMonth,sheetDay);sheet.setAttribute('aria-hidden','true');
      const titleParts=e.title.split(' · '),copy=node('span'),title=node('strong',titleParts[0]+(completed?' · Abgeschlossen · Korrigieren':'')),detail=node('span',new Intl.DateTimeFormat('de-DE',{weekday:'long',timeZone:'UTC'}).format(stamp)+' · '+[titleParts.slice(1).join(' · '),e.location,e.clothing].filter(Boolean).join(' · '));copy.className='calendar-event-copy';detail.className='calendar-event-detail';copy.append(title,detail);const timeNode=node('span',time);timeNode.className='calendar-event-time';item.append(sheet,copy,timeNode);item.setAttribute('aria-label',(item.getAttribute('aria-label')||e.title)+' · '+d+'. '+monthLabel.format(stamp)+' '+monthYear+' · '+time);if(overdue||review||unknown){const hint=node('small',overdue?'Erfassung offen · Nachtragen':review?'Bericht prüfen · Historie':'Abschluss wird geprüft');hint.className='calendar-past-status';copy.append(hint);}if(e.note)copy.append(node('p',e.note));content.append(item);}row.append(content);section.append(row);}
    }const months=[...scroll.querySelectorAll('section')];const empty=node('p','Keine Termine in diesem Zeitraum. Die 3-Monatsansicht zeigt auch Feiertage und Ferien.');empty.className='calendar-list-empty';empty.hidden=indexed.size>0;scroll.append(empty);
@@ -102,7 +109,7 @@
   // A known calendar appears immediately while an expired snapshot refreshes.
   if(cached&&host().hidden)paint(cached,year);
   if(pending){if(host().hidden)paint({year,events:[],loading:true},year);if(cached)status(stand()+' · Wird aktualisiert …');return;}if(cached&&!refreshRequested&&Date.now()-loadedAt<300000){status(stand()+(cached.refreshing?' · Wird aktualisiert …':cached.stale?' · Aktualisierung nicht bestätigt':''),cached.stale&&!cached.refreshing);return;}
-  const forceGoogle=googleForceRequested;googleForceRequested=false;let displayError=false;const epoch=++generation;pending=true;refreshRequested=false;host().hidden=false;
+  const forceGoogle=googleForceRequested;googleForceRequested=false;let displayError=false;const epoch=++generation;pending=true;setFooterLoading(true);refreshRequested=false;host().hidden=false;
   if(!cached)paint({year,events:[],loading:true},year);
   else status(stand()+' · Wird aktualisiert …');
   const requestStarted=now();latestTiming={};
@@ -114,22 +121,48 @@
    // must still discard the response, including after logout.
    if(!key&&!source&&epoch===generation&&authorized()&&c?.source&&c.source===g.DrinksStore.sourceKey())source=c.source;
    if(!current())return;if(!c||c.source!==source)throw Object.assign(Error('Bitte Gerätehaus-Verbindung prüfen.'),{status:403});
-   const years=lastYear===year?[year]:[year,lastYear],read=(background,force=false)=>Promise.all(years.map(year=>g.DrinksPush.request(c,'/admin/portal/year',{source:c.source,year,background,force},35000)));
-   let snapshots=await read(!forceGoogle,forceGoogle);
-   for(let pass=0;pass<2;pass++){
-    if(!current())return;
-    if(snapshots.some((cal,i)=>cal.year!==years[i]||!Array.isArray(cal.events)))throw Error('Kalender bitte aktualisieren.');
-    const unique=new Map();for(const cal of snapshots)for(const event of cal.events)unique.set(JSON.stringify([event.id||event.title,event.start,event.end]),event);
-    const cal={...snapshots[0],monthKey,events:[...unique.values()],stale:snapshots.some(cal=>cal.stale),refreshing:snapshots.some(cal=>cal.refreshing)};
+   const years=lastYear===year?[year]:[year,lastYear];
+   const snapshots=new Map();
+   function publish(refreshing=false){
+    const loaded=years.flatMap(year=>snapshots.has(year)?[snapshots.get(year)]:[]);
+    const unique=new Map(),confirmedAt=new Map();
+    for(const snapshot of loaded){
+     const stamp=snapshot.stale?0:Number(snapshot.fetchedAt)||Date.now();
+     for(const event of snapshot.events){
+      const key=eventKey(event);
+      if(!unique.has(key)||(stamp>0&&stamp>=(confirmedAt.get(key)??0)))unique.set(key,event);
+      if(stamp>(confirmedAt.get(key)??0))confirmedAt.set(key,stamp);
+     }
+    }
+    const cal={...loaded[0],year,monthKey,events:[...unique.values()],confirmedAt,stale:loaded.some(cal=>cal.stale),refreshing:refreshing||loaded.some(cal=>cal.refreshing)};
     latestTiming.fetchMs=Math.round(now()-requestStarted);
     cached=cal;loadedAt=Date.now();if(active())paint(cal,year);if(!archiveVerified&&!archiveLoading)void verifyArchive();
-    if(!cal.refreshing||pass===1)break;
-    // One joined refresh, not repeated polling; the shown snapshot remains visible.
-    snapshots=await read(false);
+   }
+   async function read(year,background,force=false){
+    const snapshot=await g.DrinksPush.request(c,'/admin/portal/year',{source:c.source,year,background,force},35000);
+    if(!current())return;
+    if(snapshot.year!==year||!Array.isArray(snapshot.events))throw Error('Kalender bitte aktualisieren.');
+    snapshots.set(year,snapshot);
+   }
+   // Show the first confirmed year while the other is still loading. During
+   // a refresh keep the existing complete view until the responses arrive.
+   const showPartial=!cached&&years.length>1;
+   await Promise.all(years.map(async year=>{
+    await read(year,!forceGoogle,forceGoogle);
+    if(current()&&showPartial&&snapshots.size===1&&!displayError)publish(true);
+   }));
+   if(!current())return;
+   publish();
+   const updating=years.filter(year=>snapshots.get(year).refreshing);
+   if(updating.length){
+    // The Worker has already started these refreshes. Join only those years.
+    await Promise.all(updating.map(year=>read(year,false)));
+    if(!current())return;
+    publish();
    }
    if(forceGoogle){const updated=await g.PortalAdmin?.refreshAttendance?.(true,true);if(updated===false){displayError=true;status('Google-Kalender teilweise aktualisiert. Die Erfassungsliste konnte nicht bestätigt werden.',true);}}
-  }catch(e){displayError=true;if(current()&&[401,403].includes(Number(e.status))){clear();if(active()){host().hidden=false;host().replaceChildren(node('h2','Kalender'),node('p',g.ConnectionStatus?.message(e)||e.message));}}else if(current()&&active()){if(cached)cached.refreshing=false;const message=node('p',g.ConnectionStatus?.message(e)||e.message);if(!cached)host().replaceChildren(node('h2','Kalender'));status((cached?stand()+' · ':'')+message.textContent,true);}}
-  finally{if(epoch===generation){pending=false;host()?.querySelectorAll('[data-calendar-month]').forEach(button=>button.disabled=false);if(active()&&cached&&!displayError)status(stand()+(cached.stale?' · Aktualisierung nicht bestätigt':''),cached.stale);if(googleForceRequested&&active()){refreshRequested=true;void refresh();}}}
+  }catch(e){displayError=true;if(current()&&[401,403].includes(Number(e.status))){clear();if(active()){host().hidden=false;host().replaceChildren(node('h2','Kalender'),node('p',g.ConnectionStatus?.message(e)||e.message));}}else if(current()&&active()){if(cached){if(cached.refreshing)refreshRequested=true;cached.refreshing=false;}const message=node('p',g.ConnectionStatus?.message(e)||e.message);if(!cached)host().replaceChildren(node('h2','Kalender'));status((cached?stand()+' · ':'')+message.textContent,true);}}
+  finally{if(epoch===generation){pending=false;if(!googleForceRequested||!active())setFooterLoading(false);host()?.querySelectorAll('[data-calendar-month]').forEach(button=>button.disabled=false);if(active()&&cached&&!displayError)status(stand()+(cached.stale?' · Aktualisierung nicht bestätigt':''),cached.stale);if(googleForceRequested&&active()){refreshRequested=true;void refresh();}}}
  }
  g.CalendarSidebar={refresh,hide,clear,eventDeleted,syncSelection,diagnostics:()=>timings.map(t=>({...t}))};g.addEventListener('resize',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cached&&active()){paint(cached,cached.year);focusToday();}refresh();}});setInterval(refresh,60000);setInterval(()=>{if(!authorized()){g.PortalCalendar.forgetDeletions();if(source)clear();}else if(source&&source!==g.DrinksStore.sourceKey()){g.PortalCalendar.forgetDeletions();clear();}else if(source&&!active()&&!host()?.hidden)hide();},1000);document.addEventListener('DOMContentLoaded',()=>{mountDiagnostics();const nav=document.querySelector('.top-nav');if(nav&&g.ResizeObserver)new ResizeObserver(fitExpanded).observe(nav);g.visualViewport?.addEventListener('resize',fitExpanded);refresh();},{once:true});
 })(globalThis);

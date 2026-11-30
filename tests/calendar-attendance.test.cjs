@@ -287,7 +287,23 @@ test('Rückwirkender Termin aus der geschützten Jahresansicht ist auch vor dem 
  f.c.currentSessionId='historical-session';f.c.PortalAdmin.sessionStarted();
  await f.c.PortalAdmin.refreshAttendance(true);
  assert.equal(f.c.PortalAdmin.selectedEvent().id,candidate.id,'Laufende Erfassung bleibt auch beim späteren Listenabruf verknüpft');
- assert.equal(f.c.PortalAdmin.selectCalendarEvent('future-forged',{...candidate,id:'future-forged',start:Date.now()+86400000,end:Date.now()+90000000}),false);
+ assert.equal(f.c.PortalAdmin.selectCalendarEvent('future-other',{...candidate,id:'future-other',start:Date.now()+86400000,end:Date.now()+90000000}),false);
+});
+test('Kommende Kalenderwahl bleibt beim Eintreffen einer älteren Erfassungsliste erhalten',async()=>{
+ const f=fixture(),original=f.privateCal.events[0],candidate={...original,id:'year-only',title:'Unterricht aus Kalender',attendanceType:'Unterricht',start:original.start+86400000,end:original.end+86400000};
+ assert.equal(f.c.PortalAdmin.selectCalendarEvent(candidate.id,candidate),false,'Gerätehaus-Verbindung ist Voraussetzung');
+ let release,started;
+ const gate=new Promise(resolve=>release=resolve),waiting=new Promise(resolve=>started=resolve),request=f.c.DrinksPush.request;
+ f.c.DrinksPush.request=async(...args)=>{if(args[1].endsWith('/list')){started();await gate;}return request(...args);};
+ const loading=f.login();await waiting;
+ assert.equal(f.c.PortalAdmin.selectCalendarEvent(candidate.id,candidate,f.privateCal.fetchedAt+1),true);
+ assert.equal(f.get('portal-calendar-pick').value,candidate.id);
+ assert.equal(f.typeClicks.at(-1),'Unterricht');
+ assert.equal(f.c.currentSessionId,'');
+ release();await loading;
+ assert.equal(f.c.PortalAdmin.selectedEvent().id,candidate.id);
+ f.privateCal.fetchedAt+=2;await f.c.PortalAdmin.refreshAttendance(true);
+ assert.equal(f.c.PortalAdmin.selectedEvent().id,original.id,'Ein neuer bestätigter Listenstand darf einen fehlenden Termin verwerfen');
 });
 test('Kalenderwechsel schützt auch eine gerade gestartete Erfassung ohne Anwesenheiten',async()=>{
  const f=fixture(),original=f.privateCal.events[0];f.privateCal.events.push({...original,id:'next-event',start:original.start+86400000,end:original.end+86400000});f.init();await f.login();f.c.currentSessionId='just-started';f.c.PortalAdmin.sessionStarted();const date=f.c.currentProbeDate;

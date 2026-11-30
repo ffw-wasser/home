@@ -1,6 +1,6 @@
 /* iPad administration and attendance projection. RSVP never creates attendance records. */
 (function(g){
- 'use strict';const VIEW='settingsPortalView',CALENDAR='settingsCalendarView',$=id=>document.getElementById(id==='status'&&!document.getElementById(CALENDAR).hidden?'portal-calendar-admin-status':'portal-admin-'+id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};let generation=0,busy=false,list=[],selected=null,manualNoCalendar=false,replyData=null,lastLoad=0,loading=false,attendanceRefreshPending=false,attendanceForcePending=false,attendanceAccess=null,attendanceEpoch=0,manual=null,rosterKey=null,rosterBusy=false,rosterStatus={kind:"pending",text:"Mitglieder noch nicht mit dem Handyportal abgeglichen."},rosterSyncedAt=null,rosterResyncRequested=false,calendarGeneration=0,calendarInitialized=false,reviewLoading=false,reviewLastLoad=0,reviewSnapshot=null,reviewShowSaved=true,reviewEdited=new Set(),reviewFilter='all',reviewQuery='',reviewOpen=new Set(),reviewPinned=new Set();
+ 'use strict';const VIEW='settingsPortalView',CALENDAR='settingsCalendarView',$=id=>document.getElementById(id==='status'&&!document.getElementById(CALENDAR).hidden?'portal-calendar-admin-status':'portal-admin-'+id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};let generation=0,busy=false,list=[],selected=null,selectedYearFetchedAt=0,manualNoCalendar=false,replyData=null,lastLoad=0,loading=false,attendanceRefreshPending=false,attendanceForcePending=false,attendanceAccess=null,attendanceEpoch=0,manual=null,rosterKey=null,rosterBusy=false,rosterStatus={kind:"pending",text:"Mitglieder noch nicht mit dem Handyportal abgeglichen."},rosterSyncedAt=null,rosterResyncRequested=false,calendarGeneration=0,calendarInitialized=false,reviewLoading=false,reviewLastLoad=0,reviewSnapshot=null,reviewShowSaved=true,reviewEdited=new Set(),reviewFilter='all',reviewQuery='',reviewOpen=new Set(),reviewPinned=new Set();
  const editRequest=/(?:^\?|&)editEvent=([A-Za-z0-9_-]{43})(?:&|$)/.exec(g.location?.search||'')?.[1],editEvent=/^[A-Za-z0-9_-]{43}$/.test(editRequest||'')?editRequest:null;let editOpened=false;
  const date=e=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric',...(e.allDay?{}:{hour:'2-digit',minute:'2-digit'})}).format(new Date(e.start));
  function admin(){if(!requireAdmin(!document.getElementById(CALENDAR).hidden?CALENDAR:VIEW))throw Error('Bitte die Administration entsperren.');}
@@ -623,7 +623,7 @@ continue;}
   const reminder=node('button',manual?'Versand fortsetzen / erneut prüfen':'Alle außer Personen mit Absage erinnern');reminder.type='button';reminder.className='outline-button';reminder.disabled=replyData.stale||replyData.event.start<=Date.now();reminder.onclick=async()=>{if(!requireAdmin(!document.getElementById(CALENDAR).hidden?CALENDAR:VIEW))return;if(!manual&&!confirm('Alle für diesen Termin freigegebenen Mitglieder mit aktivierten Handy-Mitteilungen erinnern? Personen mit Absage erhalten keine Nachricht.'))return;manual=manual||{eventId:replyData.event.id,requestId:crypto.randomUUID()};reminder.disabled=true;try{const result=await request('remind',{eventId:manual.eventId,requestId:manual.requestId}),previous=manual.total||{accepted:0,failed:0,failures:[]};manual.total={accepted:previous.accepted+result.accepted,failed:previous.failed+result.failed,failures:[...previous.failures,...(result.failures||[])]};showToast(g.CalendarPresentation.reminderResult({...result,...manual.total}));if(!result.remaining)manual=null;paintReplies();}catch(e){showToast(e.message+' Denselben Versand erneut prüfen.','error');reminder.disabled=false;reminder.textContent='Versand erneut prüfen';}};area.append(reminder);
  }
  function clearAttendanceCalendar(){
-  list=[];selected=null;replyData=null;lastLoad=0;
+  list=[];selected=null;selectedYearFetchedAt=0;replyData=null;lastLoad=0;
   const picker=document.getElementById('portal-calendar-pick'),none=node('option','Ohne Kalendertermin / spontan');none.value='';picker?.replaceChildren(none);if(picker)picker.value='';paintReplies();
  }
  async function refreshAttendance(force=false,forceGoogle=false){
@@ -646,11 +646,15 @@ continue;}
    // the automatic start card advances to the next future or ongoing event.
    const previous=list.find(e=>e.id===current);
    list=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&(e.end>now-366*86400000||(running&&e.id===current))).sort((a,b)=>a.start-b.start);
-   // A past, explicitly selected yearly event may fall outside the rolling list.
-   // Preserve its already-authorized identity while its attendance is in progress.
-   if(running&&previous&&!previous.completedAt&&!list.some(e=>e.id===previous.id))list.push(previous);
+   // A rolling snapshot may predate a calendar selection. A later, confirmed
+   // list can replace it, while an active capture keeps its original link.
+   const preserveYearSelection=selectedYearFetchedAt>0&&(cal.stale||selectedYearFetchedAt>Number(cal.fetchedAt||0))&&!cal.events.some(e=>e.id===current);
+   if((running||preserveYearSelection)&&previous&&!previous.completedAt&&!list.some(e=>e.id===previous.id)){
+    list.push(previous);list.sort((a,b)=>a.start-b.start);
+   }
+   if(!preserveYearSelection)selectedYearFetchedAt=0;
    const picker=document.getElementById('portal-calendar-pick');if(!picker)return;
-   const stillAvailable=list.some(e=>e.id===current&&(e.end>now||running));
+   const stillAvailable=list.some(e=>e.id===current&&(e.end>now||running||preserveYearSelection));
    const nextId=stillAvailable?current:(running||manualNoCalendar?'':(list.find(e=>e.end>now)?.id||''));
    picker.replaceChildren();const none=node('option','Ohne Kalendertermin / spontan');none.value='';picker.append(none);
    for(const e of list){const kind=e.sessionType||'Probe',title=e.title||kind,label=(title.trim().toLocaleLowerCase('de')===kind.toLocaleLowerCase('de')?title:title+' · '+kind)+(e.audienceRestricted===true||Array.isArray(e.recipientIds)?' · Nur ausgewählte Mitglieder':'');const option=node('option',date(e)+' · '+label);option.value=e.id;picker.append(option);}
@@ -665,25 +669,29 @@ continue;}
   }catch(e){const status=document.getElementById('portal-calendar-status');if(epoch===attendanceEpoch){if([401,403].includes(e.status)||source!==g.DrinksStore.sourceKey())clearAttendanceCalendar();if(status)status.textContent=g.ConnectionStatus?.message(e)||e.message;}return false;}
   finally{loading=false;g.syncAttendanceStart?.();const again=attendanceRefreshPending,googleAgain=attendanceForcePending;attendanceRefreshPending=attendanceForcePending=false;if(again)await refreshAttendance(true,googleAgain);}
  }
- function select(automatic=false){const id=document.getElementById('portal-calendar-pick').value;if(manual){document.getElementById('portal-calendar-pick').value=chosen()||'';return showToast('Bitte zuerst den unbestätigten Erinnerungsversand erneut prüfen.','error');}const e=list.find(e=>e.id===id);if((currentOperationId||currentSessionId)&&id!==chosen()){document.getElementById('portal-calendar-pick').value=chosen()||'';return showToast('Eine Erfassung läuft bereits. Bitte diesen Termin zuerst abschließen oder verwerfen.','error');}selected=id||null;if(!automatic)manualNoCalendar=!id;replyData=null;if(e){const spontaneous=document.getElementById('attendanceSpontaneous');if(spontaneous)spontaneous.open=false;if(!currentSessionId&&!currentOperationId){const sessionType=e.attendanceType||(e.sessionType==='Probe'?'Allgemeine Probe':e.sessionType);if(['Allgemeine Probe','Sonderprobe','Unterricht','Ausschuss Sitzung','Fitness','Veranstaltung','Einsatz'].includes(sessionType)){if(typeof chooseSessionType==='function')chooseSessionType(sessionType,{calendar:true});else document.querySelector('#sessionTypes [data-session-type="'+sessionType+'"]')?.click();}}currentProbeDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(e.start));const input=byId('probeDateInput');if(input)input.value=currentProbeDate;}
+ function select(automatic=false){const id=document.getElementById('portal-calendar-pick').value;if(manual){document.getElementById('portal-calendar-pick').value=chosen()||'';return showToast('Bitte zuerst den unbestätigten Erinnerungsversand erneut prüfen.','error');}const e=list.find(e=>e.id===id);if((currentOperationId||currentSessionId)&&id!==chosen()){document.getElementById('portal-calendar-pick').value=chosen()||'';return showToast('Eine Erfassung läuft bereits. Bitte diesen Termin zuerst abschließen oder verwerfen.','error');}selected=id||null;if(!automatic){manualNoCalendar=!id;selectedYearFetchedAt=0;}replyData=null;if(e){const spontaneous=document.getElementById('attendanceSpontaneous');if(spontaneous)spontaneous.open=false;if(!currentSessionId&&!currentOperationId){const sessionType=e.attendanceType||(e.sessionType==='Probe'?'Allgemeine Probe':e.sessionType);if(['Allgemeine Probe','Sonderprobe','Unterricht','Ausschuss Sitzung','Fitness','Veranstaltung','Einsatz'].includes(sessionType)){if(typeof chooseSessionType==='function')chooseSessionType(sessionType,{calendar:true});else document.querySelector('#sessionTypes [data-session-type="'+sessionType+'"]')?.click();}}currentProbeDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(e.start));const input=byId('probeDateInput');if(input)input.value=currentProbeDate;}
   if(currentSessionId)safeStorage.setItem('h2o_calendar_session',JSON.stringify({session:currentSessionId,event:selected}));g.syncAttendanceStart?.();if(!automatic&&typeof oneDriveAdministrationReady==='function'&&oneDriveAdministrationReady())replies().catch(e=>{document.getElementById('portal-calendar-status').textContent=e.message;});}
  // Calendar clicks use the existing picker and its running-session protection.
- function selectCalendarEvent(id,yearEvent=null){
+ function selectCalendarEvent(id,yearEvent=null,yearFetchedAt=0){
   const picker=document.getElementById('portal-calendar-pick');
-  if(!g.PortalCalendar.withoutDeleted([{id}],g.DrinksStore.sourceKey()).length)return false;
+  if(!picker||!oneDriveAdministrationReady()||!g.PortalCalendar.withoutDeleted([{id}],g.DrinksStore.sourceKey()).length)return false;
+  if((currentOperationId||currentSessionId)&&id!==chosen()){showToast('Eine Erfassung läuft bereits. Bitte diesen Termin zuerst abschließen oder verwerfen.','error');return false;}
+  if(manual){showToast('Bitte zuerst den unbestätigten Erinnerungsversand erneut prüfen.','error');return false;}
   let event=list.find(e=>e.id===id&&!e.completedAt&&e.approved&&e.kind==='probe');
-  // The authenticated yearly calendar can finish loading before the rolling
-  // attendance list. Explicitly selected historical events must still work.
-  if(!event&&yearEvent?.id===id&&yearEvent.approved===true&&yearEvent.kind==='probe'&&!yearEvent.completedAt&&Number.isFinite(yearEvent.start)&&Number.isFinite(yearEvent.end)&&yearEvent.end<=Date.now()){
-   event={...yearEvent};
+  let fallback=false;
+  // The confirmed annual view can load before the rolling attendance list.
+  if(!event&&yearEvent?.id===id&&yearEvent.approved===true&&yearEvent.kind==='probe'&&!yearEvent.completedAt&&Number.isFinite(yearEvent.start)&&Number.isFinite(yearEvent.end)&&yearEvent.end>=yearEvent.start){
+   fallback=true;event={...yearEvent};
    list.push(event);list.sort((a,b)=>a.start-b.start);
-   if(picker&&!Array.from(picker.options).some(option=>option.value===id)){
-    const option=node('option',date(event)+' · '+(event.title||event.attendanceType||'Termin'));
-    option.value=id;picker.append(option);
-   }
+   const option=node('option',date(event)+' · '+(event.title||event.attendanceType||'Termin'));
+   option.value=id;picker.append(option);
   }
-  if(!event||!picker){showToast('Dieser Termin ist noch nicht zur Erfassung verfügbar. Bitte den Kalender aktualisieren.','error');return false;}
-  picker.value=id;select();return chosen()===id;
+  if(!event){showToast('Dieser Termin ist noch nicht zur Erfassung verfügbar. Bitte den Kalender aktualisieren.','error');return false;}
+  const previousYearFetchedAt=chosen()===id?selectedYearFetchedAt:0;
+  picker.value=id;select();
+  if(chosen()!==id)return false;
+  selectedYearFetchedAt=fallback?(Number(yearFetchedAt)||Date.now()):previousYearFetchedAt;
+  return true;
  }
  function calendarEventDeleted(id){
   const source=g.DrinksStore.sourceKey();if(!g.PortalCalendar.rememberDeletion(id,source))return;
@@ -694,7 +702,7 @@ continue;}
   reviewEditors.delete(id);document.querySelector('[data-event-id="'+id+'"]')?.remove();
   const picker=document.getElementById('portal-calendar-pick');
   if(!(running&&current===id))for(const option of Array.from(picker?.options||[]))if(option.value===id)option.remove();
-  if(!running&&current===id){selected=null;replyData=null;if(picker){picker.value=list.find(event=>event.end>Date.now())?.id||'';select(true);}}
+  if(!running&&current===id){selected=null;selectedYearFetchedAt=0;replyData=null;if(picker){picker.value=list.find(event=>event.end>Date.now())?.id||'';select(true);}}
   g.CalendarSidebar?.eventDeleted?.();g.YearPlan?.eventDeleted?.();g.syncAttendanceStart?.();
  }
  function isNextEvent(){return chosen()===list.find(e=>e.end>Date.now())?.id;}
@@ -712,7 +720,7 @@ continue;}
   if(result.stale||result.event?.id!==eventId||result.event.audienceRestricted===true&&!Array.isArray(result.event.recipientIds))throw Error('Die Gruppenzuordnung des Kalendertermins konnte nicht bestätigt werden. Bitte Kalender aktualisieren.');
   return {recipientIds:Array.isArray(result.event.recipientIds)?[...result.event.recipientIds]:null};
  }
- function useSpontaneous(){if(currentSessionId||currentOperationId)return false;selected=null;manualNoCalendar=true;replyData=null;const picker=document.getElementById('portal-calendar-pick');if(picker)picker.value='';currentProbeDate=typeof systemToday==='function'?systemToday():new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());const input=byId('probeDateInput');if(input)input.value=currentProbeDate;paintReplies();return true;}
+ function useSpontaneous(){if(currentSessionId||currentOperationId)return false;selected=null;selectedYearFetchedAt=0;manualNoCalendar=true;replyData=null;const picker=document.getElementById('portal-calendar-pick');if(picker)picker.value='';currentProbeDate=typeof systemToday==='function'?systemToday():new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());const input=byId('probeDateInput');if(input)input.value=currentProbeDate;paintReplies();return true;}
  function selectedDate(){const e=list.find(e=>e.id===chosen());return e?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(e.start)):null;}
  function sessionStarted(){const date=selectedDate();if(date)currentProbeDate=date;if(selected&&currentSessionId)safeStorage.setItem('h2o_calendar_session',JSON.stringify({session:currentSessionId,event:selected}));paintReplies();}
  function discard(keepCalendar=false){
@@ -720,7 +728,7 @@ continue;}
   if(!keepCalendar){
    // Bereits geladene Termine sofort zeigen, auch wenn der nächste Abruf langsam ist.
    selected=list.find(e=>e.approved&&e.kind==='probe'&&e.end>Date.now())?.id||null;
-   replyData=null;manualNoCalendar=false;autoStagedSession="";
+   selectedYearFetchedAt=0;replyData=null;manualNoCalendar=false;autoStagedSession="";
   }
   const picker=document.getElementById('portal-calendar-pick');if(picker)picker.value=selected||'';
   paintReplies();
