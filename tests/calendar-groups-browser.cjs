@@ -17,9 +17,35 @@ const root=path.resolve(__dirname,'..');
   await page.goto('https://ffw-wasser.github.io/home/index.html');await page.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});await page.locator('#appStartup').waitFor({state:'hidden'});
   await page.evaluate(({members,token})=>{
    window.requireAdmin=()=>true;oneDriveAdministrationReady=()=>true;oneDriveStateConfirmed=true;adminUnlocked=true;resetAdminTimeout();
-   window.oneDriveReadState=async()=>({members});DrinksCentral.connection=async()=>({origin:'https://test.account.workers.dev',source:'test-source',token});DrinksStore.sourceKey=()=> 'test-source';showView('settingsCalendarView');
+   window.oneDriveReadState=async()=>({members});DrinksCentral.connection=async()=>({origin:'https://test.account.workers.dev',source:'test-source',token});DrinksStore.sourceKey=()=> 'test-source';
+   const send=DrinksPush.request;
+   let failRoster=true;
+   let listFailures=2;
+   window.qaCalendarListAttempts=0;
+   DrinksPush.request=(connection,path,data)=>{
+    if(path.endsWith('/admin/portal/roster')&&failRoster){failRoster=false;throw new TypeError('Load failed');}
+    if(path.endsWith('/admin/portal/list')&&!document.getElementById('settingsCalendarView').hidden){
+     window.qaCalendarListAttempts++;
+     if(listFailures>0){listFailures--;throw new TypeError('Load failed');}
+    }
+    return send(connection,path,data);
+   };
+   showView('settingsCalendarView');
   },{members,token:f.env.ADMIN_TOKEN});
-await page.locator('.portal-keyword-card').first().waitFor({state:'attached'}).catch(async e=>{console.error(await page.locator('#settingsCalendarView').textContent(),errors);throw e;});
+  const reviewStatus=page.locator('#portal-admin-review-status'),retry=page.locator('#portal-admin-review-load');
+  await reviewStatus.filter({hasText:'Kalender konnte nicht geöffnet werden'}).waitFor();
+  assert.equal(await page.locator('#portal-admin-review-empty').isHidden(),true);
+  assert.equal(await page.locator('#portal-calendar-admin-status').textContent(),'');
+  await retry.click();
+  await reviewStatus.filter({hasText:'Termine konnten nicht aktualisiert werden'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.qaCalendarListAttempts),2,'transient calendar read is retried once');
+  assert.equal(await page.locator('#portal-admin-review-empty').isHidden(),true);
+  assert.equal(await page.locator('#portal-admin-review-filter-count').textContent(),'');
+  assert.doesNotMatch(await reviewStatus.textContent(),/Load failed/);
+  await retry.click();
+  await page.locator('#portal-admin-review-events .portal-event').first().waitFor({state:'attached'});
+  assert.doesNotMatch(await reviewStatus.textContent(),/unterbrochen/);
+  await page.locator('.portal-keyword-card').first().waitFor({state:'attached'}).catch(async e=>{console.error(await page.locator('#settingsCalendarView').textContent(),errors);throw e;});
   await page.getByRole('button',{name:'Gruppen',exact:true}).click();await page.locator('.portal-group-reference > summary').click();assert.match(await page.locator('#calendar-help-groups').innerText(),/Atemschutz/);assert.doesNotMatch(await page.locator('#calendar-help-groups').innerText(),/Schlagwörter/);for(const width of [320,390,768,1024]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'keyword help overflow '+width);}await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Termine',exact:true}).click();
   await page.getByRole('button',{name:'Verbindung',exact:true}).click();
   const access=page.locator('#calendar-google-group-access');await access.locator('summary').click();
