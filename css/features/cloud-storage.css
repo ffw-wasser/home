@@ -137,6 +137,19 @@
 #appConnectionStatus #cloudSyncButton[data-state=syncing]{color:#755515!important}
 #appConnectionStatus #cloudSyncButton[data-state=error]{color:#9b1717!important;background:#fff0ed!important;font-weight:700}
 @media(max-width:760px){.app-connection-status{padding-left:7px;padding-right:7px;justify-content:center}#appConnectionStatus #cloudSyncButton.cloud-sync-button{gap:9px}#appConnectionStatus #cloudSyncButton .cloud-sync-copy small{opacity:.95}}
+/* Keep the live region mounted without taking up footer space when idle. */
+.calendar-footer-status:empty{position:absolute}
+.calendar-footer-status:not(:empty){
+  display:inline-flex;align-items:center;gap:.45em;order:1;max-width:100%;
+  padding:6px 9px;border-radius:8px;background:#f5eee6;color:#65491a;
+  font-size:.875rem;line-height:1.3;font-weight:750
+}
+.calendar-footer-status:not(:empty)::before{
+  content:"";flex:none;width:.85em;height:.85em;border:2px solid currentColor;
+  border-right-color:transparent;border-radius:50%;animation:calendar-footer-spin .8s linear infinite
+}
+@keyframes calendar-footer-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.calendar-footer-status:not(:empty)::before{animation:none}}
 @media print{.app-connection-status{display:none!important}}
 
 #appConnectionStatus #cloudSyncButton .cloud-sync-copy small{font-weight:750}
