@@ -7678,8 +7678,8 @@ html body .participant-command-header .compact-menu {
 .attendance-qr-panel button{min-height:44px;max-width:100%;white-space:normal}
 #attendanceQrRetry:not([hidden]){margin-top:8px}
 .attendance-qr-count{margin:10px 0 0;color:#235837;font-size:.875rem;font-weight:800}
-.attendance-qr-recent,.attendance-qr-review{border-top:1px solid #e4d4d9;margin-top:8px;padding-top:8px}
-.attendance-qr-panel ol,.attendance-qr-panel ul{list-style:none;padding:0;margin:4px 0 0}
+.attendance-qr-recent{border-top:1px solid #e4d4d9;margin-top:8px;padding-top:8px}
+.attendance-qr-panel ol{list-style:none;padding:0;margin:4px 0 0}
 .attendance-qr-recent li{
   display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
   column-gap:8px;padding:4px 6px;border-radius:6px;font-size:.875rem
@@ -7688,8 +7688,6 @@ html body .participant-command-header .compact-menu {
 .attendance-qr-recent li.is-new{animation:attendance-qr-confirmed 2s ease-out}
 @keyframes attendance-qr-confirmed{from{background:#c8ead3}to{background:transparent}}
 @media(prefers-reduced-motion:reduce){.attendance-qr-recent li.is-new{animation:none}}
-.attendance-qr-review summary{cursor:pointer;color:#794912;font-size:.875rem;font-weight:800;min-height:32px}
-.attendance-qr-review li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:4px 0;font-size:.875rem}
 @media (min-width: 56rem) {
   #attendanceSelectionWorkspace .members-panel {
     display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start

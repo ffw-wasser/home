@@ -6,13 +6,11 @@
  const byId=id=>document.getElementById(id);
  const canvas=byId('attendanceQrCode'),status=byId('attendanceQrStatus'),retry=byId('attendanceQrRetry');
  const count=byId('attendanceQrCount'),recent=byId('attendanceQrRecent'),names=byId('attendanceQrNames');
- const review=byId('attendanceQrReview'),reviewList=byId('attendanceQrReviewList'),reviewSummary=byId('attendanceQrReviewSummary');
  const request=(action,data)=>g.PortalAdmin.checkin(action,data);
  const context=()=>JSON.stringify([currentOperationId||currentSessionId,sessionType,today(),g.DrinksStore.sourceKey(),g.PortalAdmin.selectedEvent()?.id]);
  const visible=()=>!document.hidden&&typeof homeFlowStage!=='undefined'&&homeFlowStage===2&&!byId('attendanceView').hidden&&(sessionType==='Einsatz'?currentOperationId:currentSessionId);
  const ready=()=>visible()&&oneDriveAdministrationReady();
  let active=null,viewContext='',namesKey='',latestId='';
- const manualReviews=new Map();
 
  function message(text,canRetry=false){
   if(status.textContent!==text)status.textContent=text;
@@ -47,37 +45,9 @@
   }));
   latestId=shown[0]?.id||'';
  }
- function reviewTarget(item){
-  if(item.entryId)return document.querySelector('[data-edit-entry="'+CSS.escape(item.entryId)+'"]');
-  if(item.memberId)return document.querySelector('[data-quick-member="'+CSS.escape(String(item.memberId))+'"]')?.closest('.member-direct-card');
-  return null;
- }
- function renderReviews(){
-  review.hidden=!manualReviews.size;
-  reviewSummary.textContent=manualReviews.size+' manuell prüfen';
-  reviewList.replaceChildren(...[...manualReviews.values()].reverse().map(item=>{
-   const row=document.createElement('li'),text=document.createElement('span');
-   text.textContent=(item.name?item.name+' · ':'')+item.reason;row.append(text);
-   if(reviewTarget(item)){
-    const button=document.createElement('button');
-    button.type='button';button.className='outline-button';button.textContent='Prüfen';
-    button.onclick=()=>{
-     const target=reviewTarget(item);
-     if(!target)return;
-     if(target.matches('[data-edit-entry]'))target.click();
-     else{
-      target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
-     }
-    };
-    row.append(button);
-   }
-   return row;
-  }));
- }
  function clearSummary(){
   viewContext='';namesKey='';latestId='';
   names.replaceChildren();count.hidden=true;recent.hidden=true;
-  manualReviews.clear();review.open=false;renderReviews();
  }
  function stop(run=active){
   if(!run||active!==run)return;
@@ -97,17 +67,8 @@
    const result=await exchange(run,'poll',{window:run.window,receipts:run.receipts});
    if(!current(run)){if(active===run)sync();return;}
    run.receipts=[];
-   if(sessionType!=='Einsatz'&&g.PortalAdmin.attendanceAudience()?.pending){
-    canvas.hidden=true;message('Teilnehmerkreis wird geladen …');
-    run.timer=setTimeout(()=>poll(run),2500);return;
-   }
    try{
-    const {receipts,review:items}=recordQrAttendance(result.requests);
-    run.receipts=receipts;
-    if(items.length){
-     for(const item of items)manualReviews.set(item.memberId??item.receipt,item);
-     renderReviews();
-    }
+    run.receipts=recordQrAttendance(result.requests);
    }catch{
     canvas.hidden=true;message('Anwesenheit konnte nicht gespeichert werden. Gerätehaus-Speicher prüfen.');
     run.timer=setTimeout(()=>poll(run),3000);return;
