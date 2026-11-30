@@ -5,6 +5,8 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa','geraetehaus-des
 fs.mkdirSync(out,{recursive:true});
 (async()=>{const engine=process.env.BROWSER_ENGINE==='webkit'?webkit:chromium;const browser=await engine.launch();try{
  const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:process.env.DESKTOP_REVIEW!=='1',serviceWorkers:'block'}),errors=[];
+ // The simulated refresh advances the clock by ten minutes within one month.
+ await page.addInitScript(()=>{Date.now=()=>Date.parse('2026-11-15T12:00:00Z');});
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});return route.abort();});
  await page.goto('https://ffw-wasser.github.io/home/index.html');await page.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});await page.locator('#appStartup').waitFor({state:'hidden'});
