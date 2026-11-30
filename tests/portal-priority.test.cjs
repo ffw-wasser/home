@@ -172,6 +172,9 @@ test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztäg
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
  const when=f.events.querySelector('article').querySelector('div').children[2];assert.match(when.children[0].children[0].children[0].textContent,/^Heute · /);assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
+ const summary=f.events.querySelector('summary').querySelectorAll('span');
+ assert.equal(summary.find(n=>n.className==='portal-agenda-start portal-agenda-start-today').textContent,'Heute · 19:00');
+ assert.equal(f.events.querySelector('summary').querySelector('time'),undefined);
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
 test('Heute richtet sich nach dem Berliner Kalendertag, auch über die UTC-Tagesgrenze',()=>{
