@@ -157,7 +157,9 @@ const root=path.resolve(__dirname,'..');
   await direct.close();
   await page.bringToFront();
   await page.evaluate(()=>document.getElementById('portal-refresh').onclick());
-  await eventCard.locator('[data-reply="yes"][aria-pressed="true"]').waitFor();
+  await eventCard.locator('[data-reply="yes"][aria-pressed="true"]').waitFor({state:'attached'});
+  assert.equal(await entry.evaluate(n=>n.open),false,'an externally saved reply closes the appointment');
+  await entry.locator('summary').click();
   await ownRole.getByText('Gruppenführer',{exact:true}).waitFor();
   for(const [width,scale] of [[390,100],[320,100],[390,200]]){
    await page.setViewportSize({width,height:860});

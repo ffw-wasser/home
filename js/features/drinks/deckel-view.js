@@ -45,6 +45,7 @@ function showRecentBookings(bookings){
 function clear({preserveResources=false,preserveNativeState=false}={}){globalThis.H2OPortal?.clear({preserveNativeState});if(!preserveResources)globalThis.DeckelMobile?.show(false);globalThis.DeckelChallenge?.clear();hideThanks();$('account').hidden=true;for(const id of ['balance','credit','bonus','updated','points','points-use','stack-note'])$(id).textContent='';showPayPalPayment(0);showRecentBookings([]);hasData=false;}
 function loadError(error){if(error.name==='OperationError')return 'Dieser Zugang kann den aktuellen Deckel nicht öffnen. Bitte deinen QR-Code am Gerätehaus-iPad erneut scannen.';if(error.name==='AbortError')return 'Die Verbindung dauert zu lange. Bitte erneut aktualisieren.';if(error.name==='TypeError')return 'Keine Internetverbindung zum Deckel. Bitte Verbindung prüfen und erneut aktualisieren.';return error.message||'Keine Verbindung. Bitte erneut versuchen.';}
 async function load(options={}){
+ if(options.startup)globalThis.H2OPortal?.collapseAnsweredCards?.();
  if(options.startup&&await globalThis.DeckelUpdate?.startup?.())return;
  if(globalThis.AppRelease?.pending&&await globalThis.AppRelease.ready)return;
  if(options.checkUpdate!==false)globalThis.DeckelUpdate?.check();
