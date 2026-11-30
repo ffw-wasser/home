@@ -328,33 +328,35 @@ function attendanceEntry(member,status,time){
 }
 function recordQrAttendance(requests){
   const time=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
-  const current=todayEntries(),added=[],selected=[],review=[];
+  const current=todayEntries(),checked=[],replaced=new Set(),selected=new Set();
   const people=new Map(members.map(member=>[String(member.id),member]));
-  const audience=sessionType==="Einsatz"?null:window.PortalAdmin?.attendanceAudience?.();
-  const invited=Array.isArray(audience?.recipientIds)?new Set(audience.recipientIds.map(String)):null;
   const receipts=requests.map(({member,memberId})=>{
-    const person=people.get(memberId);
-    const manual=(reason,entryId)=>{
-      review.push({receipt:member,memberId:person?.id,entryId,name:person&&nameForTile(person),reason});
-      return {member,state:"manual"};
-    };
-    if(!person||person.fitnessTrainer===true||(sessionType==="Einsatz"&&person.ageDepartment)||(sessionType==="Ausschuss Sitzung"&&!person.committeeMember))return manual("Bitte manuell zuordnen.");
-    const existing=current.find(entry=>entry.storedName===nameForStorage(person)||entry.displayName===nameForTile(person));
-    if(existing)return existing.status==="Anwesend"?{member,state:"recorded"}:manual(existing.status==="Entschuldigt"?"Bereits entschuldigt.":"Bereits anders erfasst.",existing.id);
-    if(invited&&!invited.has(String(person.id)))return manual("Für diesen Termin nicht zugeordnet.");
-    const pending=pendingMemberStatuses.get(person.id);
-    if(pending&&pending!=="Anwesend")return manual(pending==="Entschuldigt"?"Als entschuldigt vorgemerkt.":"Anderer Status vorgemerkt.");
-    const entry={...attendanceEntry(person,"Anwesend",time),source:"QR-Check-in"};
-    added.push(entry);current.push(entry);selected.push(person.id);
+    const person=people.get(String(memberId));
+    if(!person||person.fitnessTrainer===true||(sessionType==="Einsatz"&&person.ageDepartment)||(sessionType==="Ausschuss Sitzung"&&!person.committeeMember))return {member,state:"manual"};
+    const index=current.findIndex(entry=>entry.storedName===nameForStorage(person)||entry.displayName===nameForTile(person));
+    const existing=current[index];
+    if(pendingMemberStatuses.has(person.id)||chosenMemberIds.has(person.id))selected.add(person.id);
+    if(existing?.status!=="Anwesend"){
+      let entry={...attendanceEntry(person,"Anwesend",time),source:"QR-Check-in"};
+      if(existing){
+        entry={...existing,...entry,id:existing.id};
+        replaced.add(existing.id);
+        current[index]=entry;
+      }else current.push(entry);
+      checked.push(entry);
+    }
     return {member,state:"recorded"};
   });
-  if(!added.length)return {receipts,review};
-  entries.unshift(...added.reverse());
-  try{saveEntries();}catch(error){entries.splice(0,added.length);throw error;}
+  if(!checked.length&&!selected.size)return receipts;
+  if(checked.length){
+    const previous=entries;
+    entries=[...checked.reverse(),...previous.filter(entry=>!replaced.has(entry.id))];
+    try{saveEntries();}catch(error){entries=previous;throw error;}
+  }
   for(const id of selected){pendingMemberStatuses.delete(id);chosenMemberIds.delete(id);}
   window.WorkflowUX?.clearSelectionUndo();
   persistAttendanceDraft();renderMembers();renderEntries();updateSelection();updateProbeWorkflow();updatePrimaryAction();
-  return {receipts,review};
+  return receipts;
 }
 function commitPendingMemberStatuses(){
   if(!pendingMemberStatuses.size)return false;

@@ -62,6 +62,7 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
   PortalAdmin.checkin=async action=>{
    if(action==='open')return {window:'help-demo'};
    if(action==='close')return {ok:true};
+   if(!delivered)pendingMemberStatuses.set('help-c','Entschuldigt');
    const requests=delivered?[]:[{member:'help-receipt',memberId:'help-c'}];
    delivered=true;
    return {code:'00000000-0000-4000-8000-000000000001.123.'+'a'.repeat(43),requests};
