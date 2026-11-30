@@ -37,8 +37,17 @@ test('Erneutes Tippen nimmt nur die ausgewählte Antwort zurück und bietet kein
  buttons.find(b=>b.dataset.reply==='maybe').onclick();
  assert.deepEqual(writes,[['reply','open'],['reply','excused'],['reply','open']]);
 });
-test('Benachrichtigungslink scrollt weiterhin direkt zum beantworteten Termin',()=>{
- const id='x'.repeat(43),f=fixture('?event='+id),now=Date.now();f.c.paint({events:[event('next',now+10000),event(id,now+20000,'yes')]});assert.equal(f.events.querySelectorAll('details')[1].open,true);assert.equal(f.events.querySelectorAll('article')[1].scrolled,true);assert.equal(f.c.history.url,'/home/deckel.html#example');assert.equal(f.c.history.state.portalPage,'portal-section');
+test('Terminlink zeigt beantwortete Karten geschlossen und öffnet Karten ohne Rückmeldung',()=>{
+ const id='x'.repeat(43),now=Date.now();
+ for(const status of ['yes','excused','maybe','open']){
+  const f=fixture('?event='+id);
+  f.c.paint({events:[event('next',now+10000),event(id,now+20000,status)]});
+  const entry=f.events.querySelectorAll('details')[1];
+  assert.equal(entry.open,status==='open',status);
+  assert.equal(entry.querySelector(status==='open'?'article':'summary').scrolled,true);
+  assert.equal(f.c.history.url,'/home/deckel.html#example');
+  assert.equal(f.c.history.state.portalPage,'portal-section');
+ }
 });
 test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppiert',()=>{
  const f=fixture(),now=Date.parse('2026-11-28T14:00:00+01:00');

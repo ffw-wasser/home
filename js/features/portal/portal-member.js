@@ -431,8 +431,10 @@
  function focusLinkedEvent(id){
   const target=document.getElementById('portal-event-'+id);
   if(!target)return;
-  if(target.parentElement)target.parentElement.open=true;
-  target.scrollIntoView({block:'center',behavior:'instant'});
+  const entry=target.parentElement,answered=hasReply(target.dataset.status);
+  if(entry)entry.open=!answered;
+  const destination=answered?(entry?.querySelector('summary')||entry||target):target;
+  destination.scrollIntoView({block:'center',behavior:'instant'});
   deepLinkDone=true;
   const url=new URL(location.href);
   url.searchParams.delete('event');
