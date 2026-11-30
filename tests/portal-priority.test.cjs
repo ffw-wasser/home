@@ -53,6 +53,18 @@ test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppie
  assert.equal(f.events.querySelector('details').open,true);
  const card=f.events.querySelector('article');assert.equal(card.dataset.status,'maybe');assert.equal(card.querySelectorAll('strong').find(n=>n.className.startsWith('portal-answer')).textContent,'');assert.equal(card.querySelectorAll('button').find(b=>b.dataset.reply==='maybe').textContent,'Unsicher');
 });
+test('Beim erneuten App-Start schließen beantwortete Karten, auch nach einer externen Rückmeldung',()=>{
+ const f=fixture(),start=Date.now()+60000;
+ const next=event('next',start,'yes'),later=event('later',start+60000);
+ const result={events:[next,later]};
+ f.c.paint(result);
+ for(const entry of f.events.querySelectorAll('details'))entry.open=true;
+ f.c.collapseAnsweredCards();
+ assert.deepEqual(f.events.querySelectorAll('details').map(entry=>entry.open),[false,true]);
+ later.status='excused';
+ f.c.paint(result);
+ assert.deepEqual(f.events.querySelectorAll('details').map(entry=>entry.open),[false,false]);
+});
 test('Kurze Beschriftung der Rückmeldeübersicht behält die Gruppenführer-Berechtigung',()=>{
  const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('button').some(n=>n.className==='portal-overview-open'),false);
  f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').querySelector('span').textContent,'Rückmeldungen ansehen');
