@@ -927,6 +927,15 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   text-transform: uppercase;
 }
 .portal-agenda-start { color: var(--ink); font-weight: 600; }
+.portal-agenda-start-today {
+  padding: .22em .6em;
+  border-radius: .375rem;
+  background: var(--agenda-accent);
+  color: #fff;
+  font-size: clamp(1.125rem, 1.04rem + .45vw, 1.375rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .portal-agenda-status:is([data-state=yes], [data-state=excused], [data-state=maybe], [data-state=open]) {
   padding-inline: .5rem;
   border-radius: .75rem;

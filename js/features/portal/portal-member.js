@@ -50,7 +50,7 @@
   const summary=node('summary');
   summary.className='portal-agenda-summary';
   const stamp=new Date(event.start);
-  const day=calendarDay(event.start),current=day<=currentDay;
+  const day=calendarDay(event.start);
   if(!featured){
    const date=node('time');
    date.className='portal-agenda-day';
@@ -68,14 +68,18 @@
   const meta=node('span',featured?location:clock+' · '+location);
   meta.className='portal-agenda-meta';
   if(featured){
-   const timing=node('span'),date=node('time',day.slice(-2)+'. '+eventMonthLabel(event));
+   const timing=node('span'),today=day===currentDay;
    timing.className='portal-agenda-timing';
-   date.className='portal-agenda-date';
-   date.dateTime=day;
-   date.setAttribute('aria-label',agendaDateFormat.format(stamp));
-   const start=node('span',day<currentDay?'Läuft bereits':current?'Heute · '+clock:clock);
-   start.className='portal-agenda-start';
-   timing.append(date,start);
+   if(!today){
+    const date=node('time',day.slice(-2)+'. '+eventMonthLabel(event));
+    date.className='portal-agenda-date';
+    date.dateTime=day;
+    date.setAttribute('aria-label',agendaDateFormat.format(stamp));
+    timing.append(date);
+   }
+   const start=node('span',day<currentDay?'Läuft bereits':today?'Heute · '+clock:clock);
+   start.className=today?'portal-agenda-start portal-agenda-start-today':'portal-agenda-start';
+   timing.append(start);
    content.append(timing);
   }
   const response=node('span'),status=node('span'),count=node('span');
