@@ -10,11 +10,11 @@ const root=path.resolve(__dirname,'..');
  }const file=path.resolve(root,'.'+u.pathname);if(u.hostname!=='localhost'||!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();return route.fulfill({path:file,contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'}[path.extname(file)]||'application/octet-stream'});});
  await page.goto('http://localhost/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.waitForFunction(()=>!DeckelReload.isLoading()&&!DeckelUpdate.isRefreshing());
  await page.evaluate(async()=>{history.replaceState(null,'','#a='+'1'.repeat(32));await H2OPortal.render({actions:{central:true,origin:'https://test.account.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});
- const summary=page.locator('.portal-agenda-summary');
+ const toggle=page.locator('.portal-agenda-toggle');
  const ready=()=>page.waitForFunction(()=>!document.getElementById('portal-refresh').disabled);
- await ready();await page.locator('.portal-agenda-summary').click();const initialReads=reads;await page.locator('[data-reply="maybe"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='maybe');await ready();assert.equal(replies,1);
+ await ready();await page.locator('.portal-agenda-toggle').click();const initialReads=reads;await page.locator('[data-reply="maybe"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='maybe');await ready();assert.equal(replies,1);
  assert.equal(await page.locator('.portal-answer').textContent(),'✓ Rückmeldung gespeichert.');assert.equal(await page.locator('.portal-event').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');assert.equal(await page.locator('.is-event-day strong').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 117, 36)');
- await summary.click();await page.locator('[data-reply="yes"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='yes');await ready();assert.equal(reads,initialReads,'Antworten laden Termine und Nachweise nicht erneut');supported=false;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();await summary.click();await page.locator('[data-reply="maybe"]').click();assert.equal(replies,2);assert.match(await page.locator('#portal-status').textContent(),/Cloudflare-Dienst aktualisieren/);
+ await toggle.click();await page.locator('[data-reply="yes"]').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='yes');await ready();assert.equal(reads,initialReads,'Antworten laden Termine und Nachweise nicht erneut');supported=false;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();await toggle.click();await page.locator('[data-reply="maybe"]').click();assert.equal(replies,2);assert.match(await page.locator('#portal-status').textContent(),/Cloudflare-Dienst aktualisieren/);
  await page.locator('.portal-event-date').click();const calendar=page.getByRole('dialog');assert.equal(await calendar.isVisible(),true);assert.match(await calendar.getByRole('link',{name:'Tag im Kalender öffnen'}).getAttribute('href'),/^https:\/\/calendar.google.com/);
  assert.equal(await calendar.getByRole('link',{name:'Termin übernehmen',exact:false}).count(),0,'individual imports stay removed even with older snapshots');assert.equal(await calendar.locator('a[download]').count(),0);assert.match(await calendar.locator('.portal-calendar-note').textContent(),/Daten und Sicherheit abonnieren/);assert.equal(replies,2,'Kalender verändert keine Rückmeldung');
  for(const width of [320,390,768]){await page.setViewportSize({width,height:844});assert.equal(await calendar.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);}
@@ -37,7 +37,7 @@ const root=path.resolve(__dirname,'..');
   await page.setViewportSize({width,height:844});
   for(const answer of ['maybe','open','yes','excused']){
    const value=answer==='open'?'maybe':answer,button=page.locator('#portal-event-test-event [data-reply="'+value+'"]');
-   if(!await replyEntry.evaluate(entry=>entry.open))await replyEntry.locator('summary').click();
+   if(!await replyEntry.evaluate(entry=>entry.hasAttribute('open')))await replyEntry.locator('.portal-agenda-toggle').click();
    await button.scrollIntoViewIfNeeded();await button.focus();
    await page.evaluate(value=>{window.qaReplyButton=document.querySelector('#portal-event-test-event [data-reply="'+value+'"]');window.qaReplyCard=document.getElementById('portal-event-test-event');window.qaOtherCards=[...document.querySelectorAll('.portal-event')].filter(n=>n!==qaReplyCard);},value);
    const beforeReplies=replies,arrived=new Promise(resolve=>onReplyReceived=resolve);holdReply=true;releaseReply=null;
@@ -49,8 +49,8 @@ const root=path.resolve(__dirname,'..');
    releaseReply();await ready();holdReply=false;
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const after=await replyEntry.evaluate((entry,answer)=>({
-    scroll:document.getElementById('deckel-main').scrollTop,top:qaReplyCard.getBoundingClientRect().top,open:entry.open,
-    focus:document.activeElement===(answer==='open'?qaReplyButton:entry.querySelector('summary')),
+    scroll:document.getElementById('deckel-main').scrollTop,top:qaReplyCard.getBoundingClientRect().top,open:entry.hasAttribute('open'),
+    focus:document.activeElement===(answer==='open'?qaReplyButton:entry.querySelector('.portal-agenda-toggle')),
     stableNodes:qaReplyButton.isConnected&&document.getElementById('portal-event-test-event')===qaReplyCard&&qaOtherCards.every(n=>n.isConnected)
    }),answer);
    assert.equal(after.focus,true,'keyboard focus stays on a visible control '+width+'/'+answer);

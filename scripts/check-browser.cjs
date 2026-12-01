@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),root=path.resolve(__dirname,'..');
  await page.route('https://test.account.workers.dev/**',route=>route.fulfill({status:route.request().url().endsWith('/reply')?503:200,json:route.request().url().endsWith('/reply')?{error:'Test: Verbindung unterbrochen'}:{configured:true,fetchedAt:Date.now(),stale:false,leader:false,events:[{id:'test-event',title:'Testsonderprobe',start:Date.now()+3600000,end:Date.now()+7200000,sessionType:'Sonderprobe',status:'open',version:0}]}}));
  await page.evaluate(async()=>{history.replaceState(null,'','#a='+'1'.repeat(32));await H2OPortal.render({actions:{central:true,origin:'https://test.account.workers.dev',capability:'a'.repeat(43),revision:'test-revision'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});
  for(const width of [320,390,768,1024]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'member portal overflow '+width);}
- await page.locator('.portal-agenda-summary').click();
+ await page.locator('.portal-agenda-toggle').click();
  await page.getByRole('button',{name:'Bin dabei',exact:true}).click();assert.equal(await page.evaluate(()=>H2OPortal.hasUnsaved()),true);await page.evaluate(()=>DeckelUpdate.reload());assert.match(await page.locator('#deckel-pull-refresh').textContent(),/Termin-Rückmeldungen/);
  const navigation=page.locator('#deckel-nav');
  await navigation.getByRole('button',{name:'Mein Deckel',exact:true}).click();

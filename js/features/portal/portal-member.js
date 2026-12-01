@@ -31,24 +31,46 @@
   if(event.canReply===false)return ['info',''];
   return ['open','Rückmeldung offen'];
  }
- function paintAgendaStatus(target,event){
+ const agendaReplyOrder=['yes','excused','maybe'];
+ function nextAgendaReply(event,result){
+  const current=agendaReplyOrder.indexOf(event.status);
+  for(let offset=1;offset<=agendaReplyOrder.length;offset++){
+   const next=agendaReplyOrder[(current+offset)%agendaReplyOrder.length];
+   if(next==='yes'&&fitnessFull(event))continue;
+   if(next==='maybe'&&!result.uncertainReplies)continue;
+   return next===event.status?null:next;
+  }
+  return null;
+ }
+ function paintAgendaStatus(target,event,result){
   if(!target)return;
   const [state,label]=agendaStatus(event);
   target.dataset.state=state;
   target.textContent=label;
   target.hidden=!label;
+  if(target.dataset.replyCycle){
+   const next=nextAgendaReply(event,result);
+   target.dataset.locked=String(result.stale===true||state==='info'||!next);
+   const nextLabel={yes:'Dabei',excused:'Absage',maybe:'Unsicher'}[next];
+   target.setAttribute('aria-label',label+(nextLabel?' – wechseln zu '+nextLabel:''));
+  }
  }
  function paintAgendaCount(target,event){
   const count=event.confirmedCount;
   target.hidden=!Number.isSafeInteger(count)||count<0;
   target.textContent=target.hidden?'':count+(count===1?' Zusage':' Zusagen');
  }
- function agendaEntry(event,card,{currentDay,featured,open}){
-  const entry=node('details');
+ function setAgendaOpen(entry,open){
+  entry.toggleAttribute('open',open);
+  const toggle=entry.querySelector('.portal-agenda-toggle');
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.setAttribute('aria-label',(open?'Termin zuklappen: ':'Termin aufklappen: ')+toggle.dataset.topic);
+ }
+ function agendaEntry(event,card,result,{currentDay,featured,open}){
+  const entry=node('div');
   entry.className=featured?'portal-agenda-entry portal-agenda-featured':'portal-agenda-entry';
   entry.dataset.eventId=event.id;
-  entry.open=open;
-  const summary=node('summary');
+  const summary=node('div');
   summary.className='portal-agenda-summary';
   const stamp=new Date(event.start);
   const day=calendarDay(event.start);
@@ -76,16 +98,33 @@
    timing.dateTime=event.allDay?day:stamp.toISOString();
    content.append(timing);
   }
-  const response=node('span'),status=node('span'),count=node('span');
+  const canCycle=event.canReply!==false&&event.start>Date.now()&&agendaStatus(event)[0]!=='info';
+  const response=node('span'),status=node(canCycle?'button':'span'),count=node('span');
+  if(canCycle){
+   status.type='button';
+   status.dataset.replyCycle='true';
+   status.onclick=()=>{
+    if(busy||pending||status.dataset.locked==='true'||event.start<=Date.now())return;
+    const next=nextAgendaReply(event,result);
+    if(next)reply(event,next);
+   };
+  }
   response.className='portal-agenda-response';
   status.className='portal-agenda-status';
   count.className='portal-agenda-confirmed';
-  paintAgendaStatus(status,event);
+  paintAgendaStatus(status,event,result);
   paintAgendaCount(count,event);
   response.append(status,count);
   content.append(topic,meta,response);
-  summary.append(content);
+  const toggle=node('button');
+  toggle.type='button';
+  toggle.className='portal-agenda-toggle';
+  toggle.dataset.topic=topic.textContent;
+  toggle.setAttribute('aria-controls',card.id);
+  toggle.onclick=()=>setAgendaOpen(entry,!entry.hasAttribute('open'));
+  summary.append(content,toggle);
   entry.append(summary,card);
+  setAgendaOpen(entry,open);
   return entry;
  }
  function eventMonthLabel(event){return new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',month:'short'}).format(new Date(event.start)).replace(/\.$/,'');}
@@ -114,7 +153,7 @@
  }
  async function api(path,data={},options={}){if(!access)throw Error('Bitte den persönlichen Portalzugang öffnen.');const c=access,response=await fetch(c.origin+'/portal/'+path,{method:'POST',headers:{Authorization:'Bearer '+c.capability,'Content-Type':'application/json'},body:JSON.stringify({alias:c.alias,revision:c.revision,...data}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:options.signal||AbortSignal.timeout(path==='regulations/pdf'||path==='training/video'?65000:path==='reply'?12000:path==='year'?35000:25000)});if(path==='training/video'&&response.ok){if(response.headers.get('Content-Type')!=='video/mp4')throw Error('Keine Video-Antwort erhalten.');return response.blob();}if(path==='regulations/pdf'&&response.ok){if(!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('Keine PDF-Antwort erhalten.');return new Uint8Array(await response.arrayBuffer());}const value=await response.json();if(!response.ok&&[401,403].includes(response.status)){const session=globalThis.H2OIdentity?.session?.();if(access===c||!access&&session?.alias===c.alias&&session.revision===c.revision)syncNativeWidget(null);}if(!response.ok)throw Object.assign(Error(response.status===404&&value.error==='Nicht gefunden.'?'Das H₂O Portal wird noch eingerichtet. Bitte die Verwaltung informieren.':value.error||'Portal nicht erreichbar.'),{status:response.status});return value;}
  function controls(){
-  if($('events'))for(const b of $('events').querySelectorAll('button')){if(b.dataset.reply){const locked=b.dataset.locked==='true'||b.dataset.full==='true';b.setAttribute('aria-disabled',String(busy||!!pending||locked));b.disabled=locked;}else b.disabled=b.dataset.replyRetry==='true'?busy:false;}
+  if($('events'))for(const b of $('events').querySelectorAll('button')){if(b.dataset.reply||b.dataset.replyCycle){const locked=b.dataset.locked==='true'||b.dataset.full==='true';b.setAttribute('aria-disabled',String(busy||!!pending||locked));b.disabled=locked;}else b.disabled=b.dataset.replyRetry==='true'?busy:false;}
   if($('retry')){$('retry').hidden=!pending;$('retry').disabled=busy;}
   if($('refresh'))$('refresh').disabled=busy||!!pending;
  }
@@ -429,9 +468,8 @@
  function focusLinkedEvent(id){
   const target=document.getElementById('portal-event-'+id);
   if(!target)return;
-  const entry=target.parentElement,answered=hasReply(target.dataset.status);
-  if(entry)entry.open=!answered;
-  const destination=answered?(entry?.querySelector('summary')||entry||target):target;
+  const entry=target.parentElement;
+  const destination=entry?.querySelector('.portal-agenda-summary')||target;
   destination.scrollIntoView({block:'center',behavior:'instant'});
   deepLinkDone=true;
   const url=new URL(location.href);
@@ -443,15 +481,14 @@
   for(const event of latestResult?.events||[]){
    if(!hasReply(event.status))continue;
    const entry=document.getElementById('portal-event-'+event.id)?.parentElement;
-   if(entry?.open)entry.open=false;
+   if(entry?.hasAttribute('open'))setAgendaOpen(entry,false);
   }
  }
  function paint(result){latestResult=result;globalThis.DeckelMobile?.sync();
   for(const target of ['portal-evidence','account','portal-points','more-year-plan','more-breathing','more-hydrants','more-regulations','more-training','more-contacts','more-water','theater-phone-section'])for(const tile of (document.querySelectorAll?.('[data-deckel-target="'+target+'"],[data-portal-tile="'+target+'"]')||[]))tile.hidden=result.fitnessTrainer===true;
   if(result.fitnessTrainer===true){if($('evidence'))$('evidence').hidden=true;evidencePriority([]);g.PortalEvidenceEditor?.clear();}
  syncNativeWidget(result);responseBadge(result.events);globalThis.H2OIdentity?.setMemberName?.(result.memberName||'');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=result.leader!==true;$('birthday').hidden=globalThis.H2OFeatures?.rewards===false||!result.birthday?.today;$('birthday').textContent=result.birthday?.today?'🎂 Alles Gute zum Geburtstag! '+(result.birthday.awarded?'Dein Geburtstagsbonus wurde gutgeschrieben: ':'Dein Geburtstagsbonus wird heute gutgeschrieben: ')+(result.birthday.awardUnits/150).toLocaleString('de-DE')+' Treuepunkt'+(result.birthday.awardUnits===150?'':'e')+'.':'';
- const list=$('events'),openStatuses=new Map(Array.from(list.querySelectorAll('details'))
-  .filter(entry=>entry.open&&entry.dataset.eventId)
+ const list=$('events'),openStatuses=new Map(Array.from(list.querySelectorAll('.portal-agenda-entry[open]'))
   .map(entry=>[entry.dataset.eventId,entry.querySelector('article')?.dataset.status]));
  list.replaceChildren();
  const upcoming=eventSections(result.events),today=calendarDay(Date.now());
@@ -495,7 +532,7 @@
 
   const status=node('strong');status.setAttribute('role','status');if(!event.observerOnly&&event.start<=Date.now())status.textContent='Rückmeldung geschlossen';status.className='portal-answer portal-answer-'+event.status;card.append(status);
   const actions=node('div');actions.className='portal-choices portal-reply-switch';actions.setAttribute('role','group');actions.setAttribute('aria-label','Deine Rückmeldung');for(const [value,label] of [['yes','Bin dabei'],['excused','Absage'],['maybe','Noch unsicher']]){const selected=event.status===value,button=node('button',({yes:'Dabei',excused:'Absage',maybe:'Unsicher'})[value]);button.type='button';button.dataset.reply=value;button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',(value==='maybe'?'Gesehen, noch unsicher – Erinnerungen bleiben aktiv':label)+(selected?' – ausgewählt, erneut tippen zum Zurücknehmen':''));if(value==='maybe')button.title='Gesehen · noch unsicher';button.dataset.locked=String(result.stale||event.start<=Date.now());button.dataset.full=String(value==='yes'&&!selected&&fitnessFull(event));button.onclick=()=>{if(busy||pending)return;const selected=event.status===value;if(value==='maybe'&&!selected&&!result.uncertainReplies){$('status').textContent='Für die Antwort „Noch unsicher“ muss die Verwaltung den Cloudflare-Dienst aktualisieren.';return;}return reply(event,selected?'open':value);};actions.append(button);}if(event.start>Date.now()&&event.canReply!==false){details.append(actions);const hint=node('p','Zum Abwählen erneut antippen.');hint.className='portal-choice-hint';hint.hidden=!['yes','excused','maybe'].includes(event.status);card.append(hint);}if(event.canManage===true||result.leader){const overview=node('button');overview.append(node('span','Rückmeldungen ansehen'));overview.type='button';overview.className='portal-overview-open';overview.setAttribute('aria-haspopup','dialog');overview.setAttribute('aria-label','Rückmeldungen ansehen');const icon=document.createElementNS?.('http://www.w3.org/2000/svg','svg');if(icon){icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.setAttribute('class','portal-overview-symbol');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75');const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','9');circle.setAttribute('cy','7');circle.setAttribute('r','4');icon.append(path,circle);overview.append(icon);}overview.onclick=()=>showOverview(event);info.append(overview);}const group=isToday?todayGroup:featured?list:monthGroup;
-  group.append(agendaEntry(event,card,{currentDay:today,featured,open:openStatuses.has(event.id)&&(!hasReply(event.status)||openStatuses.get(event.id)===event.status)}));
+  group.append(agendaEntry(event,card,result,{currentDay:today,featured,open:openStatuses.has(event.id)&&(!hasReply(event.status)||openStatuses.get(event.id)===event.status)}));
  }if(!upcoming.length){const empty=node('p','Zurzeit stehen keine weiteren freigegebenen Termine an.');empty.className='portal-empty-state';$('events').append(empty);}
  const focus=new URLSearchParams(location.search).get('event');if(!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus))focusLinkedEvent(focus);
  }
@@ -505,17 +542,17 @@
   const card=document.getElementById('portal-event-'+event.id);if(!card)return;
   card.dataset.status=event.participation?.state!=='cancelled'&&['yes','excused','maybe'].includes(event.status)?event.status:'open';
   const entry=card.parentElement;
-  paintAgendaStatus(entry.querySelector('.portal-agenda-status'),event);
+  paintAgendaStatus(entry.querySelector('.portal-agenda-status'),event,latestResult);
   paintAgendaCount(entry.querySelector('.portal-agenda-confirmed'),event);
   paintEventParticipation(card.querySelector('.portal-event-participation'),event);
   const answer=card.querySelector('.portal-answer');if(answer)answer.className='portal-answer portal-answer-'+event.status;
   for(const button of card.querySelectorAll('button')){const value=button.dataset.reply;if(!value)continue;const label={yes:'Bin dabei',excused:'Absage',maybe:'Noch unsicher'}[value],selected=event.status===value;button.dataset.full=String(value==='yes'&&!selected&&fitnessFull(event));button.textContent=({yes:'Dabei',excused:'Absage',maybe:'Unsicher'})[value];button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',(value==='maybe'?'Gesehen, noch unsicher – Erinnerungen bleiben aktiv':label)+(selected?' – ausgewählt, erneut tippen zum Zurücknehmen':''));}
   const answered=hasReply(event.status);
   const hint=card.querySelector('.portal-choice-hint');if(hint)hint.hidden=!answered;
-  if(answered&&entry.open){
+  if(answered&&entry.hasAttribute('open')){
    const focusWasInside=card.contains(document.activeElement);
-   entry.open=false;
-   if(focusWasInside)entry.querySelector('summary').focus();
+   setAgendaOpen(entry,false);
+   if(focusWasInside)entry.querySelector('.portal-agenda-toggle').focus();
   }
  }
  async function reply(event,status){if(busy||pending||event.status===status)return;pending={eventId:event.id,status,expectedVersion:event.version,requestId:crypto.randomUUID()};await retry();}

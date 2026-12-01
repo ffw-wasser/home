@@ -29,11 +29,15 @@ const root=path.resolve(__dirname,'..');
   // Native Swift maps the Calendar URL to this destination; inject the actual
   // bundled entry script and exercise navigation, reply and widget together.
   await page.addScriptTag({url:'https://ffw-wasser.github.io/home/native/shared/ios-entry.js'});
-  await page.locator('#portal-event-'+eventId).waitFor({state:'visible'});
+  const entry=page.locator('.portal-agenda-entry[data-event-id="'+eventId+'"]');
+  const quickReply=entry.locator('button[data-reply-cycle]');
+  await quickReply.waitFor({state:'visible'});
   assert.equal(new URL(page.url()).searchParams.has('event'),false,'the consumed widget link does not reopen on resume');
   assert.equal(new URL(page.url()).searchParams.has('nativePage'),false);
   const card=page.locator('#portal-event-'+eventId);
-  await card.getByRole('button',{name:'Bin dabei',exact:true}).click();
+  assert.equal(await card.isVisible(),false,'the widget link scrolls to the collapsed appointment');
+  assert.equal(await entry.locator('.portal-agenda-toggle').getAttribute('aria-expanded'),'false');
+  await quickReply.click();
   await page.waitForFunction(()=>widgetMessages.at(-1)?.event?.status==='yes');
   assert.equal((await f.call('list')).value.events[0].status,'yes');
   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
