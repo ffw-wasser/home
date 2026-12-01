@@ -172,10 +172,22 @@ test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztäg
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
  const when=f.events.querySelector('article').querySelector('div').children[2];assert.match(when.children[0].children[0].children[0].textContent,/^Heute · /);assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
- const summary=f.events.querySelector('summary').querySelectorAll('span');
- assert.equal(summary.find(n=>n.className==='portal-agenda-start portal-agenda-start-today').textContent,'Heute · 19:00');
- assert.equal(f.events.querySelector('summary').querySelector('time'),undefined);
+ assert.equal(f.events.querySelector('summary').querySelector('time').textContent,'Heute · 19:00');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
+});
+test('Nur der oberste Termin wird hervorgehoben und zeigt Morgen oder das Datum',()=>{
+ const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-24T20:00:00Z');}};
+ const tomorrow=event('tomorrow',Date.parse('2026-10-25T18:30:00Z'));
+ const later=event('later',Date.parse('2026-10-26T18:30:00Z'));
+ f.c.paint({events:[tomorrow,later]});
+ const entries=f.events.querySelectorAll('details').filter(n=>n.dataset.eventId);
+ assert.equal(entries[0].className,'portal-agenda-entry portal-agenda-featured');
+ assert.equal(f.events.children[0],entries[0]);
+ assert.equal(f.events.children[1].children[0].textContent,'Demnächst');
+ assert.equal(entries[1].className,'portal-agenda-entry');
+ assert.equal(entries[0].querySelector('time').textContent,'Morgen · 19:30');
+ f.c.paint({events:[later]});
+ assert.equal(f.events.querySelector('summary').querySelector('time').textContent,'Mo., 26. Okt. · 19:30');
 });
 test('Heute richtet sich nach dem Berliner Kalendertag, auch über die UTC-Tagesgrenze',()=>{
  const f=fixture(),Base=Date;
