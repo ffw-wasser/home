@@ -808,9 +808,9 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 
 /* Member appointment agenda and expandable appointment details. */
 #portal-section {
-  --agenda-accent: var(--portal-accent, #791a35);
   --agenda-border: var(--line, #d9d3ce);
 }
+#portal-events > .portal-agenda-featured { margin-bottom: 1rem; }
 .portal-agenda-today,
 .portal-agenda-upcoming {
   display: grid;
@@ -862,7 +862,26 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 .portal-agenda-featured .portal-agenda-summary {
   grid-template-columns: minmax(0, 1fr) auto;
   padding: .9rem;
+  background: linear-gradient(110deg, #56152a, #842944);
+  color: #fff;
 }
+.portal-agenda-featured .portal-agenda-summary:focus-visible { outline-color: #fff1dc; }
+.portal-agenda-featured .portal-agenda-summary::before,
+.portal-agenda-featured .portal-agenda-summary::after {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+}
+.portal-agenda-featured .portal-agenda-summary::before {
+  content: "";
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(255 255 255 / 27%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+}
+.portal-agenda-featured .portal-agenda-summary::after { margin: 0; }
 .portal-agenda-day {
   display: grid;
   min-width: 2.65rem;
@@ -889,8 +908,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 .portal-agenda-featured .portal-agenda-topic { font-size: 1.25rem; }
 .portal-agenda-meta,
 .portal-agenda-status,
-.portal-agenda-confirmed,
-.portal-agenda-start { font-size: .875rem; line-height: 1.35; }
+.portal-agenda-confirmed { font-size: .875rem; line-height: 1.35; }
 .portal-agenda-meta,
 .portal-agenda-status,
 .portal-agenda-confirmed { color: var(--portal-muted, #425d77); }
@@ -909,31 +927,18 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.portal-agenda-featured :is(.portal-agenda-meta, .portal-agenda-confirmed, .portal-agenda-status[data-state=info]) {
+  color: #fff6f4;
+}
 .portal-agenda-timing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .375rem .625rem;
   margin-bottom: .25rem;
-}
-.portal-agenda-date {
-  padding: .2em .55em;
-  border-radius: .375rem;
-  background: var(--agenda-accent);
-  color: #fff;
-  font-size: .875rem;
-  font-weight: 700;
-  line-height: 1.35;
-  text-transform: uppercase;
-}
-.portal-agenda-start { color: var(--ink); font-weight: 600; }
-.portal-agenda-start-today {
   padding: .22em .6em;
   border-radius: .375rem;
-  background: var(--agenda-accent);
-  color: #fff;
+  background: #fff1dc;
+  color: #701832;
   font-size: clamp(1.125rem, 1.04rem + .45vw, 1.375rem);
   font-weight: 800;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 .portal-agenda-status:is([data-state=yes], [data-state=excused], [data-state=maybe], [data-state=open]) {
