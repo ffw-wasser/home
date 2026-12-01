@@ -865,6 +865,13 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   background: linear-gradient(110deg, #56152a, #842944);
   color: #fff;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .portal-agenda-featured .portal-agenda-summary {
+    background:
+      url("../../assets/portal/terminkarte-flammen.webp") right bottom / min(44%, 11rem) auto no-repeat,
+      linear-gradient(110deg, #56152a, #842944);
+  }
+}
 .portal-agenda-featured .portal-agenda-summary:focus-visible { outline-color: #fff1dc; }
 .portal-agenda-featured .portal-agenda-summary::before,
 .portal-agenda-featured .portal-agenda-summary::after {
