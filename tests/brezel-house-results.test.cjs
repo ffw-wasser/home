@@ -11,8 +11,19 @@ test('Nur Ergebnisse der gewählten Spielgruppe exportieren, ohne Würfe oder Re
  recordResult(history,make([player('Ada',8),player('Ben',2)]),null,id);
  recordResult(history,make([player('Nur am anderen Tisch',99)]),null,'1b9de067-6c8c-4365-af84-9dff638356ab');
  const summary=houseSummary(history,{id,name:'Tisch 1'});
- assert.deepEqual(summary,{id,name:'Tisch 1',ranking:[{place:1,name:'Ada',pretzels:1},{place:2,name:'Ben',pretzels:0}],bestRounds:[{order:'highest',points:8,names:['Ada']}]});
+ assert.deepEqual(summary,{id,name:'Tisch 1',ranking:[{place:1,name:'Ada',pretzels:1},{place:2,name:'Ben',pretzels:0}],bestRounds:[{order:'highest',points:8,names:['Ada']}],highestRound:{points:8,names:['Ada']}});
  assert.equal(houseSummary(history,{id:'6cab5c89-210f-4fe9-9b26-297d254598c9',name:'Tisch 2'}),null);
+});
+test('Absoluter Höchstwert mit Gleichstand zählt auch aus Niedrigstwert-Partien',()=>{
+ const make=(order,players)=>({finished:true,rounds:1,order,players:players.map(([name,score])=>({name,scores:[score]}))});
+ const history=[];
+ recordResult(history,make('lowest',[['Ada',3],['Ben',28],['Cem',28]]),null,id);
+ recordResult(history,make('highest',[['Ada',22],['Ben',4],['Cem',1]]),null,id);
+ const value=houseSummary(history,{id,name:'Tisch 1'});
+ assert.deepEqual(value.highestRound,{points:28,names:['Ben','Cem']});
+ assert.deepEqual(value.bestRounds.map(x=>x.points),[22,3]);
+ assert.deepEqual(validate({...value,highestRound:{...value.highestRound,rounds:[28,28]}}).highestRound,value.highestRound);
+ assert.throws(()=>validate({...value,highestRound:{points:'28',names:['Ben']}}),{status:400});
 });
 test('Übertragung whitelisted Felder, setzt Ränge selbst, grenzt Gruppen und Besitzer ab',async()=>{
  const rows=new Map();
@@ -31,14 +42,16 @@ test('Übertragung whitelisted Felder, setzt Ränge selbst, grenzt Gruppen und B
  assert.deepEqual(await list(env,'other'),{groups:[]});
 });
 test('Der echte Worker erlaubt Upload nur Mitgliedern und Abruf nur der Gerätehaus-Verwaltung',async()=>{
+ const record={points:14,names:['Ada']};
  const {fixture:portal}=require('./helpers/portal-fixture.cjs');
  const f=await portal();
- assert.equal((await f.call('brezel/publish',{summary:fixture})).status,200);
+ assert.equal((await f.call('brezel/publish',{summary:{...fixture,highestRound:record}})).status,200);
  assert.equal((await f.call('brezel/list')).status,404);
  assert.equal((await f.call('brezel/list',{source:'wrong'},null,true)).status,409);
  const admin=await f.call('brezel/list',{},null,true);
  assert.equal(admin.status,200);
  assert.equal(admin.value.groups[0].name,fixture.name);
+ assert.deepEqual(admin.value.groups[0].highestRound,record);
  const row=f.sql.prepare('SELECT payload FROM portal_brezel_results').get();
  assert.ok(!row.payload.includes(fixture.name),'the group label is encrypted at rest');
  assert.equal((await f.call('roster',{members:f.people.map((p,i)=>({id:p.memberId,name:'Testperson '+i,leader:false,fitnessTrainer:i===1}))},null,true)).status,200);

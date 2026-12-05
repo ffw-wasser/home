@@ -230,6 +230,7 @@ const exported=await page.evaluate(()=>window.transferredBrezel);
 assert.equal(exported.name,'Tisch 1');
 assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
 assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
+assert.deepEqual(exported.highestRound,{points:31,names:['Ben Muster']});
 assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
 
 assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Ben Muster🥨 × 1 · 1 Partie','2. Anna Beispiel🥨 × 0 · 1 Partie']);

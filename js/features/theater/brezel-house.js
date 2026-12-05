@@ -7,10 +7,10 @@
   if(cls)n.className=cls;
   return n;
  }
- const root=$('brezelHouseView'),groups=$('brezel-house-groups'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
+ const root=$('brezelHouseView'),groups=$('brezel-house-groups'),leaders=$('brezel-house-leaders'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
  if(!root)return;
  let generation=0;
- function clear(){generation++;groups.replaceChildren();status.textContent='';button.disabled=false;}
+ function clear(){generation++;groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;}
  function groupCard(entry,index){
   const card=node('article',undefined,'brezel-house-card');
   const title=node('h3',entry.name);
@@ -45,7 +45,47 @@
   }
   return card;
  }
+ function summaryCard(title,description){
+  const card=node('section',undefined,'brezel-house-summary');
+  card.append(node('h3',title),node('p',description,'brezel-house-caption'));
+  return card;
+ }
+ function renderLeaders(values){
+  leaders.replaceChildren();leaders.hidden=!values.length;
+  if(!values.length)return;
+  const groupsCard=summaryCard('Gruppenvergleich','Gewonnene Brezeln je Gruppe');
+  const ranked=values.map(entry=>({name:entry.name,total:entry.ranking.reduce((sum,row)=>sum+row.pretzels,0)}))
+   .sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'de',{numeric:true}));
+  const list=node('ul',undefined,'brezel-house-standings');
+  let place=0;
+  ranked.forEach((group,i)=>{
+   if(!i||group.total!==ranked[i-1].total)place=i+1;
+   const row=node('li');
+   row.append(node('span',place+'.','brezel-house-place'),node('span',group.name),node('strong',String(group.total)));
+   list.append(row);
+  });
+  groupsCard.append(list);
+  const individual=summaryCard('Einzelrekord','Meiste Punkte in einer Einzelrunde');
+  const records=values.flatMap(group=>{
+   const record=group.highestRound??group.bestRounds.find(item=>item.order==='highest');
+   return record?[{group:group.name,points:record.points,names:record.names}]:[];
+  });
+  if(records.length){
+   const highest=Math.max(...records.map(record=>record.points));
+   individual.append(node('strong',highest+' Punkte','brezel-house-record-score'));
+   const holders=node('ul',undefined,'brezel-house-holders');
+   for(const record of records.filter(record=>record.points===highest)){
+    for(const name of record.names){
+     const row=node('li');row.append(node('strong',name),node('span',record.group));holders.append(row);
+    }
+   }
+   individual.append(holders);
+  }else individual.append(node('p','Noch kein Höchstwert übertragen.'));
+  if(values.some(group=>!group.highestRound))individual.append(node('p','Für einen vollständigen Vergleich ältere Ergebnisse erneut übertragen.','brezel-house-caption'));
+  leaders.append(groupsCard,individual);
+ }
  function render(values){
+  renderLeaders(values);
   groups.replaceChildren(...values.map(groupCard));
   status.textContent=values.length===1?'1 Spielgruppe':values.length?values.length+' Spielgruppen':'Noch keine Rangliste übertragen.';
  }

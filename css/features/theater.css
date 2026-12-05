@@ -298,3 +298,15 @@
 @media(min-width:700px){.brezel-house-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1160px){.brezel-house-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.brezel-house-heading{flex-basis:100%;order:-1}}
+.brezel-house-leaders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-block-end:16px}
+.brezel-house-leaders[hidden]{display:none}
+.brezel-house-summary{min-width:0;padding:13px 15px;border:1px solid var(--pretzel-border);border-radius:16px;background:#fff;color:var(--pretzel-ink);overflow-wrap:anywhere}
+.brezel-house-summary h3{margin:0;color:inherit;font-size:1.13rem}
+.brezel-house-summary .brezel-house-caption{margin:4px 0 7px;color:#405a6e;font-size:.84rem;line-height:1.35}
+.brezel-house-summary :is(.brezel-house-standings,.brezel-house-holders){display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.brezel-house-standings li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:4px 7px;border-radius:8px;background:#f4f8fc}
+.brezel-house-standings strong,.brezel-house-record-score{font-variant-numeric:tabular-nums}
+.brezel-house-record-score{display:inline-block;padding:4px 10px;border-radius:8px;background:#fff0d3;color:#583800;font-size:1.16rem}
+.brezel-house-holders li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 12px}
+.brezel-house-holders li span{color:#405a6e}
+@media(max-width:600px){.brezel-house-leaders{grid-template-columns:minmax(0,1fr)}}
