@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restore,restoreGame,newMatch,playOrder,planWarnings,applyPlan,complete,total,ranking,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
+const {restore,restoreGame,newMatch,playOrder,planWarnings,applyPlan,complete,nextOpenRound,total,ranking,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
 test('Brezelzettel stellt Ergebnisse und aktuelle Runde wieder her und unterscheidet leere Felder von 0',()=>{
  const sheet=restore(JSON.stringify({rounds:3,round:1,players:[{name:' Beispiel ',scores:[null,0,42]},{name:'Test',scores:[7,-3,10]}]}));
  assert.equal(sheet.round,1);
@@ -77,4 +77,14 @@ test('Startstatus und fester Rotationsschritt bleiben beim Neuladen erhalten',()
  assert.equal(restored.matches[0].turnIndex,3);
  assert.deepEqual(playOrder(restored.matches[0].players,restored.matches[0].turnIndex).map(p=>p.name),['Ben','Anna']);
  assert.equal(restoreGame(JSON.stringify(base)).started,true);
+});
+
+test('Nächste offene Einzelrunde überspringt fertige Runden und zählt Null als gültig',()=>{
+ const sheet={rounds:4,round:3,players:[{scores:[0,1,7,3]},{scores:[0,null,0,9]}]};
+ assert.equal(nextOpenRound(sheet),1);
+ sheet.round=1;
+ assert.equal(nextOpenRound(sheet),-1);
+ sheet.players[1].scores[1]=0;
+ assert.equal(nextOpenRound(sheet),-1);
+ assert.equal(nextOpenRound({rounds:2,round:0,players:[]}),-1);
 });

@@ -1286,3 +1286,9 @@ body #deckel-main > #portal-page-more-brezel {
 #brezel-setup-review h4 { margin: .5rem 0 .1rem; }
 #brezel-setup-names { margin: 0 0 .5rem; padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
 #more-brezel .brezel-setup-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+
+#more-brezel #brezel-next-open { width: 100%; margin-top: .5rem; }
+#brezel-players input[aria-invalid="true"] { border-color: #9c292d; outline: 2px solid #9c292d; outline-offset: -2px; }
+@media (orientation: landscape) {
+  #more-brezel .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; }
+}
