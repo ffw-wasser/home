@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,playOrder,nextOpenRound,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Eine globale Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
@@ -16,12 +16,13 @@ test('Nur ein vollständiges abgeschlossenes Spiel hat eine Rangliste; 0 gilt al
  assert.deepEqual(ranking(make({finished:false})),[]);
  for(const value of [null,NaN,2.4,1e6,'2'])assert.equal(isScore(value),false);
 });
-test('Die Reihenfolge rotiert pro Runde, nicht beim Rendern der laufenden Runde',()=>{
- const names=['Anna','Ben','Clara'];
- assert.deepEqual(playOrder(names,0),names);
- assert.deepEqual(playOrder(names,1),['Clara','Anna','Ben']);
- assert.deepEqual(playOrder(names,2),['Ben','Clara','Anna']);
- assert.deepEqual(playOrder(names,0),['Anna','Ben','Clara']);
+test('Erst ein neues Spiel dreht die Namensliste und leert die Ergebnisse',()=>{
+ const game=make({active:1,finished:false});
+ assert.deepEqual(game.players.map(p=>p.name),['Anna','Ben','Clara']);
+ const next=nextGamePlayers(game.players,2);
+ assert.deepEqual(next,[{name:'Clara',scores:[null,null]},{name:'Anna',scores:[null,null]},{name:'Ben',scores:[null,null]}]);
+ assert.deepEqual(game.players.map(p=>p.scores),[[20,3],[0,12],[15,-3]]);
+ assert.deepEqual(nextGamePlayers([{name:'Einzelspieler',scores:[1]}],1),[{name:'Einzelspieler',scores:[null]}]);
 });
 test('Der bisherige Spielstand wird lesbar archiviert, ohne Ergebnisse in das neue Spiel zu mischen',()=>{
  const result=restoreLegacy(JSON.stringify({active:1,matches:[{rounds:2,order:'highest',players},{rounds:2,order:'lowest',players}]}));

@@ -11,9 +11,9 @@
  const complete=game=>game.players.length>0&&game.players.every(p=>p.scores.length===game.rounds&&p.scores.every(isScore));
  const total=player=>player.scores.reduce((sum,n)=>sum+(n??0),0);
  const calculation=player=>player.scores.map(n=>n<0?'('+number.format(n)+')':number.format(n)).join(' + ')+' = '+number.format(total(player))+' Punkte';
- function playOrder(players,round){
-  const shift=players.length?round%players.length:0;
-  return shift?[...players.slice(-shift),...players.slice(0,-shift)]:players.slice();
+ function nextGamePlayers(players,rounds){
+  const rotated=players.length>1?[players.at(-1),...players.slice(0,-1)]:players;
+  return rotated.map(({name})=>({name,scores:scoresOf(null,rounds)}));
  }
  function nextOpenRound(game){
   if(!game.players.length||game.players.some(p=>!isScore(p.scores[game.active])))return -1;
@@ -63,7 +63,7 @@
    return {name:player.name,scores:player.scores,sum,place};
   });
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,playOrder,nextOpenRound,calculation,isScore};
+ if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id),root=$('more-brezel');
  if(!root)return;
@@ -177,7 +177,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function renderScores(){
   scores.replaceChildren();
-  const ordered=playOrder(game.players,game.active),round=game.active;
+  const ordered=game.players,round=game.active;
   ordered.forEach((player,i)=>{
    const row=nodes('tr'),playerCell=nodes('th'),resultCell=nodes('td'),label=nodes('label'),input=nodes('input'),badge=nodes('td',String(i+1));
    playerCell.scope='row';
@@ -335,8 +335,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  });
  $('brezel-new-game').addEventListener('click',()=>{
   if(!game.started)return;
-  if(game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die Ergebnisse dieses Spiels löschen und neu beginnen? Die Spieler bleiben eingetragen.'))return;
-  game.players.forEach(p=>{p.scores.fill(null);});game.started=false;game.finished=false;game.active=0;setupStep(0);
+  if(game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die Ergebnisse dieses Spiels löschen und neu beginnen? Die Namen bleiben eingetragen; der letzte Spieler rückt nach vorne.'))return;
+  game.players=nextGamePlayers(game.players,game.rounds);game.started=false;game.finished=false;game.active=0;setupStep(0);
  });
  renderArchive();render();
 })(typeof window==='undefined'?globalThis:window);
