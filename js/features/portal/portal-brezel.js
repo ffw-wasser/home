@@ -159,13 +159,30 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    activeInput?.classList.remove('brezel-score-active');
    activeInput=input;replaceDigit=true;
    activeInput.classList.add('brezel-score-active');
+   $('brezel-keypad-player').textContent='Eingabe für '+scoreTargets.get(input).player.name+'.';
   }
   refreshKeyActions();
+ }
+ function revealScore(input){
+  if(!sheetScroll.clientWidth||sheetScroll.scrollWidth<=sheetScroll.clientWidth)return;
+  const viewport=sheetScroll.getBoundingClientRect();
+  const gutter=input.closest('tr').firstElementChild.getBoundingClientRect().right;
+  const left=Math.max(viewport.left+sheetScroll.clientLeft,gutter);
+  const right=viewport.left+sheetScroll.clientLeft+sheetScroll.clientWidth;
+  const field=input.getBoundingClientRect();
+  // Scroll only the sheet; browser focus scrolling can jump away from the keypad.
+  if(field.left<left||field.width>right-left)sheetScroll.scrollLeft+=field.left-left;
+  else if(field.right>right)sheetScroll.scrollLeft+=field.right-right;
+ }
+ function focusScoreInput(input){
+  selectInput(input);
+  revealScore(input);
+  input.focus({preventScroll:true});
  }
  function focusScore(){
   if(!game.started||game.finished)return;
   const inputs=scoreInputs(),input=inputs.find(field=>field.value==='')||inputs[0];
-  if(input){selectInput(input);input.focus();}
+  if(input)focusScoreInput(input);
  }
  function nextScoreInput(){
   const fields=scoreInputs(),i=fields.indexOf(activeInput);
@@ -179,7 +196,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function focusNextScore(){
   const next=nextScoreInput();
-  if(next){selectInput(next);next.focus();}
+  if(next)focusScoreInput(next);
   else if(!$('brezel-next-open').hidden)$('brezel-next-open').focus();
   else if(!$('brezel-finish').disabled)$('brezel-finish').focus();
  }

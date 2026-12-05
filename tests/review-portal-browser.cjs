@@ -143,6 +143,17 @@ await brezel.getByRole('button',{name:'Spiel abschließen'}).click();
 assert.equal(await planTable.isVisible(),false,'the ranking replaces the sheet only on finish');
 const summary=()=>brezel.locator('.brezel-rank-row').allTextContents();
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
+await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).click();
+await planTable.getByRole('button',{name:'Spielrunde 1 öffnen'}).click();
+await anna.click();
+await digit(8);
+assert.equal(await anna.inputValue(),'8','the first digit replaces the earlier result');
+await brezel.getByRole('button',{name:'Spiel abschließen'}).click();
+assert.deepEqual(await summary(),['1.Anna Beispiel31 Punkte','1.Ben Muster31 Punkte']);
+await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).click();
+await anna.click();await digit(2);await digit(0);
+await brezel.getByRole('button',{name:'Spiel abschließen'}).click();
+assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
 await brezel.getByText('Rechenweg',{exact:true}).nth(1).click();
 assert.equal(await brezel.getByText('20 + 23 = 43 Punkte',{exact:true}).isVisible(),true);
 await captureBrezel('h2o-brezel-ergebnis');
@@ -162,11 +173,37 @@ assert.equal(await brezel.getByRole('spinbutton',{name:'Anzahl der Spielrunden'}
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Ben Muster');
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 2'}).inputValue(),'Anna Beispiel');
+for(const name of ['Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']){
+ const add=brezel.locator('#brezel-name');
+ await add.fill(name);
+ await add.press('Enter');
+}
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 await brezel.getByRole('button',{name:'Spiel starten'}).click();
 assert.equal(await brezel.locator('#brezel-starter').innerText(),'Ben Muster beginnt.');
 assert.equal(await ben.inputValue(),'');
 assert.equal(await ben.evaluate(n=>n===document.activeElement),true);
+const keypadNext=keypad.getByRole('button',{name:'Weiter',exact:true});
+await keypadNext.scrollIntoViewIfNeeded();
+const keypadTop=await keypadNext.evaluate(n=>n.getBoundingClientRect().top);
+const sheetPosition=()=>page.evaluate(()=>{
+ const sheet=document.getElementById('brezel-sheet-scroll'),field=document.activeElement;
+ const frame=sheet.getBoundingClientRect(),box=field.getBoundingClientRect();
+ const stickyEnd=field.closest('tr').firstElementChild.getBoundingClientRect().right;
+ return {offset:sheet.scrollLeft,visible:box.left>=stickyEnd-1&&box.right<=frame.left+sheet.clientLeft+sheet.clientWidth+1};
+});
+for(const name of ['Anna Beispiel','Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']){
+ await keypadNext.click();
+ const focused=brezel.getByRole('textbox',{name:'Ergebnis für '+name});
+ assert.equal(await focused.evaluate(n=>n===document.activeElement),true);
+ assert.equal(await keypad.locator('#brezel-keypad-player').textContent(),'Eingabe für '+name+'.');
+ assert.equal((await sheetPosition()).visible,true,'the selected field is fully visible beside the sticky round number');
+ assert.equal(await keypadNext.evaluate(n=>n.getBoundingClientRect().top),keypadTop,'the keypad does not jump');
+}
+assert.ok((await sheetPosition()).offset>0,'the sheet scrolls horizontally in portrait');
+await keypadNext.click();
+assert.equal(await ben.evaluate(n=>n===document.activeElement),true,'Weiter wraps to the first open field');
+assert.equal((await sheetPosition()).visible,true,'wrapping reveals the first field again');
 await brezel.getByRole('button',{name:'Zurück zu Mehr'}).click();
 assert.equal(await nav.isVisible(),true);
 await page.evaluate(()=>{window.originalBrezelRole=H2OPortal.isFitnessTrainer;H2OPortal.isFitnessTrainer=()=>true;DeckelMobile.sync();});
