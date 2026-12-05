@@ -12,7 +12,7 @@
  let saved;try{saved=JSON.parse(sessionStore.getItem(stateKey)||'null');}catch{}
  const state=saved||{balance:450,credit:0,replies:{},entries:{},commands:{},deleted:false};
  function persist(){sessionStore.setItem(stateKey,JSON.stringify(state));}
- const memory=new Map(),brezelKey='h2o-brezel-sheet-v1';
+ const memory=new Map(),brezelKey='h2o-brezel-game-v2';
  const storage={
   getItem:k=>memory.get(String(k))??null,
   setItem(k,v){memory.set(String(k),String(v));if(k===brezelKey){state.brezel=String(v);persist();}},

@@ -42,6 +42,9 @@
 #portal-more-grid [data-portal-tile="more-breathing"] strong{word-break:normal;overflow-wrap:normal;hyphens:none}
 /* Keep these adjacent leisure tiles on the same row, even when a role hides an earlier tile. */
 #portal-more-grid > [data-portal-tile="more-bundesliga"]:not([hidden]):has(+ [data-portal-tile="more-brezel"]:not([hidden])) { grid-column: 1; }
+/* If the tile above the pair would be alone on the left, fill that row instead of leaving a hole. */
+#portal-more-grid > [data-portal-tile]:nth-child(odd of [data-portal-tile]:not([hidden]):not([data-audience-pending])):has(+ [data-portal-tile="more-bundesliga"]:not([hidden]) + [data-portal-tile="more-brezel"]:not([hidden])) { grid-column: 1 / -1; }
+#portal-more-grid [data-portal-tile="more-brezel"] strong { overflow-wrap: normal; word-break: normal; }
 @media(pointer:coarse) and (max-height:500px) and (orientation:landscape){.deckel-nav button{justify-content:center}}
 .deckel-nav button>strong{display:block;font-size:inherit;max-width:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
 [data-portal-tile],[data-portal-pinned]{--portal-symbol:#176eb1;--portal-symbol-active:#8bcfff}
@@ -882,13 +885,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   background: linear-gradient(110deg, #56152a, #842944);
   color: #fff;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .portal-agenda-featured .portal-agenda-summary {
-    background:
-      url("../../assets/portal/terminkarte-flammen.webp") right bottom / min(44%, 11rem) auto no-repeat,
-      linear-gradient(110deg, #56152a, #842944);
-  }
-}
 #portal-events .portal-agenda-featured .portal-agenda-toggle {
   border-color: rgb(255 255 255 / 27%);
   background: rgb(255 255 255 / 12%);
@@ -1042,7 +1038,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   border-radius: .9rem;
   background: var(--card, #fff);
 }
-#brezel-settings summary { cursor: pointer; min-height: 44px; align-content: center; }
 #more-brezel :is(form, #brezel-names li),
 #more-brezel .brezel-round-nav {
   display: grid;
@@ -1098,7 +1093,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 }
 #more-brezel .brezel-intro p { margin: .2rem 0 0; color: var(--muted); }
 #more-brezel .brezel-mark { display: grid; place-items: center; width: 42px; height: 42px; font-size: 1.65rem; }
-#brezel-settings > summary { font-weight: 700; }
 #brezel-ready, #brezel-correct { margin-top: .5rem !important; }
 #more-brezel :is(input, select) {
   border: 1px solid var(--line, #8194a4);
@@ -1110,7 +1104,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #brezel-players label { font-weight: 650; }
 #brezel-players input { font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-finish-area { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .55rem; }
-#brezel-finish-status { margin: 0 0 .45rem; }
+#brezel-progress { margin: 0 0 .45rem; }
 #more-brezel #brezel-finish { width: 100%; }
 #more-brezel #brezel-finish:disabled { background: var(--surface, #f1f3f5); color: var(--muted, #485463); opacity: 1; cursor: default; }
 #brezel-ranking { display: grid; gap: .45rem; margin-block: .6rem !important; }
@@ -1122,23 +1116,9 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #brezel-ranking details p { margin: .3rem 0; font-weight: 700; }
 #more-brezel .brezel-storage-note { margin: .75rem 0 .45rem; }
 
-#more-brezel .brezel-match-nav label,
 #more-brezel .brezel-order-label { display: block; font-weight: 700; margin-bottom: .2rem; }
-#brezel-add-match, #brezel-remove-match { margin-top: .5rem !important; }
-#brezel-entry-order { margin-bottom: 0; font-weight: 650; }
 #brezel-progress { margin-top: .15rem; }
 
-#brezel-plan > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
-#more-brezel #brezel-plan-form {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-#brezel-plan-form > :nth-child(n+3) { grid-column: 1 / -1; }
-#brezel-plan-form label { display: grid; gap: .15rem; }
-#brezel-plan-form p { margin: 0; }
-@media (max-width: 360px) {
-  #more-brezel #brezel-plan-form { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Festive backdrop scoped to the Brezelwürfeln page. Controls stay on solid cards. */
 body #deckel-main > #portal-page-more-brezel {
@@ -1190,7 +1170,6 @@ body #deckel-main > #portal-page-more-brezel {
 
 /* Portrait has a compact score sheet; landscape keeps the side-by-side layout. */
 #more-brezel .brezel-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; }
-#more-brezel .brezel-compact-toggle { display: none; }
 @media (orientation: landscape) {
   body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) {
     max-width: 1080px;
@@ -1209,25 +1188,13 @@ body #deckel-main > #portal-page-more-brezel {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
-  #more-brezel :is(#brezel-round, #brezel-match, #brezel-order, #brezel-plan-order) {
+  #more-brezel :is(#brezel-round, #brezel-order) {
     text-overflow: ellipsis;
     padding-inline: .35rem;
   }
 }
 
 @media (orientation: landscape) {
-  #more-brezel .brezel-extra-controls > details {
-    border-top: 1px solid var(--line);
-    margin-top: .35rem;
-  }
-  #more-brezel .brezel-extra-controls > details > summary {
-    cursor: pointer;
-    min-height: 44px;
-    align-content: center;
-    font-weight: 650;
-    overflow-wrap: anywhere;
-  }
-  #more-brezel .brezel-extra-controls #brezel-reset-menu > summary { color: var(--muted); }
   #more-brezel .brezel-intro {
     padding: .5rem .65rem;
     gap: .55rem;
@@ -1239,7 +1206,7 @@ body #deckel-main > #portal-page-more-brezel {
     gap: .5rem;
     align-items: center;
   }
-  #brezel-finish-status { margin: 0; }
+  #brezel-progress { margin: 0; }
 }
 @media (orientation: landscape) and (max-width: 610px) {
   #more-brezel .brezel-finish-area { grid-template-columns: minmax(0, 1fr); }
@@ -1258,8 +1225,6 @@ body #deckel-main > #portal-page-more-brezel {
 }
 #more-brezel #brezel-new-game { margin-top: .5rem; }
 
-#more-brezel.is-setup :is(#brezel-plan, #brezel-roster) { border: 0; margin: 0; }
-#more-brezel.is-setup :is(#brezel-plan, #brezel-roster) > summary { display: none; }
 #brezel-before-start .brezel-setup-progress { margin: 0 0 .45rem; color: var(--muted); font-weight: 700; }
 #brezel-setup-review { padding-top: .35rem; border-top: 1px solid var(--line); }
 #brezel-setup-review h4 { margin: .5rem 0 .1rem; }
@@ -1289,15 +1254,12 @@ body #deckel-main > #portal-page-more-brezel {
   background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
   background-size: 5px 5px;
 }
-#more-brezel :is(#brezel-round, #brezel-match, #brezel-order, #brezel-plan-order) { padding-inline-end: 20px; }
+#more-brezel :is(#brezel-round, #brezel-order) { padding-inline-end: 20px; }
 #more-brezel .brezel-round-nav { grid-template-columns: 44px minmax(0, 1fr) 44px; }
 #more-brezel .brezel-mark { font-size: min(1.65rem, 32px); }
 #more-brezel details:not([open]) > :not(summary) { display: none; }
 @media (forced-colors: active) {
   #more-brezel select { appearance: auto; padding-inline-end: 0; background-image: none; }
-}
-@media (orientation: landscape) and (max-width: 610px) {
-  #more-brezel #brezel-plan-form { grid-template-columns: minmax(0, 1fr); }
 }
 
 #more-brezel .brezel-setup-actions:not([hidden]) {
@@ -1312,34 +1274,22 @@ body #deckel-main > #portal-page-more-brezel {
   #more-brezel .brezel-intro { display: none; }
   #more-brezel .brezel-workspace :is(.brezel-sidebar, .brezel-play) { min-width: 0; }
   #more-brezel .brezel-panel { margin-block: 0 .45rem; }
-  #more-brezel:not(.is-setup) .brezel-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, .7fr);
-    gap: .5rem;
-    align-items: end;
-    margin-bottom: 0;
-  }
-  #more-brezel:not(.is-setup) .brezel-compact-toggle {
-    display: block;
-    width: auto;
-    max-width: 9.5em;
-    font-size: .88em;
-  }
-  #more-brezel .brezel-match-nav label { font-size: .85em; }
-  #more-brezel .brezel-extra-controls { grid-column: 1 / -1; min-width: 0; }
-  #more-brezel:not(.is-setup) .brezel-extra-controls[data-open="false"] { display: none; }
-  #more-brezel .brezel-extra-controls > details {
-    border-top: 1px solid var(--line);
-    padding-block: .15rem;
-    overflow-wrap: anywhere;
-  }
-  #more-brezel .brezel-extra-controls > details > summary {
-    cursor: pointer;
-    min-height: 44px;
-    align-content: center;
-    font-weight: 650;
-  }
   #more-brezel.is-setup .brezel-play { order: -1; }
   #more-brezel.is-setup .brezel-sidebar:has(> #brezel-controls[hidden]) { display: none; }
   #more-brezel .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; }
 }
+
+#more-brezel .brezel-game-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem; margin-bottom: .45rem; }
+#more-brezel .brezel-game-bar button { width: auto; margin: 0 !important; }
+#more-brezel .brezel-valuation {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem;
+  margin: 0;
+}
+#more-brezel .brezel-valuation label { margin: 0; font-size: .9em; }
+
+body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+#brezel-entry-title { margin: 0 0 .45rem; }
+#brezel-archive { overflow-wrap: anywhere; }
+#brezel-archive > summary { cursor: pointer; min-height: 44px; align-content: center; }
+
+#brezel-count-field { display: grid; gap: .3rem; padding-bottom: .35rem; }
