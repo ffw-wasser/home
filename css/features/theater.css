@@ -331,3 +331,11 @@
 @media(prefers-reduced-motion:reduce){.brezel-house-fireworks{display:none}}
 
 .brezel-house-card-title .brezel-house-set-progress{padding:.2em .55em;border-radius:.65em;background:#d8e8f4;color:#193450;font-weight:700}
+
+.brezel-house-live{border:1px solid #b5d3e2;border-radius:12px;margin:10px;padding:.6rem;background:#eaf6fb;min-width:0}
+.brezel-house-live h4,.brezel-house-finished-title{margin:0 0 .25rem;font-size:1rem}
+.brezel-house-live .brezel-house-ranking th,.brezel-house-live .brezel-house-ranking td{padding:.32rem .25rem}
+.brezel-house-live .brezel-house-ranking :is(th,td):first-child{width:auto;text-align:start;white-space:normal}
+.brezel-house-finished-title{padding:0 10px}
+.brezel-house-live .brezel-house-ranking :is(th,td):not(:first-child){text-align:end}
+.brezel-house-live .brezel-house-caption{margin:.15rem 0 .35rem}

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Die Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
@@ -117,4 +117,11 @@ test('Später Einstieg zählt verpasste Runden mit null, aber nicht als gespielt
 test('Feuerwerk nutzt genau den Zielwert für die Wertung des laufenden Satzes',()=>{
  assert.equal(celebrationPoints('highest'),300);
  assert.equal(celebrationPoints('lowest'),6);
+});
+
+test('Live-Zwischenstand enthält nur bestätigte Zahlen und keine Platzhalter oder Einzelwürfe',()=>{
+ const game=make({finished:false,players:[{name:'Anna',scores:[7,40]},{name:'Ben',scores:[0,5],missed:[0]},{name:'Clara',scores:[null,null]}]});
+ assert.deepEqual(liveSetSnapshot(game,{playerIndex:0,round:1,before:3,missed:false}),{setIndex:1,rounds:2,order:'highest',rows:[{name:'Anna',points:10,entered:2},{name:'Ben',points:5,entered:1}]});
+ assert.deepEqual(liveSetSnapshot(game,{playerIndex:0,round:1,before:null,missed:false}).rows[0],{name:'Anna',points:7,entered:1});
+ assert.equal(liveSetSnapshot(make()),null);
 });
