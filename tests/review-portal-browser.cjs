@@ -65,9 +65,9 @@ for(const name of ['Anna Beispiel','Ben Muster']){
 }
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/2 Spielrunden · Kleinste Gesamtsumme gewinnt/);
-async function captureBrezel(name,target=brezel){
+async function captureBrezel(name,target=brezel,viewport={width:1100,height:900}){
  if(process.env.CAPTURE_BREZEL_HELP!=='1')return;
- await page.setViewportSize({width:1100,height:900});
+ const previous=page.viewportSize();await page.setViewportSize(viewport);
  await page.evaluate(()=>{document.activeElement?.blur();document.getElementById('deckel-main').scrollTop=0;document.getElementById('review-banner').hidden=true;});
  const file=path.join(root,'assets/help/guide',name+'.jpg');
  await target.screenshot({path:file,quality:83,animations:'disabled'});
@@ -77,11 +77,11 @@ async function captureBrezel(name,target=brezel){
  let cursor=2;while(jpg[cursor+1]!==0xc0&&jpg[cursor+1]!==0xc2)cursor+=2+jpg.readUInt16BE(cursor+2);
  sizes[name]={width:jpg.readUInt16BE(cursor+7),height:jpg.readUInt16BE(cursor+5)};
  fs.writeFileSync(sizesFile,JSON.stringify(sizes,null,2)+'\n');
- await page.setViewportSize(landscape);
+ await page.setViewportSize(previous);
 }
 await captureBrezel('h2o-brezel-einrichtung');
 await brezel.getByRole('button',{name:'Spiel starten'}).click();
-const restart=brezel.getByRole('button',{name:'Neues Spiel beginnen'});
+const restart=brezel.locator('#brezel-new-game');
 assert.equal(await restart.isVisible(),true);
 assert.equal(await rule.inputValue(),'lowest');
 assert.equal(await brezel.getByRole('heading',{name:'Rangliste'}).isVisible(),false);
@@ -105,13 +105,12 @@ assert.equal(await brezel.getByRole('button',{name:'Zu Runde 2'}).isVisible(),tr
 assert.equal(await planTable.locator('tbody tr').first().locator('.brezel-plan-check').isVisible(),true);
 assert.equal(await planTable.locator('tbody tr').last().locator('.brezel-plan-check').isVisible(),false);
 assert.equal(await planTable.locator('thead th').first().evaluate(n=>getComputedStyle(n).position),'sticky');
-await captureBrezel('h2o-brezel-spielplan',planTable);
 await captureBrezel('h2o-brezel');
 await planTable.getByRole('button',{name:'Spielrunde 2 öffnen'}).click();
 assert.equal(await planTable.isVisible(),true);
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 2 von 2');
 assert.equal(await anna.evaluate(n=>n===document.activeElement),true,'jumping to a round focuses its first empty score');
-assert.deepEqual(await planTable.locator('tbody tr').first().locator('td').allTextContents(),['20','0']);
+assert.deepEqual(await planTable.locator('tbody tr').first().locator('td').allInnerTexts(),['20','0']);
 await brezel.getByRole('button',{name:'Vorherige Spielrunde'}).click();
 await brezel.getByRole('button',{name:'Zu Runde 2'}).click();
 assert.equal(await anna.evaluate(n=>n===document.activeElement),true,'next focuses an input, not a picker');
@@ -154,7 +153,8 @@ await brezel.getByRole('button',{name:'Auswerten'}).click();
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
 await brezel.getByText('Rechenweg',{exact:true}).nth(1).click();
 assert.equal(await brezel.getByText('20 + 23 = 43 Punkte',{exact:true}).isVisible(),true);
-await captureBrezel('h2o-brezel-ergebnis');
+assert.ok(await brezel.locator('#brezel-final').evaluate(n=>n.getBoundingClientRect().top<document.getElementById('brezel-controls').getBoundingClientRect().top),'the result is above settings in portrait');
+await captureBrezel('h2o-brezel-ergebnis',brezel,portrait);
 page.once('dialog',dialog=>dialog.dismiss());await rule.selectOption('highest');
 assert.equal(await rule.inputValue(),'lowest');
 page.once('dialog',dialog=>dialog.accept());await rule.selectOption('highest');
@@ -165,6 +165,7 @@ await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click()
 assert.deepEqual(await summary(),['1.Anna Beispiel43 Punkte','2.Ben Muster31 Punkte']);
 const finishedGame=await page.evaluate(()=>localStorage.getItem('h2o-brezel-game-v2'));
 const replay=brezel.getByRole('button',{name:'Noch eine Partie'});
+assert.equal(await restart.textContent(),'Neu einrichten','a different setup is distinct from an immediate replay');
 page.once('dialog',dialog=>dialog.dismiss());await replay.click();
 assert.deepEqual(await summary(),['1.Anna Beispiel43 Punkte','2.Ben Muster31 Punkte']);
 page.once('dialog',dialog=>dialog.accept());await replay.click();
@@ -208,18 +209,18 @@ const keypadTop=await keypadNext.evaluate(n=>n.getBoundingClientRect().top);
 const sheetPosition=()=>page.evaluate(()=>{
  const sheet=document.getElementById('brezel-sheet-scroll'),field=document.activeElement;
  const frame=sheet.getBoundingClientRect(),box=field.getBoundingClientRect();
- const stickyEnd=field.closest('tr').firstElementChild.getBoundingClientRect().right;
- return {offset:sheet.scrollLeft,visible:box.left>=stickyEnd-1&&box.right<=frame.left+sheet.clientLeft+sheet.clientWidth+1};
+ return {offset:sheet.scrollLeft,overflow:sheet.scrollWidth-sheet.clientWidth,visible:box.left>=frame.left-1&&box.right<=frame.left+sheet.clientLeft+sheet.clientWidth+1&&box.top>=frame.top-1&&box.bottom<=frame.top+sheet.clientTop+sheet.clientHeight+1};
 });
 for(const name of ['Anna Beispiel','Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']){
  await keypadNext.click();
  const focused=brezel.getByRole('textbox',{name:'Ergebnis für '+name});
  assert.equal(await focused.evaluate(n=>n===document.activeElement),true);
  assert.equal(await keypad.locator('#brezel-keypad-player').textContent(),'Eingabe für '+name+'.');
- assert.equal((await sheetPosition()).visible,true,'the selected field is fully visible beside the sticky round number');
+ assert.equal((await sheetPosition()).visible,true,'the selected field is fully visible in the vertical sheet');
  assert.equal(await keypadNext.evaluate(n=>n.getBoundingClientRect().top),keypadTop,'the keypad does not jump');
 }
-assert.ok((await sheetPosition()).offset>0,'the sheet scrolls horizontally in portrait');
+assert.equal((await sheetPosition()).offset,0,'the sheet does not scroll sideways in portrait');
+assert.ok((await sheetPosition()).overflow<=1,'all columns wrap instead of overflowing');
 await keypadNext.click();
 assert.equal(await ben.evaluate(n=>n===document.activeElement),true,'Weiter wraps to the first open field');
 assert.equal((await sheetPosition()).visible,true,'wrapping reveals the first field again');
@@ -232,6 +233,16 @@ await digit(6);
 await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 2 von 2','the same control starts the open round');
 assert.equal(await ben.evaluate(n=>n===document.activeElement),true);
+assert.equal((await sheetPosition()).visible,true);
+assert.ok(await planTable.locator('tbody tr').last().evaluate(row=>Math.abs(row.getBoundingClientRect().top-document.getElementById('brezel-sheet-scroll').getBoundingClientRect().top)<2),'the last round opens flush with the top, without a clipped previous row');
+assert.equal(await planTable.locator('tbody tr').count(),2,'all rounds remain on the sheet');
+assert.deepEqual(await planTable.locator('tbody tr').first().locator('.brezel-cell-name').allTextContents(),['Ben Muster','Anna Beispiel','Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']);
+await captureBrezel('h2o-brezel-spielplan',brezel,portrait);
+await page.setViewportSize({width:320,height:680});
+await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+assert.ok(await page.locator('#brezel-sheet-scroll').evaluate(n=>n.scrollWidth-n.clientWidth<=1),'narrowest display still does not overflow at doubled text size');
+await page.evaluate(()=>document.documentElement.style.fontSize='');
+await page.setViewportSize(portrait);
 await brezel.getByRole('button',{name:'Zurück zu Mehr'}).click();
 assert.equal(await page.locator('body > .deckel-header').isVisible(),true,'the portal header is restored when leaving the game');
 assert.equal(await nav.isVisible(),true);

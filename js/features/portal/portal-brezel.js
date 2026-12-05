@@ -91,14 +91,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  function method(){return (game.order==='lowest'?'Kleinste':'Höchste')+' Gesamtsumme gewinnt.';}
  function progress(){
   const filled=game.players.filter(p=>isScore(p.scores[game.active])).length;
-  const missing=game.players.length-filled;
-  const entered=game.players.reduce((sum,p)=>sum+p.scores.filter(isScore).length,0);
-  const limit=game.rounds*game.players.length;
-  const allDone=complete(game),progress=$('brezel-progress');
-  const hint=missing
-   ?(missing===1?'In dieser Runde fehlt noch 1 Ergebnis.':'In dieser Runde fehlen noch '+missing+' Ergebnisse.')
-   :allDone?'Alle Runden sind vollständig.':'Diese Runde ist vollständig.';
-  const caption=hint+' '+entered+' von '+limit+' insgesamt.';
+  const progress=$('brezel-progress');
+  const caption=filled===game.players.length?'✓ Runde vollständig':filled+' von '+game.players.length+' Ergebnissen in dieser Runde';
   if(progress.textContent!==caption)progress.textContent=caption;
  }
  function renderRounds(){
@@ -114,16 +108,24 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   row.querySelector('button').setAttribute('aria-description',complete?'Vollständig eingetragen':'Noch offen');
  }
  function makeRoundRow(round){
-  const row=nodes('tr'),label=nodes('th'),button=nodes('button',String(round+1)),check=nodes('span','✓');
+  const row=nodes('tr'),label=nodes('th'),button=nodes('button'),check=nodes('span','✓');
   const current=round===game.active;
+  row.setAttribute('role','row');label.setAttribute('role','rowheader');
   label.scope='row';row.id='brezel-plan-round-'+round;
   button.type='button';button.className='secondary';button.setAttribute('aria-label','Spielrunde '+(round+1)+' öffnen');
   if(current){button.setAttribute('aria-current','true');row.className='brezel-plan-current';}
   button.addEventListener('click',()=>selectRound(round));
   check.className='brezel-plan-check';check.setAttribute('aria-hidden','true');
-  label.append(button,check);row.append(label);
+  const roundName=nodes('span','Runde '+(round+1));
+  roundName.className='brezel-compact-label';roundName.setAttribute('aria-hidden','true');
+  const roundNumber=nodes('span',String(round+1));
+  roundNumber.className='brezel-wide-label';roundNumber.setAttribute('aria-hidden','true');
+  button.append(roundNumber,roundName);label.append(button,check);row.append(label);
   game.players.forEach((player,i)=>{
-   const cell=nodes('td');
+   const cell=nodes('td'),name=nodes('span',player.name);
+   cell.setAttribute('role','cell');
+   name.className='brezel-compact-label brezel-cell-name';name.setAttribute('aria-hidden','true');
+   cell.append(name);
    if(current)cell.append(makeScoreInput(player,i,round,row));
    else{
     const open=nodes('button',markScore(player.scores[round]));
@@ -136,18 +138,28 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   updateRoundStatus(row,round);
   return row;
  }
+ const compactSheet=()=>g.getComputedStyle(sheetHead).display==='none';
  function revealRound(){
   const row=$('brezel-plan-round-'+game.active);if(!row)return;
   const viewport=sheetScroll.getBoundingClientRect(),bounds=row.getBoundingClientRect();
+  if(compactSheet()){
+   const destination=Math.max(0,sheetScroll.scrollTop+bounds.top-viewport.top-sheetScroll.clientTop);
+   // Leave enough tail space to align the last round, rather than clipping the previous one.
+   const tail=parseFloat(g.getComputedStyle(sheetScroll).paddingBottom)||0;
+   const content=sheetScroll.scrollHeight-tail;
+   sheetScroll.style.setProperty('--brezel-end-space',Math.max(0,Math.ceil(destination+sheetScroll.clientHeight-content))+'px');
+   sheetScroll.scrollTop=destination;
+   return;
+  }
   const headerBottom=sheetHead.getBoundingClientRect().bottom;
   if(bounds.top<headerBottom)sheetScroll.scrollTop-=headerBottom-bounds.top;
   else if(bounds.bottom>viewport.bottom)sheetScroll.scrollTop+=bounds.bottom-viewport.bottom;
  }
  function renderSheet(){
   const headings=nodes('tr'),roundHeading=nodes('th','Runde');roundHeading.scope='col';
-  headings.append(roundHeading);
+  headings.setAttribute('role','row');roundHeading.setAttribute('role','columnheader');headings.append(roundHeading);
   for(const player of game.players){
-   const heading=nodes('th',player.name);heading.scope='col';headings.append(heading);
+   const heading=nodes('th',player.name);heading.scope='col';heading.setAttribute('role','columnheader');headings.append(heading);
   }
   sheetHead.replaceChildren(headings);
   scores.replaceChildren(...Array.from({length:game.rounds},(_,i)=>makeRoundRow(i)));
@@ -165,8 +177,15 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   refreshKeyActions();
  }
  function revealScore(input){
-  if(!sheetScroll.clientWidth||sheetScroll.scrollWidth<=sheetScroll.clientWidth)return;
+  if(!sheetScroll.clientWidth)return;
   const viewport=sheetScroll.getBoundingClientRect();
+  if(compactSheet()){
+   const field=input.getBoundingClientRect(),card=input.parentElement.getBoundingClientRect();
+   if(card.top<viewport.top)sheetScroll.scrollTop+=card.top-viewport.top;
+   else if(field.bottom>viewport.bottom)sheetScroll.scrollTop+=field.bottom-viewport.bottom;
+   return;
+  }
+  if(sheetScroll.scrollWidth<=sheetScroll.clientWidth)return;
   const gutter=input.closest('tr').firstElementChild.getBoundingClientRect().right;
   const left=Math.max(viewport.left+sheetScroll.clientLeft,gutter);
   const right=viewport.left+sheetScroll.clientLeft+sheetScroll.clientWidth;
@@ -322,6 +341,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   const started=game.started,step=game.step;
   root.classList.toggle('is-setup',!started);
   root.classList.toggle('is-playing',started&&!game.finished);
+  root.classList.toggle('is-finished',game.finished);
   orderSelect.value=game.order;
   $('brezel-controls').hidden=!started&&step===2;
   $('brezel-valuation').hidden=!started&&step!==0;
@@ -331,6 +351,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   $('brezel-before-start').hidden=started;
   $('brezel-setup-actions').hidden=started;
   $('brezel-new-game').hidden=!started;
+  $('brezel-new-game').textContent=game.finished?'Neu einrichten':'Neues Spiel beginnen';
   $('brezel-entry').hidden=!started||game.finished;
   $('brezel-final').hidden=!game.finished;
   if(!started||game.finished){sheetHead.replaceChildren();scores.replaceChildren();}
