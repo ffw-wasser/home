@@ -306,5 +306,17 @@
   "h2o-termin-rueckmeldung": {
     "width": 354,
     "height": 237
+  },
+  "h2o-brezel": {
+    "width": 1026,
+    "height": 560
+  },
+  "h2o-brezel-ergebnis": {
+    "width": 1026,
+    "height": 668
+  },
+  "h2o-brezel-einrichtung": {
+    "width": 1026,
+    "height": 511
   }
 }
