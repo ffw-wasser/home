@@ -1293,3 +1293,45 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #brezel-archive > summary { cursor: pointer; min-height: 44px; align-content: center; }
 
 #brezel-count-field { display: grid; gap: .3rem; padding-bottom: .35rem; }
+
+/* A lined paper score sheet on the existing winter backdrop. */
+#portal-more-grid [data-portal-tile="more-brezel"] > strong > span { display: block; }
+#more-brezel .brezel-paper {
+  border-inline-start: 3px solid #d3978d;
+  border-radius: .45rem;
+  background: #fffdf6;
+  color: #233039;
+}
+#more-brezel .brezel-paper .note { color: #465761; }
+#more-brezel .brezel-paper-kicker {
+  margin: 0 0 .4rem; color: #713343; font-size: .79em; font-weight: 750;
+}
+#more-brezel #brezel-round {
+  min-width: 0; margin: 0; padding: .35rem .2rem; text-align: center;
+  font-weight: 750; overflow-wrap: anywhere;
+}
+#brezel-round:focus-visible { outline: 2px solid #16639c; outline-offset: 1px; border-radius: .25rem; }
+#more-brezel .brezel-score-table,
+#more-brezel #brezel-paper-overview { width: 100%; border-collapse: collapse; }
+#more-brezel .brezel-score-table { table-layout: fixed; }
+.brezel-score-number { width: 2.45em; }
+.brezel-score-result { width: 36%; }
+#more-brezel :is(.brezel-score-table, #brezel-paper-overview) :is(td,th) {
+  border-bottom: 1px solid #c1cbd0; padding: .42rem .25rem; overflow-wrap: anywhere;
+}
+#more-brezel :is(.brezel-score-table, #brezel-paper-overview) thead th {
+  text-align: start; color: #425765; background: #f0eee3; font-size: .84em;
+}
+#brezel-players th { font-weight: 650; text-align: start; }
+#brezel-players label { display: block; }
+#brezel-players td.brezel-turn-number { display: table-cell; background: none; text-align: center; }
+#brezel-paper-plan > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 750; }
+#brezel-paper-plan .brezel-plan-scroll { overflow: auto; max-height: 50vh; }
+#brezel-paper-overview th[scope="col"]:not(:first-child) { min-width: 6rem; }
+#brezel-paper-overview td { font-variant-numeric: tabular-nums; }
+#brezel-paper-overview th[scope="row"] { text-align: start; }
+#brezel-paper-overview .brezel-plan-current { background: #e8f0f3; }
+#more-brezel.is-setup #brezel-roster li { border-bottom: 1px solid #c1cbd0; padding-bottom: .35rem; }
+@media (forced-colors: active) {
+  #more-brezel .brezel-paper { background: Canvas; color: CanvasText; border-color: CanvasText; }
+}

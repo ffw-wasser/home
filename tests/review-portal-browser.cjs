@@ -34,6 +34,10 @@ async function assertLeisurePair(){
  assert.equal(blank,false,'an orphan tile fills its row instead of leaving a gap');
 }
 await assertLeisurePair();
+const brezelTitle=page.locator('#portal-more-grid [data-portal-tile="more-brezel"] strong > span');
+assert.deepEqual(await brezelTitle.allTextContents(),['Brezel','Würfeln']);
+const titleRows=await brezelTitle.evaluateAll(lines=>lines.map(line=>line.getBoundingClientRect().top));
+assert.ok(titleRows[1]>titleRows[0],'the tile label uses two distinct lines');
 await page.locator('#portal-more-breathing-tile').evaluate(n=>n.hidden=true);
 await assertLeisurePair();
 await page.locator('#portal-more-breathing-tile').evaluate(n=>n.hidden=false);
@@ -61,12 +65,12 @@ for(const name of ['Anna Beispiel','Ben Muster']){
 }
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/2 Spielrunden · Kleinste Gesamtsumme gewinnt/);
-async function captureBrezel(name){
+async function captureBrezel(name,target=brezel){
  if(process.env.CAPTURE_BREZEL_HELP!=='1')return;
  await page.setViewportSize({width:1060,height:800});
  await page.evaluate(()=>{document.activeElement?.blur();document.getElementById('deckel-main').scrollTop=0;});
  const file=path.join(root,'assets/help/guide',name+'.jpg');
- await brezel.screenshot({path:file,quality:83,animations:'disabled'});
+ await target.screenshot({path:file,quality:83,animations:'disabled'});
  const sizesFile=path.join(root,'assets/help/guide/screens.json'),sizes=JSON.parse(fs.readFileSync(sizesFile,'utf8'));
  const jpg=fs.readFileSync(file);
  let cursor=2;while(jpg[cursor+1]!==0xc0&&jpg[cursor+1]!==0xc2)cursor+=2+jpg.readUInt16BE(cursor+2);
@@ -83,8 +87,23 @@ assert.equal(await brezel.getByRole('heading',{name:'Rangliste'}).isVisible(),fa
 const anna=brezel.getByRole('spinbutton',{name:'Ergebnis für Anna Beispiel'}),ben=brezel.getByRole('spinbutton',{name:'Ergebnis für Ben Muster'});
 await anna.fill('20');await ben.fill('0');
 assert.equal(await brezel.getByRole('button',{name:'Spiel abschließen'}).isEnabled(),false);
+assert.deepEqual(await brezel.locator('.brezel-score-table thead th').allTextContents(),['Nr.','Spieler','Ergebnis']);
+const plan=brezel.locator('#brezel-paper-plan'),planTable=brezel.getByRole('table',{name:'Spielplan mit Ergebnissen'});
+await plan.locator('summary').click();
+await planTable.locator('tbody tr').first().waitFor();
+assert.deepEqual(await planTable.locator('thead th').allTextContents(),['Runde','Anna Beispiel','Ben Muster']);
+assert.deepEqual(await planTable.locator('tbody tr').first().locator('td').allTextContents(),['20','0']);
+await captureBrezel('h2o-brezel-spielplan',plan);
+await plan.locator('summary').click();
 await captureBrezel('h2o-brezel');
+await plan.locator('summary').click();
+await planTable.getByRole('button',{name:'Spielrunde 2 öffnen'}).click();
+assert.equal(await plan.evaluate(n=>n.open),false);
+assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 2 von 2');
+assert.equal(await brezel.locator('#brezel-round').evaluate(n=>n===document.activeElement&&n.tagName!=='SELECT'),true);
+await brezel.getByRole('button',{name:'Vorherige Spielrunde'}).click();
 await brezel.getByRole('button',{name:'Zur offenen Spielrunde 2'}).click();
+assert.equal(await brezel.locator('#brezel-round').evaluate(n=>n===document.activeElement&&n.tagName!=='SELECT'),true);
 assert.equal(await brezel.locator('#brezel-starter').innerText(),'Ben Muster beginnt.');
 assert.equal(await rule.inputValue(),'lowest','one rule applies to every round');
 await anna.fill('23');await anna.fill('23.5');
@@ -94,6 +113,10 @@ await ben.fill('31');
 await page.setViewportSize({width:320,height:640});
 await page.evaluate(()=>document.documentElement.style.fontSize='200%');
 assert.equal(await brezel.evaluate(n=>n.scrollWidth>n.clientWidth+1),false);
+await plan.locator('summary').click();
+await planTable.locator('tbody tr').first().waitFor();
+assert.equal(await brezel.evaluate(n=>n.scrollWidth>n.clientWidth+1),false,'the wide plan scrolls within the page');
+await plan.locator('summary').click();
 assert.equal(await anna.inputValue(),'23');
 assert.equal(await nav.isVisible(),false);
 await page.evaluate(()=>document.documentElement.style.fontSize='');
