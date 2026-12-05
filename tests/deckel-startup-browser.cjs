@@ -20,18 +20,40 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  const f=await fixture(),person=f.people[0],token='z'.repeat(43),expiresAt=Date.now()+86400000;
  f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(createHash('sha256').update('portal-session:'+token).digest('base64url'),person.alias,person.revision,'fixture-'+person.alias,Date.now(),expiresAt);
  const signed=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});signed.on('pageerror',e=>errors.push(e.message));await signed.addInitScript(identity=>localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(identity)),{scope:'portal',token,alias:person.alias,revision:person.revision,expiresAt});
- let snapshot=gate(),snapshotStarted=gate(),calendar=gate(),calendarStarted=gate(),evidence=gate(),calendarRequests=0,offline=false;
+ let snapshot=gate(),snapshotStarted=gate(),calendar=gate(),calendarStarted=gate(),evidence=gate(),calendarRequests=0,snapshotRequests=0,snapshotFail=true,offline=false;
  await signed.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(u.hostname.endsWith('workers.dev')){
-  if(offline)return route.abort();if(u.pathname==='/central/snapshot'){snapshotStarted.release();await snapshot.promise;}if(u.pathname==='/portal/list'){calendarRequests++;calendarStarted.release();await calendar.promise;}if(u.pathname==='/portal/evidence')await evidence.promise;
+  if(offline)return route.abort();if(u.pathname==='/central/snapshot'){snapshotRequests++;snapshotStarted.release();await snapshot.promise;if(snapshotFail)return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':new URL(base).origin},json:{error:'Kontodienst im Test nicht verfügbar.'}});}if(u.pathname==='/portal/list'){calendarRequests++;calendarStarted.release();await calendar.promise;}if(u.pathname==='/portal/evidence')await evidence.promise;
   const response=await f.c.worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),...(req.method()==='POST'?{body:req.postData()}: {})}),f.env);return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
  }return local(route);});
- await signed.goto(base+'deckel.html');await wait(snapshotStarted.promise);assert.match(await signed.locator('#h2oStartupStatus').textContent(),/Portal wird vorbereitet/);assert.equal(await signed.locator('#deckel-main').evaluate(e=>e.inert),true);
- await signed.locator('#h2oStartup').waitFor({state:'hidden',timeout:7000});assert.equal(await signed.locator('#deckel-main').evaluate(e=>e.inert),false,'stalled snapshot cannot keep the start screen locked');assert.equal(await signed.locator('#account').evaluate(e=>e.hidden),true,'no account data before verified snapshot');assert.equal(await signed.locator('#deckel-nav').isVisible(),false);assert.equal(await signed.evaluate(()=>H2OPortal.hasAccess()),false,'splash timeout does not grant portal access');
- snapshot.release();await signed.waitForFunction(()=>document.querySelector('#account')?.hidden===false);await wait(calendarStarted.promise);assert.ok(calendarRequests>0);assert.equal(await signed.locator('#h2oStartup').isVisible(),false,'late response does not reopen start screen');
- calendar.release();await signed.locator('.portal-agenda-summary').first().waitFor({state:'visible'});assert.equal(await signed.locator('#deckel-nav').isVisible(),true);assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');assert.equal(await signed.locator('#deckel-main').evaluate(e=>e.inert),false);evidence.release();
+ await signed.goto(base+'deckel.html');
+ await wait(snapshotStarted.promise);await wait(calendarStarted.promise);
+ assert.equal(await signed.locator('#deckel-main').evaluate(e=>e.inert),true);
+ assert.equal(await signed.locator('[data-portal-tile="account"]').isVisible(),false,'the Deckel tile stays hidden until the calendar verifies the role');
+ calendar.release();
+ await signed.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+ await signed.locator('#h2oStartup').waitFor({state:'hidden',timeout:7000});
+ assert.equal(await signed.locator('#deckel-main').evaluate(e=>e.inert),false,'stalled snapshot cannot keep the start screen locked');
+ assert.equal(await signed.locator('#deckel-nav').isVisible(),true,'menu works without the balance');
+ assert.equal(await signed.locator('#account').evaluate(e=>e.hidden),true,'no balance data before verified snapshot');
+ assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
+ snapshot.release(); // A 503 is local to the Deckel, not a calendar failure.
+ await signed.locator('#portal-page-deckel').getByText('Kontodienst im Test nicht verfügbar.').waitFor({state:'attached'});
+ assert.equal(await signed.locator('.portal-agenda-summary').first().isVisible(),true);
+ assert.equal(await signed.locator('#status').textContent(),'','no Deckel error in the shared login area');
+ await signed.evaluate(()=>DeckelMobile.jump('account'));
+ await signed.locator('#deckel-account-retry').waitFor({state:'visible'});
+ assert.match(await signed.locator('#deckel-account-status').textContent(),/Kontodienst im Test nicht verfügbar/);
+ assert.equal(snapshotRequests,1);
+ snapshotFail=false;
+ await signed.locator('#deckel-account-retry').click();
+ await signed.locator('#portal-page-deckel #balance').waitFor({state:'visible'});
+ assert.equal(snapshotRequests,2);
+ assert.equal(calendarRequests,1,'retry loads only the Deckel; held evidence does not block the recovered balance');
+ assert.equal(await signed.locator('#deckel-account-retry').isVisible(),false);
+ evidence.release();
  await signed.evaluate(()=>DeckelMobile.jump('account'));calendar=gate();calendarStarted=gate();const refresh=signed.evaluate(()=>DeckelReload({checkUpdate:false}));await wait(calendarStarted.promise);assert.equal(await signed.locator('#h2oStartup').isVisible(),false,'ordinary refresh does not cover the app');calendar.release();await refresh;
  await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});assert.equal(await signed.locator('#h2oStartup').isVisible(),true,'background privacy reset is covered');assert.equal(await signed.locator('#deckel-main').evaluate(e=>e.inert),true);assert.equal(await signed.locator('#account').evaluate(e=>e.hidden),true,'existing privacy clearing is preserved');await signed.locator('#h2oStartup').waitFor({state:'hidden',timeout:7000});assert.equal(await signed.locator('#account').evaluate(e=>e.hidden),true,'deadline does not reveal cleared private account');assert.equal(await signed.evaluate(()=>H2OPortal.hasAccess()),false,'background deadline does not restore access');
- calendar=gate();calendarStarted=gate();await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await signed.waitForFunction(()=>document.querySelector('#account')?.hidden===false);await wait(calendarStarted.promise);assert.equal(await signed.locator('#h2oStartup').isVisible(),true);await signed.evaluate(()=>{
+ calendar=gate();calendarStarted=gate();await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await wait(calendarStarted.promise);assert.equal(await signed.locator('#h2oStartup').isVisible(),true);await signed.evaluate(()=>{
   const spacer=document.createElement('div');
   spacer.id='qa-start-scroll-spacer';spacer.style.height='1200px';
   const main=document.getElementById('deckel-main');

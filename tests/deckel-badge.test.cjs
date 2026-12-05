@@ -22,14 +22,15 @@ test('Fehlende Badge-API verhindert die Portal-Erinnerung nicht',async()=>{
   await f.dispatch('notificationclick',{notification:{close(){}}});assert.equal(f.opened.length,1);
  }
 });
-function page({badgeFails=false,failedLoad=false,hidden=false}={}){
+function page({badgeFails=false,failedLoad=false,calendarWorks=false,hidden=false}={}){
  const nodes=new Map(),closed=[],calls=[];let clears=0;
  const node=()=>({hidden:false,disabled:false,textContent:'',addEventListener(name,fn){this['on'+name]=fn;},parentElement:{style:{setProperty(){}}},style:{setProperty(){}},classList:{toggle(){}},replaceChildren(){},removeAttribute(){},setAttribute(){},append(){}});
  const url=new URL('https://ffw-wasser.github.io/home/deckel.html#r=ffw-wasser/deckel-daten&a='+ 'a'.repeat(32)+'&k='+ 'b'.repeat(64));
  const document={hidden,getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},createElement:node,addEventListener(){}};
  const ctx=vm.createContext({console,URL,URLSearchParams,AbortController,setTimeout,clearTimeout,Date,Promise,location:{href:url.href,hash:url.hash},document,
   navigator:{clearAppBadge:async()=>{clears++;if(badgeFails)throw Error('blocked');},serviceWorker:{getRegistration:async()=>({getNotifications:async options=>{calls.push(options.tag);return [{close:()=>closed.push('deckel-reminder')}];}})}},
-  H2OIdentity:{onboarding:()=>false,prepare:async()=>{},credentials:()=>({alias:'a'.repeat(32),key:'b'.repeat(64)})},DeckelLive:{load:async()=>{if(failedLoad)throw Error('offline');return {};}},
+  H2OIdentity:{onboarding:()=>false,prepare:async()=>{},session:()=>({token:'z'.repeat(43),alias:'a'.repeat(32),revision:'fixture'}),credentials:()=>({alias:'a'.repeat(32),key:'b'.repeat(64)})},DeckelLive:{load:async()=>{if(failedLoad)throw Error('offline');return {};}},
+  ...(calendarWorks?{H2OPortal:{clear(){},render:async(_,options)=>options.onReady(),hasAccess:()=>true,audiencePending:()=>false}}:{}),
   DeckelDevice:{read:async()=>null},DeckelCrypto:{access(){},open:async()=>({balance:150,credit:0,needed:300,bonusCents:300,bookings:[],updatedAt:'2026-10-09T12:00:00Z'})},
   fetch:async()=>({ok:!failedLoad,text:async()=> '{}'}),addEventListener(){}});
  ctx.window=ctx;vm.runInContext(read('js/features/drinks/deckel-push.js'),ctx);
@@ -40,11 +41,12 @@ test('Öffnen über das App-Symbol quittiert nur die Deckel-Erinnerung; verborge
  f.ctx.document.hidden=true;await f.ctx.DeckelPush.markRead();assert.equal(f.clears,before+1);assert.equal(f.closed.length,2*(before+1));
  const blocked=page({badgeFails:true});const old=blocked.closed.length;await blocked.ctx.DeckelPush.markRead();assert.equal(blocked.closed.length,old+2);
 });
-test('Portal quittiert Hinweise erst nach erfolgreichem Kontoladen, nicht bei Fehlern oder verborgenem Fenster',async()=>{
- for(const options of [{},{failedLoad:true},{hidden:true}]){
+test('Portal quittiert Hinweise erst nach erfolgreichem Kalender- oder Kontoladen, nicht bei Fehlern oder verborgenem Fenster',async()=>{
+ for(const options of [{},{failedLoad:true},{failedLoad:true,calendarWorks:true},{hidden:true}]){
   const f=page(options);vm.runInContext(read('js/features/drinks/deckel-view.js'),f.ctx);
   for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(f.clears,options.hidden||options.failedLoad?0:1);
-  assert.equal(f.closed.length,options.hidden||options.failedLoad?0:2);
+  const wasRead=!options.hidden&&(!options.failedLoad||options.calendarWorks);
+  assert.equal(f.clears,wasRead?1:0);
+  assert.equal(f.closed.length,wasRead?2:0);
  }
 });

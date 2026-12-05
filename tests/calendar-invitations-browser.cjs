@@ -68,7 +68,42 @@ const root=path.resolve(__dirname,'..');
  const quickReply=summary.locator('button[data-reply-cycle]');
  await summary.locator('.portal-agenda-topic').click();
  assert.equal(await toggle.getAttribute('aria-expanded'),'false','the card title does not expand the appointment');
- for(const [answer,countLabel] of [['excused','0 Zusagen'],['maybe','0 Zusagen'],['yes','1 Zusage']]){
+ // A slow/uncertain write leaves the confirmed choice intact and exposes retry where it was initiated.
+ await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+ const localFeedback=summary.locator('.portal-agenda-reply-feedback');
+ const localRetry=summary.getByRole('button',{name:'Erneut prüfen',exact:true});
+ const requests=[];const recordRequest=request=>{if(new URL(request.url()).pathname==='/portal/reply')requests.push(request.postDataJSON());};
+ page.on('request',recordRequest);
+ let unblockReply;const slowReply=new Promise(resolve=>{unblockReply=resolve;});
+ await page.route(replyUrl,async route=>{await slowReply;return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},json:{error:'Synthetischer Verbindungsfehler'}});},{times:1});
+ try{
+  await quickReply.press('Enter');
+  await localFeedback.getByText('Speichert …',{exact:true}).waitFor();
+  assert.equal(await quickReply.getAttribute('data-state'),'yes');
+  assert.equal(await count.innerText(),'1 Zusage');
+  assert.equal(await quickReply.getAttribute('aria-disabled'),'true');
+  assert.equal(await card.isVisible(),false);
+ }finally{unblockReply();}
+ await localFeedback.getByText('Nicht bestätigt',{exact:true}).waitFor();
+ await localRetry.waitFor();
+ assert.equal(await page.locator('#portal-retry').isVisible(),false,'the card is the only visible place to retry');
+ assert.equal(await quickReply.getAttribute('data-state'),'yes','a failed write must not switch the confirmed status');
+ assert.equal(await localRetry.evaluate(n=>{
+  const button=n.getBoundingClientRect(),card=n.closest('.portal-agenda-summary').getBoundingClientRect();
+  return button.height>=44&&button.left>=card.left&&button.right<=card.right&&document.documentElement.scrollWidth<=innerWidth;
+ }),true,'retry fits the collapsed card with large text on a 320px phone');
+ await localRetry.press('Enter');
+ await localFeedback.getByText('Gespeichert',{exact:true}).waitFor();
+ assert.equal(await quickReply.getAttribute('data-state'),'excused');
+ assert.equal(await count.innerText(),'0 Zusagen');
+ assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+ assert.equal(await localRetry.isVisible(),false);
+ assert.equal(await quickReply.evaluate(n=>n===document.activeElement),true,'focus returns to the status after the retry');
+ assert.equal(requests.length,2);
+ assert.equal(requests[0].requestId,requests[1].requestId,'retry checks the same storage operation');
+ page.off('request',recordRequest);
+ await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='100%');
+ for(const [answer,countLabel] of [['maybe','0 Zusagen'],['yes','1 Zusage']]){
   await quickReply.click();
   await quickReply.locator('..').locator('[data-state="'+answer+'"]').waitFor();
   assert.equal(await toggle.getAttribute('aria-expanded'),'false','quick replies keep the card collapsed');

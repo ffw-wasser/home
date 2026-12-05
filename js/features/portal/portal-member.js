@@ -115,6 +115,15 @@
   paintAgendaStatus(status,event,result);
   paintAgendaCount(count,event);
   response.append(status,count);
+  if(canCycle){
+   const feedback=node('span'),notice=node('span'),check=node('button','Erneut prüfen');
+   feedback.className='portal-agenda-reply-feedback';feedback.hidden=true;
+   notice.id=card.id+'-reply-feedback';
+   status.setAttribute('aria-describedby',notice.id);
+   check.type='button';check.className='portal-agenda-reply-retry';check.dataset.replyRetry='true';
+   check.setAttribute('aria-describedby',notice.id);check.hidden=true;check.onclick=()=>retry();
+   feedback.append(notice,check);response.append(feedback);
+  }
   content.append(topic,meta,response);
   const toggle=node('button');
   toggle.type='button';
@@ -153,17 +162,46 @@
  }
  async function api(path,data={},options={}){if(!access)throw Error('Bitte den persönlichen Portalzugang öffnen.');const c=access,response=await fetch(c.origin+'/portal/'+path,{method:'POST',headers:{Authorization:'Bearer '+c.capability,'Content-Type':'application/json'},body:JSON.stringify({alias:c.alias,revision:c.revision,...data}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:options.signal||AbortSignal.timeout(path==='regulations/pdf'||path==='training/video'?65000:path==='reply'?12000:path==='year'?35000:25000)});if(path==='training/video'&&response.ok){if(response.headers.get('Content-Type')!=='video/mp4')throw Error('Keine Video-Antwort erhalten.');return response.blob();}if(path==='regulations/pdf'&&response.ok){if(!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('Keine PDF-Antwort erhalten.');return new Uint8Array(await response.arrayBuffer());}const value=await response.json();if(!response.ok&&[401,403].includes(response.status)){const session=globalThis.H2OIdentity?.session?.();if(access===c||!access&&session?.alias===c.alias&&session.revision===c.revision)syncNativeWidget(null);}if(!response.ok)throw Object.assign(Error(response.status===404&&value.error==='Nicht gefunden.'?'Das H₂O Portal wird noch eingerichtet. Bitte die Verwaltung informieren.':value.error||'Portal nicht erreichbar.'),{status:response.status});return value;}
  function controls(){
-  if($('events'))for(const b of $('events').querySelectorAll('button')){if(b.dataset.reply||b.dataset.replyCycle){const locked=b.dataset.locked==='true'||b.dataset.full==='true';b.setAttribute('aria-disabled',String(busy||!!pending||locked));b.disabled=locked;}else b.disabled=b.dataset.replyRetry==='true'?busy:false;}
-  if($('retry')){$('retry').hidden=!pending;$('retry').disabled=busy;}
+  if($('events'))for(const b of $('events').querySelectorAll('button')){
+   if(b.dataset.reply||b.dataset.replyCycle){const locked=b.dataset.locked==='true'||b.dataset.full==='true';b.setAttribute('aria-disabled',String(busy||!!pending||locked));b.disabled=locked;}
+   else if(b.dataset.replyRetry==='true')b.setAttribute('aria-disabled',String(busy));
+  }
+  if($('retry')){
+   // The footer is a fallback only if the appointment card is no longer present.
+   $('retry').hidden=!pending||!!document.getElementById('portal-event-'+pending.eventId);
+   $('retry').disabled=busy;
+  }
   if($('refresh'))$('refresh').disabled=busy||!!pending;
  }
- function replyFeedback(eventId,text,uncertain=false){
+ function replyFeedback(eventId,text,state){
   const card=document.getElementById('portal-event-'+eventId);if(!card)return;
+  const entry=card.parentElement,uncertain=state==='uncertain';
+  const compact=entry.querySelector('.portal-agenda-reply-feedback');
+  if(state==='saving'){
+   const previous=$('events').querySelectorAll('.portal-agenda-reply-feedback:not([hidden])');
+   for(const feedback of previous)if(feedback!==compact){feedback.hidden=true;feedback.firstElementChild.textContent='';feedback.lastElementChild.hidden=true;}
+  }
   card.setAttribute('aria-busy',String(busy));
   const status=card.querySelector('.portal-answer');if(status){status.textContent=text;status.setAttribute('role','status');status.setAttribute('aria-live','polite');}
+  const keepDuringRetry=button=>state==='saving'&&!button.hidden;
+  const setRetry=button=>{
+   const hadFocus=button===document.activeElement;
+   button.hidden=!uncertain&&!keepDuringRetry(button);
+   button.setAttribute('aria-disabled',String(busy));
+   if(hadFocus&&button.hidden){
+    const cycle=entry.querySelector('[data-reply-cycle]');
+    const next=!entry.hasAttribute('open')&&cycle&&!cycle.disabled?cycle:entry.querySelector('.portal-agenda-toggle');
+    next?.focus();
+   }
+  };
+  if(compact){
+   compact.hidden=false;compact.dataset.state=state;
+   compact.firstElementChild.textContent={saving:'Speichert …',saved:'Gespeichert',uncertain:'Nicht bestätigt',failed:'Nicht gespeichert. Bitte aktualisieren.'}[state];
+   setRetry(compact.lastElementChild);
+  }
   let button=card.querySelector('[data-reply-retry]');
   if(uncertain&&!button){button=node('button','Speicherung erneut prüfen');button.type='button';button.dataset.replyRetry='true';button.className='portal-reply-retry';button.onclick=retry;card.append(button);}
-  if(button){button.hidden=!uncertain;button.disabled=busy;}
+  if(button)setRetry(button);
  }
  function schedule(){clearTimeout(timer);if(visible&&!document.hidden&&(!document.getElementById('portal-page-terms')?.hidden||!document.getElementById('portal-page-evidence')?.hidden))timer=setTimeout(refresh,60000);}
  const evidenceDate=(value,medical=false)=>!value?'':medical&&globalThis.MemberEvidence?.displayMonth?globalThis.MemberEvidence.displayMonth(value):new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(value+'T12:00:00Z'));
@@ -556,7 +594,32 @@
   }
  }
  async function reply(event,status){if(busy||pending||event.status===status)return;pending={eventId:event.id,status,expectedVersion:event.version,requestId:crypto.randomUUID()};await retry();}
- async function retry(){if(!pending||busy)return;const version=generation,job=pending;busy=true;controls();$('status').textContent='Rückmeldung wird gespeichert …';replyFeedback(job.eventId,$('status').textContent);try{const saved=await api('reply',job);if(version!==generation)return;if(saved.ok!==true||saved.status!==job.status||!Number.isSafeInteger(saved.version)||saved.version<job.expectedVersion)throw Error('Der Dienst hat die Speicherung nicht eindeutig bestätigt.');pending=null;if(latestResult){const event=latestResult.events.find(e=>e.id===job.eventId);if(event){event.status=saved.status;event.version=saved.version;event.confirmedCount=saved.confirmedCount;if(saved.participation)event.participation=saved.participation;updateReplyCard(event);if(typeof syncNativeWidget==='function')syncNativeWidget(latestResult);}}else loaded=false;$('status').textContent='✓ Rückmeldung gespeichert.';}catch(e){if(version===generation){if([400,401,403,404,409,423].includes(e.status))pending=null;$('status').textContent=(g.ConnectionStatus?.message(e)||e.message)+(pending?' Speicherung noch nicht bestätigt. Bitte erneut prüfen.':' Bitte aktualisieren.');}}finally{if(version===generation){busy=false;replyFeedback(job.eventId,$('status').textContent,!!pending);controls();if(!pending)schedule();}}}
+ async function retry(){
+  if(!pending||busy)return;
+  const version=generation,job=pending;
+  let outcome='failed';
+  busy=true;controls();
+  $('status').textContent='Rückmeldung wird gespeichert …';
+  replyFeedback(job.eventId,$('status').textContent,'saving');
+  try{
+   const saved=await api('reply',job);if(version!==generation)return;
+   if(saved.ok!==true||saved.status!==job.status||!Number.isSafeInteger(saved.version)||saved.version<job.expectedVersion)throw Error('Der Dienst hat die Speicherung nicht eindeutig bestätigt.');
+   pending=null;
+   if(latestResult){
+    const event=latestResult.events.find(e=>e.id===job.eventId);
+    if(event){event.status=saved.status;event.version=saved.version;event.confirmedCount=saved.confirmedCount;if(saved.participation)event.participation=saved.participation;updateReplyCard(event);if(typeof syncNativeWidget==='function')syncNativeWidget(latestResult);}
+   }else loaded=false;
+   outcome='saved';$('status').textContent='✓ Rückmeldung gespeichert.';
+  }catch(e){
+   if(version===generation){
+    if([400,401,403,404,409,423].includes(e.status))pending=null;
+    outcome=pending?'uncertain':'failed';
+    $('status').textContent=(g.ConnectionStatus?.message(e)||e.message)+(pending?' Speicherung noch nicht bestätigt. Bitte erneut prüfen.':' Bitte aktualisieren.');
+   }
+  }finally{
+   if(version===generation){busy=false;replyFeedback(job.eventId,$('status').textContent,outcome);controls();if(!pending)schedule();}
+  }
+ }
  function clear({preserveNativeState=false}={}){if(!preserveNativeState&&typeof syncNativeWidget==='function')syncNativeWidget(null);responseBadge();g.DeckelPush?.clear({unsubscribeNative:!preserveNativeState});g.PortalYearPlan?.lock();g.PortalHydrantsView?.clear();g.PortalTraining?.clear();globalThis.PortalEvidenceEditor?.clear();globalThis.H2OIdentity?.setMemberName?.('');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=true;g.H2OGFBreathing?.clear();closeOverview();g.TheaterPhone?.clear();generation++;evidencePriority([]);if($('evidence'))$('evidence').hidden=true;$('evidence-details')?.replaceChildren();if($('evidence-status'))$('evidence-status').textContent='';access=null;busy=false;pending=null;loaded=false;visible=false;deepLinkDone=false;latestResult=null;clearTimeout(timer);if($('section'))$('section').hidden=true;$('events')?.replaceChildren();if($('birthday')){$('birthday').hidden=true;$('birthday').textContent='';}if($('status'))$('status').textContent='';g.DeckelMobile?.sync();}
  async function render(snapshot,{onReady}={}){paintToday();const p=new URLSearchParams(location.hash.slice(1)),next=snapshot.actions?{...snapshot.actions,alias:g.H2OIdentity?.credentials()?.alias||p.get('a')}:null;if(!next?.central){clear();$('section').hidden=false;$('evidence').hidden=false;$('evidence-status').textContent='Für persönliche Nachweise bitte die Verwaltung um einen verbundenen Portalzugang bitten.';visible=true;$('status').textContent='Für Proben und Termine muss die Verwaltung deinen Portalzugang mit dem Kontodienst verbinden.';g.DeckelMobile?.sync();onReady?.();return;}const changed=next.alias!==access?.alias||next.revision!==access?.revision||next.origin!==access?.origin;if(changed)clear();access=next;g.TheaterPhone?.connect(next);$('section').hidden=false;visible=true;g.DeckelMobile?.sync();g.DeckelPush?.render(next);await refresh(onReady);g.H2OOnboarding?.offerOptions?.();}
  function init(){if($('priority-open'))$('priority-open').onclick=openEvidence;$('refresh').onclick=refresh;g.addEventListener('portal-pagechange',event=>{closeOverview();if(['portal-section','portal-evidence'].includes(event.detail.page)){refresh();schedule();}else clearTimeout(timer);});$('retry').onclick=retry;document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else{refresh();schedule();}});g.addEventListener('hashchange',clear);}
@@ -565,6 +628,6 @@
   const url=new URL(location.href);url.searchParams.set('event',id);history.replaceState(history.state,'',url.pathname+url.search+url.hash);deepLinkDone=false;
   g.DeckelMobile?.jump('portal-section');focusLinkedEvent(id);
  }
- g.H2OPortal={openEvent,collapseAnsweredCards,hasFocusedEvent:()=>deepLinkDone,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),canCheckIn:()=>Boolean(access&&latestResult&&latestResult.fitnessTrainer!==true),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ g.H2OPortal={openEvent,collapseAnsweredCards,hasFocusedEvent:()=>deepLinkDone,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),audiencePending:()=>Boolean(access&&!latestResult),canCheckIn:()=>Boolean(access&&latestResult&&latestResult.fitnessTrainer!==true),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);
 

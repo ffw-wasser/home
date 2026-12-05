@@ -31,18 +31,19 @@
  function panel(){
   if(active)active.dialog.close();
   const dialog=document.createElement('dialog'),title=document.createElement('h2'),video=document.createElement('video');
-  const status=document.createElement('p'),done=document.createElement('button');
+  const status=document.createElement('p'),done=document.createElement('button'),retry=document.createElement('button');
   const scanner=document.createElement('div');
   scanner.className='portal-checkin-camera';
   scanner.append(video);
-  const run={dialog,video,status,controller:new AbortController()};
+  const run={dialog,video,status,retry,controller:new AbortController()};
   active=run;
   dialog.className='portal-checkin-dialog';dialog.setAttribute('aria-labelledby','portal-checkin-title');
   title.id='portal-checkin-title';title.textContent='Check-in am Gerätehaus';
   status.setAttribute('role','status');
   video.autoplay=true;video.muted=true;video.playsInline=true;video.hidden=true;video.setAttribute('aria-hidden','true');
   done.type='button';done.textContent='Schließen';done.onclick=()=>dialog.close();
-  dialog.append(title,scanner,status,done);dialog.addEventListener('close',()=>close(run),{once:true});
+  retry.type='button';retry.textContent='Scanner erneut laden';retry.hidden=true;retry.onclick=scan;
+  dialog.append(title,scanner,status,retry,done);dialog.addEventListener('close',()=>close(run),{once:true});
   document.body.append(dialog);dialog.showModal();return run;
  }
  const open=run=>active===run&&run.dialog.open;
@@ -86,10 +87,17 @@
  async function scan(){
   const run=panel();message(run,'Kamera wird geöffnet …');
   try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
+   // Ask for the camera in the original click, before awaiting the decoder download.
+   const camera=navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
+   const decoder=g.H2OHeavyAssets?.qr().then(()=>true,()=>false)??Promise.resolve(typeof g.jsQR==='function');
+   const stream=await camera;
    if(!open(run)){stream.getTracks().forEach(track=>track.stop());return;}
    run.stream=stream;run.video.srcObject=stream;run.video.hidden=false;await run.video.play();
    if(!open(run))return;
+   message(run,'Scanner wird vorbereitet …');
+   const ready=await decoder;
+   if(!open(run))return;
+   if(!ready){stopCamera(run);message(run,'Scanner konnte nicht geladen werden. Alternativ kannst du den Code mit deiner Handykamera öffnen.','error');run.retry.hidden=false;return;}
    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
    if(!ctx||!g.jsQR)throw Error('Scanner nicht verfügbar');
    message(run,'Halte die Kamera auf den QR-Code am Gerätehaus.');

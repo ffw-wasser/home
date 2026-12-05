@@ -16,6 +16,12 @@ test('Release, geladene Dateien und Offline-Cache gehören zum selben Build',()=
    assert.ok(fs.existsSync(path.join(root,match[1].split('?')[0])),match[1]);
   }
  }
+ const deckel=read('deckel.html');
+ for(const [key,file] of [['pdf','js/vendor/pdf-lib.min.js'],['qr','js/vendor/jsqr.js']]){
+  assert.ok(deckel.includes('data-'+key+'="'+file+'?v='+release.build+'"'),file+' must use the current build on demand');
+  assert.ok(!deckel.includes('src="'+file),file+' must not execute during portal startup');
+  assert.ok(core.includes('./'+file+'?v='+release.build),file+' remains available in the shared offline cache');
+ }
  assert.ok(core.includes('./js/features/drinks/deckel-manifest.js?v='+release.build),'Android-sicherer Manifest-Lader muss im Cache stehen');
  for(const entry of core.filter(x=>x.includes('?v=')))assert.ok(entry.endsWith('?v='+release.build),entry);
 });

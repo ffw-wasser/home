@@ -869,7 +869,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 }
 .portal-agenda-toggle[aria-expanded=true]::after { transform: rotate(225deg); }
 #portal-events .portal-agenda-toggle:focus-visible,
-#portal-events button.portal-agenda-status:focus-visible {
+#portal-events :is(button.portal-agenda-status, button.portal-agenda-reply-retry):focus-visible {
   outline: 3px solid #176eb1;
   outline-offset: 2px;
 }
@@ -890,7 +890,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   border-color: rgb(255 255 255 / 27%);
   background: rgb(255 255 255 / 12%);
 }
-#portal-events .portal-agenda-featured :is(.portal-agenda-toggle, button.portal-agenda-status):focus-visible {
+#portal-events .portal-agenda-featured :is(.portal-agenda-toggle, button.portal-agenda-status, button.portal-agenda-reply-retry):focus-visible {
   outline-color: #fff1dc;
 }
 .portal-agenda-day {
@@ -929,7 +929,10 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   align-items: center;
   gap: .2rem .65rem;
   margin-top: .15rem;
+  min-width: 0;
+  max-width: 100%;
 }
+.portal-agenda-entry[open] .portal-agenda-reply-feedback,
 .portal-agenda-response:not(:has(> :not([hidden]))),
 .portal-agenda-entry[open] .portal-agenda-confirmed,
 .portal-agenda-entry[open] button.portal-agenda-status,
@@ -949,6 +952,33 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   overflow-wrap: anywhere;
 }
 #portal-events button.portal-agenda-status[aria-disabled=true] { cursor: default; }
+.portal-agenda-reply-feedback {
+  display: flex;
+  flex: 0 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .55rem;
+  font-size: .875rem;
+  line-height: 1.35;
+  font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
+}
+.portal-agenda-reply-feedback[hidden],
+#portal-events button.portal-agenda-reply-retry[hidden] { display: none; }
+#portal-events button.portal-agenda-reply-retry {
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: .3rem .6rem;
+  background: #e4effa;
+  color: #143d63;
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#portal-events :is(.portal-agenda-reply-retry, .portal-reply-retry)[aria-disabled=true] { cursor: default; }
+
 .portal-agenda-confirmed {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -996,3 +1026,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   .portal-agenda-summary > .portal-agenda-content { grid-column: 1; }
   .portal-agenda-toggle { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* Until the calendar confirms the role, only pages shared by members and guests are offered. */
+[data-portal-tile][data-audience-pending]{display:none!important}

@@ -246,10 +246,10 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await portal.evaluate(()=>location.hash),'');
  assert.equal(submissions,2,'the link waits for an authenticated portal');
  await portal.evaluate(async()=>{
-  const identity={version:1,alias:'synthetic',key:'a'.repeat(64),token:'synthetic-session'};
+  const identity={version:1,alias:'synthetic',key:'a'.repeat(64),token:'synthetic-session',revision:'test'};
   H2OIdentity.onboarding=()=>false;H2OIdentity.prepare=async()=>identity;
   H2OIdentity.credentials=()=>identity;H2OIdentity.session=()=>identity;
-  DeckelLive.load=async()=>({});
+  DeckelLive.origin='https://qr.example.workers.dev';DeckelLive.load=async()=>({});
   DeckelCrypto.open=async()=>({balance:0,updatedAt:Date.now(),bookings:[],actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});
   await DeckelReload({checkUpdate:false});
  });

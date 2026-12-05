@@ -17,19 +17,22 @@ test('Versionskonflikt bleibt sichtbar und lädt nicht automatisch über die Feh
 
 test('Speicherstatus und Wiederholung erscheinen direkt an der betroffenen Terminkarte',async()=>{
  const f=fixture(),p=f.c.reply(f.event,'yes');
- assert.deepEqual(f.feedback[0],['test-event','Rückmeldung wird gespeichert …']);
+ assert.deepEqual(f.feedback[0],['test-event','Rückmeldung wird gespeichert …','saving']);
  f.fail(new TypeError('Load failed'));await p;
- assert.equal(f.c.busy,false);assert.equal(f.feedback.at(-1)[0],'test-event');assert.equal(f.feedback.at(-1)[2],true);
+ assert.equal(f.c.busy,false);assert.equal(f.feedback.at(-1)[0],'test-event');assert.equal(f.feedback.at(-1)[2],'uncertain');
  assert.match(f.feedback.at(-1)[1],/nicht bestätigt/);
  const retry=f.c.retry();f.save();await retry;
- assert.equal(f.feedback.at(-1)[2],false);assert.match(f.feedback.at(-1)[1],/gespeichert/);
+ assert.equal(f.feedback.at(-1)[2],'saved');assert.match(f.feedback.at(-1)[1],/gespeichert/);
 });
 test('Bei unbestätigter Antwort bleiben Kalender und Wiederholung bedienbar',()=>{
- const buttons=[{dataset:{reply:'yes'},setAttribute(name,value){this[name]=value;}},{dataset:{}},{dataset:{replyRetry:'true'}}],nodes={events:{querySelectorAll:()=>buttons},retry:{},refresh:{}};
- const c=vm.createContext({busy:false,pending:{eventId:'test'},$:id=>nodes[id]});
+ const button=dataset=>({dataset,disabled:false,setAttribute(name,value){this[name]=value;}});
+ const buttons=[button({reply:'yes'}),button({}),button({replyRetry:'true'})],nodes={events:{querySelectorAll:()=>buttons},retry:{},refresh:{}};
+ let cardExists=true;
+ const c=vm.createContext({busy:false,pending:{eventId:'test'},$:id=>nodes[id],document:{getElementById:id=>id==='portal-event-test'&&cardExists?{}:null}});
  vm.runInContext(source.slice(source.indexOf(' function controls()'),source.indexOf(' function replyFeedback(')),c);
- c.controls();assert.equal(buttons[0].disabled,false);assert.equal(buttons[0]['aria-disabled'],'true');assert.equal(buttons[1].disabled,false);assert.equal(buttons[2].disabled,false);assert.equal(nodes.retry.disabled,false);
- c.busy=true;c.controls();assert.equal(buttons[2].disabled,true);assert.equal(nodes.retry.disabled,true);
+ c.controls();assert.equal(buttons[0].disabled,false);assert.equal(buttons[0]['aria-disabled'],'true');assert.equal(buttons[1].disabled,false);assert.equal(buttons[2]['aria-disabled'],'false');assert.equal(nodes.retry.hidden,true);
+ c.busy=true;c.controls();assert.equal(buttons[2]['aria-disabled'],'true');assert.equal(buttons[2].disabled,false,'keep keyboard focus while saving');assert.equal(nodes.retry.disabled,true);
+ c.busy=false;cardExists=false;c.controls();assert.equal(nodes.retry.hidden,false,'footer remains a fallback when a card is gone');assert.equal(nodes.retry.disabled,false);
 });
 test('Langsame Nachweise sperren fertige Kalendertermine nicht weiter',async()=>{
  let finishEvidence;const evidence=new Promise(resolve=>finishEvidence=resolve),status={};
