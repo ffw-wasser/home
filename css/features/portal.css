@@ -1487,3 +1487,70 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel .brezel-reset-actions { display: grid; gap: .45rem; }
 #more-brezel .brezel-reset-actions button { width: 100%; min-height: 44px; margin: 0; }
 #more-brezel #brezel-reset-confirm { color: #842735; border-color: #b97884; background: #fff1f2; }
+
+/* The digital game sheet uses the same lines and margin as a paper score pad. */
+#more-brezel.is-playing #brezel-entry {
+  --brezel-paper-tone: #fffcf0;
+  --brezel-paper-line: #b6c4ca;
+  --brezel-margin-line: #b36468;
+  position: relative; border-radius: .35rem;
+  padding-block-start: calc(clamp(6px, 2vw, 14px) + 1.05rem);
+  border-left: 1px solid #d5c8ac; background: var(--brezel-paper-tone);
+  box-shadow: 0 2px 0 #e7decc, 0 4px 0 #b8ac92, 0 6px 12px #112c3866;
+}
+#more-brezel.is-playing #brezel-entry::before {
+  content: ""; pointer-events: none; position: absolute;
+  inset: 0 .45rem auto; height: .95rem;
+  background: radial-gradient(circle at center, #5c625b 0 1.4px, #c8ba9e 1.7px 2.8px, transparent 3.2px) top left / 1.35rem .85rem repeat-x;
+  border-bottom: 1px solid #e8dfcb;
+}
+#more-brezel.is-playing #brezel-keypad { background: var(--brezel-paper-tone); }
+#more-brezel.is-playing #brezel-entry-title { color: #233e51; letter-spacing: .01em; }
+#more-brezel.is-playing #brezel-sheet-scroll {
+  background: var(--brezel-paper-tone);
+  border-color: var(--brezel-paper-line);
+}
+#more-brezel #brezel-paper-overview thead th {
+  color: #2b4654; background: #f3ead7;
+  border-bottom-color: var(--brezel-paper-line, #b6c4ca);
+}
+#more-brezel #brezel-paper-overview :is(th,td) {
+  border-inline-end: 1px solid var(--brezel-paper-line, #b6c4ca);
+}
+#more-brezel #brezel-paper-overview tr > :last-child { border-inline-end: 0; }
+#more-brezel #brezel-paper-overview th:first-child { border-inline-end-color: var(--brezel-margin-line, #b36468); }
+#more-brezel #brezel-paper-overview .brezel-plan-current input:not(.brezel-score-active) {
+  border-color: transparent; border-bottom-color: #8398a4; border-radius: .15rem;
+  background: #f9f8ed;
+}
+@media (orientation: portrait) and (max-width: 620px), (max-width: 520px) {
+  #more-brezel.is-playing #brezel-sheet-scroll {
+    border-radius: 0;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 23px, #ebe4d4 23px 24px);
+  }
+  #more-brezel #brezel-paper-overview tbody tr {
+    gap: 0; padding: 0; border-radius: 0;
+    background: var(--brezel-paper-tone); border: 1px solid var(--brezel-paper-line);
+    border-inline-start: 2px solid var(--brezel-margin-line);
+  }
+  #more-brezel #brezel-paper-overview tbody .brezel-plan-current {
+    background: #f2f5ed; border-color: var(--brezel-paper-line);
+    border-inline-start-color: var(--brezel-margin-line);
+  }
+  #more-brezel #brezel-paper-overview tbody th:first-child {
+    padding-inline: .35rem; background: #f3ead7;
+    border-bottom: 1px solid var(--brezel-paper-line);
+  }
+  #more-brezel #brezel-paper-overview tbody th button {
+    background: transparent; border-color: transparent; box-shadow: none;
+  }
+  #more-brezel #brezel-paper-overview tbody td {
+    display: flex; flex-direction: column; justify-content: space-between;
+    border-radius: 0; background: transparent;
+    border-bottom: 1px solid var(--brezel-paper-line);
+  }
+}
+@media (forced-colors: active) {
+  #more-brezel.is-playing #brezel-entry { background: Canvas; border-color: CanvasText; box-shadow: none; }
+  #more-brezel.is-playing #brezel-entry::before { display: none; }
+}
