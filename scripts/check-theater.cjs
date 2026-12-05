@@ -33,7 +33,7 @@ await page.locator('#theaterMenuView .theater-launch-main').click();
 assert.equal(await page.locator('#theaterView').isVisible(),false);
 await page.evaluate(()=>cancelAdminLogin());
 assert.equal(await page.locator('#theaterMenuView').isVisible(),true);
-await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=true;resetAdminTimeout();window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/list')return {groups:[
+await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=true;resetAdminTimeout();window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/celebrations')return {events:d.after===0?[{id:1,name:'Lina Beispiel'}]:[]};if(p==='/admin/portal/brezel/list')return {groups:[
  {name:'Tisch 1',ranking:[{place:1,name:'Anna Beispiel',pretzels:3},{place:2,name:'Mia Muster',pretzels:1},{place:3,name:'Leo Test',pretzels:0}],bestRounds:[{order:'highest',points:28,names:['Anna Beispiel']}],highestRound:{points:28,names:['Anna Beispiel']}},
  {name:'Tisch 2',ranking:[{place:1,name:'Max Muster',pretzels:2},{place:1,name:'Lina Beispiel',pretzels:2},{place:3,name:'Emil Test',pretzels:0}],bestRounds:[{order:'highest',points:22,names:['Max Muster']},{order:'lowest',points:4,names:['Max Muster','Lina Beispiel']}],highestRound:{points:30,names:['Lina Beispiel']}},
  {name:'Tisch 3',ranking:[{place:1,name:'Noah Beispiel',pretzels:4},{place:2,name:'Ella Muster',pretzels:1}],bestRounds:[{order:'lowest',points:3,names:['Noah Beispiel']}],highestRound:{points:30,names:['Ella Muster']}}
@@ -42,6 +42,20 @@ await page.locator('#theaterMenuView header button').click();
 await page.locator('#events-brezel').click();
 await page.locator('#brezel-house-groups').getByText('Tisch 1').waitFor();
 const dashboard=page.locator('#brezelHouseView'), groupCards=dashboard.locator('.brezel-house-card');
+const cheer=dashboard.locator('#brezel-house-celebration');
+await cheer.waitFor({state:'visible'});
+assert.equal(await cheer.locator('strong').textContent(),'Lina Beispiel');
+assert.match(await cheer.textContent(),/300 Punkte/);
+assert.equal(await cheer.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
+if(process.env.CAPTURE_BREZEL_FIREWORKS_HELP){
+ await page.mouse.move(0,0);
+ const dir=path.join(root,'assets/help/guide');
+ await page.screenshot({path:path.join(dir,'geraetehaus-brezel-feuerwerk.jpg'),type:'jpeg',quality:85,style:'.brezel-house-fireworks i{animation-delay:-.65s!important;animation-play-state:paused!important}'});
+}
+await page.emulateMedia({reducedMotion:'reduce'});
+assert.equal(await cheer.locator('.brezel-house-fireworks').isVisible(),false);
+await cheer.waitFor({state:'hidden',timeout:7000});
+await page.emulateMedia({reducedMotion:'no-preference'});
 assert.equal(await dashboard.locator('#brezel-house-status').textContent(),'3 Spielgruppen');
 assert.equal(await groupCards.count(),3);
 const comparison=dashboard.locator('.brezel-house-standings li');

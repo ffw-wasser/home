@@ -22456,7 +22456,10 @@ g.PortalHydrants={schema,route};
 (function(g){
  'use strict';
  const schema=['CREATE TABLE IF NOT EXISTS portal_brezel_results (source TEXT NOT NULL, owner TEXT NOT NULL, group_id TEXT NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(source,owner,group_id))',
-  'CREATE INDEX IF NOT EXISTS portal_brezel_results_updated ON portal_brezel_results(source,updated_at)'];
+  'CREATE INDEX IF NOT EXISTS portal_brezel_results_updated ON portal_brezel_results(source,updated_at)',
+  'CREATE TABLE IF NOT EXISTS portal_brezel_celebrations (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, owner TEXT NOT NULL, event_id TEXT NOT NULL, created_at INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(source,owner,event_id))',
+  'CREATE INDEX IF NOT EXISTS portal_brezel_celebrations_recent ON portal_brezel_celebrations(source,created_at)',
+  'CREATE INDEX IF NOT EXISTS portal_brezel_celebrations_expiry ON portal_brezel_celebrations(created_at)'];
  const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
  const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=max;
  const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
@@ -22499,7 +22502,30 @@ g.PortalHydrants={schema,route};
   const found=await env.DB.prepare('SELECT owner,group_id,updated_at,payload FROM portal_brezel_results WHERE source=? ORDER BY updated_at DESC LIMIT 100').bind(source).all();
   return {groups:await Promise.all(found.results.map(async row=>({...await g.CentralLedger.open(env,row.payload,purpose(source,row.owner,row.group_id)),updatedAt:row.updated_at})))};
  }
- g.PortalBrezelResults={schema,publish,list};
+ const celebrationPurpose=(source,owner,id)=>'brezel-300:'+JSON.stringify([source,owner,id]);
+ async function celebrate(env,source,owner,data){
+  const [party,round,player,extra]=typeof data.id==='string'&&data.id.length<48?data.id.split('.'):[];
+  if(!owner||!idPattern.test(party||'')||!/^\d{1,2}$/.test(round??'')||!/^\d{1,2}$/.test(player??'')||
+     Number(round)>98||Number(player)>29||extra!==undefined||data.points!==300||!text(data.name,40)||
+     /[\u0000-\u001f\u007f]/.test(data.name))fail('Ungültige Brezel-Meldung.');
+  const at=Date.now(),id=data.id;
+  const payload=await g.CentralLedger.seal(env,{name:data.name.trim()},celebrationPurpose(source,owner,id));
+  const result=await env.DB.prepare('INSERT OR IGNORE INTO portal_brezel_celebrations(source,owner,event_id,created_at,payload) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM portal_brezel_celebrations WHERE source=? AND owner=? AND created_at>=?)<12')
+   .bind(source,owner,id,at,payload,source,owner,at-60000).run();
+  if(!result.meta.changes&&!await env.DB.prepare('SELECT seq FROM portal_brezel_celebrations WHERE source=? AND owner=? AND event_id=?').bind(source,owner,id).first())
+   fail('Zu viele Brezel-Meldungen.',429);
+  return {accepted:true};
+ }
+ async function celebrations(env,source,after){
+  if(!Number.isSafeInteger(after)||after<0)fail('Ungültiger Stand der Brezel-Meldungen.');
+  const recent=Date.now()-(after===0?8000:25000);
+  const rows=await env.DB.prepare('SELECT seq,owner,event_id,payload FROM portal_brezel_celebrations WHERE source=? AND created_at>=? AND seq>? ORDER BY seq LIMIT 32').bind(source,recent,after).all();
+  return {events:await Promise.all(rows.results.map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})))};
+ }
+ async function purgeCelebrations(env){
+  await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();
+ }
+ g.PortalBrezelResults={schema,publish,list,celebrate,celebrations,purgeCelebrations};
  if(typeof module!=='undefined'&&module.exports)module.exports={validate,publish,list};
 })(globalThis);
 
@@ -23234,7 +23260,7 @@ g.PortalHydrants={schema,route};
   }
  }
  async function scheduled(env){
-  await ready(env);await purgeCheckins(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
+  await ready(env);await purgeCheckins(env);await g.PortalBrezelResults.purgeCelebrations(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
   await pruneFinishedEvents(env,cal);
   await env.DB.prepare('DELETE FROM portal_sends WHERE created_at<?').bind(Date.now()-30*DAY).run();
   await env.DB.prepare('DELETE FROM portal_replies WHERE updated_at<?').bind(Date.now()-400*DAY).run();
@@ -23272,11 +23298,13 @@ g.PortalHydrants={schema,route};
   const canManage=event=>leader||trainerEvent(event);
   if(guest&&!fitnessScope&&!['/portal/calendar-subscription','/portal/native-push','/portal/push-devices','/portal/subscribe','/portal/unsubscribe'].includes(path))fail('Diese Funktion ist für Gäste gesperrt.',403);
   if(path.startsWith('/portal/passkey/'))return g.WhatsAppPasskeys.route(path.slice('/portal/passkey/'.length),data,env,record);
-  if(path==='/portal/brezel/publish'){
-   if(!accessRoster?.members.some(person=>person.id===record.memberId&&person.fitnessTrainer!==true))fail('Nur verifizierte Mitglieder können eine Rangliste übertragen.',403);
-   return g.PortalBrezelResults.publish(env,m.source,record.memberId,data.summary);
+  if(path==='/portal/brezel/publish'||path==='/portal/brezel/celebrate'){
+   if(!accessRoster?.members.some(person=>person.id===record.memberId&&person.fitnessTrainer!==true))fail('Nur verifizierte Mitglieder können Brezel-Ergebnisse melden.',403);
+   return path.endsWith('/publish')?g.PortalBrezelResults.publish(env,m.source,record.memberId,data.summary):
+    g.PortalBrezelResults.celebrate(env,m.source,record.memberId,data);
   }
   if(path==='/admin/portal/brezel/list')return g.PortalBrezelResults.list(env,m.source);
+  if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after);
   if(path==='/admin/portal/reminder-policy'){
    const policy=await reminderPolicy(env);
    if(data.enabled===undefined)return policy;
@@ -24202,7 +24230,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"dc155b0737ff83229fd34b4b4fc21269420294939726bb969011a29c0c53b796",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"d5bd698e7ebec6c9897491af011c404463233bf48bf5d2b576143740ca831227",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

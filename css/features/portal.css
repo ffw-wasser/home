@@ -1429,7 +1429,6 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #more-brezel.is-playing #brezel-entry-title,
   #more-brezel.is-finished .brezel-storage-note { display: none; }
   #more-brezel.is-finished .brezel-play { order: -1; }
-  #more-brezel.is-finished .brezel-result-actions > #brezel-replay { order: 1; }
   #more-brezel.is-playing #brezel-round-tools { margin-top: 0; }
   #more-brezel.is-playing .brezel-plan-scroll {
     max-height: clamp(10rem, 41dvh, 24rem); overflow-x: hidden;
@@ -1604,4 +1603,5 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel .brezel-records .brezel-single-record { background: #edf3fa; border-color: #bdcfe0; }
 
 #brezel-group-field + p { margin: 0 0 .4rem; }
-#brezel-house-share-status:empty { display: none; }
+#more-brezel #brezel-house-share-final { white-space: normal; overflow-wrap: anywhere; }
+#more-brezel .brezel-transfer-status:empty { display: none; }

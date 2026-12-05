@@ -313,11 +313,11 @@
   },
   "h2o-brezel-ergebnis": {
     "width": 324,
-    "height": 527
+    "height": 666
   },
   "h2o-brezel-einrichtung": {
     "width": 324,
-    "height": 452
+    "height": 329
   },
   "h2o-brezel-spielplan": {
     "width": 374,
@@ -334,5 +334,9 @@
   "geraetehaus-veranstaltungen": {
     "width": 980,
     "height": 269
+  },
+  "geraetehaus-brezel-feuerwerk": {
+    "width": 1024,
+    "height": 900
   }
 }

@@ -221,17 +221,35 @@ await page.evaluate(()=>{
  H2OPortal.api=(path,data,options)=>{if(path!=='brezel/publish')return original(path,data,options);window.transferredBrezel=data.summary;return Promise.resolve({saved:true});};
 });
 
-await history.locator('summary').first().click();
-await history.locator('.brezel-overall-row').first().waitFor();
+const finalShare=brezel.locator('#brezel-house-share-final');
+const finalStatus=brezel.locator('#brezel-house-share-final-status');
+assert.equal(await history.evaluate(n=>n.open),false,'the result can be transferred without opening history');
+assert.equal(await finalShare.isVisible(),true);
+assert.match(await finalStatus.textContent(),/keine Übertragung/);
+page.once('dialog',d=>d.dismiss());
+await finalShare.click();
+assert.equal(await page.evaluate(()=>window.transferredBrezel===undefined),true);
 page.once('dialog',d=>d.accept());
-await history.getByRole('button',{name:'Ans Gerätehaus übertragen'}).click();
-await history.getByText('Im Gerätehaus gespeichert.').waitFor();
+await finalShare.click();
+await brezel.getByText('Im Gerätehaus gespeichert.',{exact:true}).filter({visible:true}).waitFor();
 const exported=await page.evaluate(()=>window.transferredBrezel);
 assert.equal(exported.name,'Tisch 1');
 assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
 assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
 assert.deepEqual(exported.highestRound,{points:31,names:['Ben Muster']});
 assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
+await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
+assert.equal(await finalStatus.textContent(),'Im Gerätehaus gespeichert.');
+await history.locator('summary').first().click();
+await history.locator('.brezel-overall-row').first().waitFor();
+await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).click();
+assert.equal(await history.locator('#brezel-house-share').isDisabled(),true);
+assert.match(await history.locator('#brezel-house-share-status').textContent(),/zuerst neu auswerten/);
+await brezel.getByRole('button',{name:'Auswerten'}).click();
+assert.equal(await finalShare.isEnabled(),true);
+assert.match(await finalStatus.textContent(),/erneut übertragen/);
 
 assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Ben Muster🥨 × 1 · 1 Partie','2. Anna Beispiel🥨 × 0 · 1 Partie']);
 assert.equal(await history.locator('#brezel-history-content > details').count(),1,'corrections and reload do not duplicate a result');
@@ -253,7 +271,18 @@ assert.equal(await rule.inputValue(),'lowest');
 assert.deepEqual(await planTable.locator('thead th').allTextContents(),['Runde','Ben Muster','Anna Beispiel']);
 assert.equal(await ben.inputValue(),'');
 assert.equal(await ben.evaluate(n=>n===document.activeElement),true);
-await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(1);
+await page.evaluate(()=>{
+ const original=H2OPortal.api;window.brezelCheers=[];
+ H2OPortal.api=(path,data,options)=>{if(path!=='brezel/celebrate')return original(path,data,options);brezelCheers.push(data);return Promise.resolve({accepted:true});};
+});
+await digit(3);await digit(0);await digit(0);
+assert.deepEqual(await page.evaluate(()=>brezelCheers),[],'no live message before the score is confirmed');
+await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+await page.waitForFunction(()=>brezelCheers.length===1);
+const [cheer]=await page.evaluate(()=>brezelCheers);assert.deepEqual(Object.keys(cheer).sort(),['id','name','points']);assert.equal(cheer.name,'Ben Muster');assert.equal(cheer.points,300);
+await ben.click();await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+assert.equal(await page.evaluate(()=>brezelCheers.length),1,'same confirmed cell does not send twice');
+await ben.click();await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(1);
 await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 await digit(7);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(2);
 await keypad.getByRole('button',{name:'Auswerten',exact:true}).click();
@@ -262,6 +291,7 @@ assert.equal(await history.locator('#brezel-history-content > .brezel-party-tile
 assert.equal(await history.locator('.brezel-overall-tiles > li').count(),2);
 await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
 assert.ok(await history.evaluate(n=>n.scrollWidth-n.clientWidth<=1),'the result tiles fit at double text size');
+assert.ok(await brezel.locator('#brezel-final').evaluate(n=>n.scrollWidth-n.clientWidth<=1),'the transfer button and result fit at double text size');
 await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(portrait);
 await captureBrezel('h2o-brezel-ergebnis',brezel.locator('#brezel-final'),portrait);
 if(process.env.CAPTURE_BREZEL_HELP==='1'){

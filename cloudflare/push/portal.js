@@ -729,7 +729,7 @@
   }
  }
  async function scheduled(env){
-  await ready(env);await purgeCheckins(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
+  await ready(env);await purgeCheckins(env);await g.PortalBrezelResults.purgeCelebrations(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
   await pruneFinishedEvents(env,cal);
   await env.DB.prepare('DELETE FROM portal_sends WHERE created_at<?').bind(Date.now()-30*DAY).run();
   await env.DB.prepare('DELETE FROM portal_replies WHERE updated_at<?').bind(Date.now()-400*DAY).run();
@@ -767,11 +767,13 @@
   const canManage=event=>leader||trainerEvent(event);
   if(guest&&!fitnessScope&&!['/portal/calendar-subscription','/portal/native-push','/portal/push-devices','/portal/subscribe','/portal/unsubscribe'].includes(path))fail('Diese Funktion ist für Gäste gesperrt.',403);
   if(path.startsWith('/portal/passkey/'))return g.WhatsAppPasskeys.route(path.slice('/portal/passkey/'.length),data,env,record);
-  if(path==='/portal/brezel/publish'){
-   if(!accessRoster?.members.some(person=>person.id===record.memberId&&person.fitnessTrainer!==true))fail('Nur verifizierte Mitglieder können eine Rangliste übertragen.',403);
-   return g.PortalBrezelResults.publish(env,m.source,record.memberId,data.summary);
+  if(path==='/portal/brezel/publish'||path==='/portal/brezel/celebrate'){
+   if(!accessRoster?.members.some(person=>person.id===record.memberId&&person.fitnessTrainer!==true))fail('Nur verifizierte Mitglieder können Brezel-Ergebnisse melden.',403);
+   return path.endsWith('/publish')?g.PortalBrezelResults.publish(env,m.source,record.memberId,data.summary):
+    g.PortalBrezelResults.celebrate(env,m.source,record.memberId,data);
   }
   if(path==='/admin/portal/brezel/list')return g.PortalBrezelResults.list(env,m.source);
+  if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after);
   if(path==='/admin/portal/reminder-policy'){
    const policy=await reminderPolicy(env);
    if(data.enabled===undefined)return policy;
