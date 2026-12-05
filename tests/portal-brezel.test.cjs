@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Eine globale Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
@@ -43,4 +43,28 @@ test('Zahlenleiste ersetzt oder ergänzt den Wert und bewahrt Null und Vorzeiche
  assert.equal(scoreAfterKey('-20','Backspace'),'-2');
  assert.equal(scoreAfterKey('-2','Backspace'),'');
  assert.equal(scoreAfterKey('999999','9'),null);
+});
+
+test('Abgeschlossene Partien bleiben getrennt gespeichert und Korrekturen aktualisieren dieselbe Partie',()=>{
+ const history=[],game=make();
+ assert.equal(recordResult(history,make({finished:false}),null),null);
+ const id=recordResult(history,game,null);
+ game.players[0].scores[0]=4;
+ assert.equal(history[0].players[0].scores[0],20,'snapshot is independent');
+ assert.equal(recordResult(history,game,id),id);
+ assert.equal(history.length,1);assert.equal(history[0].players[0].scores[0],4);
+ assert.equal(recordResult(history,make({order:'lowest'}),null),2);
+ assert.deepEqual(restoreHistory(JSON.parse(JSON.stringify(history))),history);
+ const damaged={...history[0],id:3,players:[{name:'Test',scores:[null,0]}]};
+ assert.deepEqual(restoreHistory([...history,damaged]),history);
+});
+test('Gesamtwertung zählt Siege je Partie, auch bei verschiedenen Regeln und Gleichstand',()=>{
+ const history=[];
+ recordResult(history,make(),null);
+ recordResult(history,make({order:'lowest'}),null);
+ recordResult(history,make({players:[{name:'  anna  ',scores:[8,2]},{name:'David',scores:[1,0]}]}),null);
+ assert.deepEqual(overallResults(history),[
+  {name:'Anna',wins:2,games:3,place:1},{name:'Ben',wins:1,games:2,place:2},
+  {name:'Clara',wins:1,games:2,place:2},{name:'David',wins:0,games:1,place:4}
+ ]);
 });

@@ -71,7 +71,50 @@
    return {name:player.name,scores:player.scores,sum,place};
   });
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey};
+ const recordKey=id=>Number.isSafeInteger(id)&&id>0;
+ function restoreHistory(data){
+  const found=new Map();
+  if(Array.isArray(data))for(const entry of data){
+   if(!recordKey(entry?.id)||!Array.isArray(entry.players)||entry.players.length>maxPlayers||
+      !Number.isInteger(entry.rounds)||entry.rounds<1||entry.rounds>maxRounds)continue;
+   if(!entry.players.every(p=>validName(p?.name)&&Array.isArray(p.scores)&&p.scores.length===entry.rounds&&p.scores.every(isScore))||!entry.players.length)continue;
+   found.set(entry.id,{id:entry.id,rounds:entry.rounds,order:orderOf(entry.order),finished:true,
+    players:entry.players.map(p=>({name:p.name.trim(),scores:p.scores.slice()}))});
+  }
+  return [...found.values()].sort((a,b)=>a.id-b.id);
+ }
+ function recordResult(history,game,currentId){
+  if(!game.finished||!complete(game))return currentId;
+  const index=history.findIndex(entry=>entry.id===currentId);
+  const id=index<0?(history.at(-1)?.id??0)+1:currentId;
+  const entry={id,rounds:game.rounds,order:game.order,finished:true,
+   players:game.players.map(p=>({name:p.name,scores:p.scores.slice()}))};
+  if(index<0)history.push(entry);else history[index]=entry;
+  return id;
+ }
+ const nameKey=name=>name.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('de');
+ function overallResults(history){
+  const data=new Map();
+  for(const entry of history){
+   const ranked=ranking(entry),counts=new Map();
+   for(const p of ranked)counts.set(nameKey(p.name),(counts.get(nameKey(p.name))??0)+1);
+   const duplicates=new Map();
+   for(const p of ranked){
+    const base=nameKey(p.name);
+    // Old sheets can contain duplicate labels; don't assume that either label is the same person in another game.
+    const ambiguous=counts.get(base)>1;
+    const occurrence=(duplicates.get(base)??0)+1;duplicates.set(base,occurrence);
+    const key=ambiguous?JSON.stringify([base,entry.id,occurrence]):base;
+    if(!data.has(key))data.set(key,{name:ambiguous?p.name+' (Partie '+entry.id+', Nr. '+occurrence+')':p.name,games:0,wins:0});
+    const result=data.get(key);result.games++;
+    if(p.place===1)result.wins++;
+   }
+  }
+  const sorted=[...data.values()].sort((a,b)=>b.wins-a.wins||a.name.localeCompare(b.name,'de'));
+  let place=0;
+  return sorted.map((p,i)=>{if(!i||p.wins!==sorted[i-1].wins)place=i+1;return {...p,place};});
+ }
+ if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id),root=$('more-brezel');
  if(!root)return;
@@ -79,14 +122,19 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  const roundTitle=$('brezel-round'),roundCount=$('brezel-round-count'),sheetHead=$('brezel-sheet-head'),sheetScroll=$('brezel-sheet-scroll');
  const scoreTargets=new WeakMap();let activeInput=null,replaceDigit=true;
  const nodes=(tag,text)=>{const n=g.document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
- let game=empty(),archive=[];
+ let game=empty(),archive=[],history=[],recordId=null,legacyCleared=false;
  try{
   const prior=restoreLegacy(g.localStorage.getItem(legacyKey)),saved=g.localStorage.getItem(key);
-  game=saved===null?prior.game:restoreGame(saved);archive=prior.archive;
+  const data=parse(saved);
+  game=saved===null?prior.game:restoreGame(saved);archive=data?.legacyCleared?[]:prior.archive;
+  legacyCleared=data?.legacyCleared===true;
+  history=restoreHistory(data?.history);
+  recordId=history.some(entry=>entry.id===data?.recordId)?data.recordId:null;
+  if(game.finished&&recordId===null){recordId=recordResult(history,game,recordId);save();}
  }catch{status.textContent='Der Spielzettel kann auf diesem Gerät nicht dauerhaft gespeichert werden.';}
  function save(){
-  try{g.localStorage.setItem(key,JSON.stringify(game));status.textContent='';}
-  catch{status.textContent='Der Spielstand bleibt nur bis zum Schließen oder Neuladen erhalten.';}
+  try{g.localStorage.setItem(key,JSON.stringify({...game,history,recordId,legacyCleared}));status.textContent='';}
+  catch{status.textContent='Neue Änderungen konnten nicht dauerhaft gespeichert werden.';}
  }
  function method(){return (game.order==='lowest'?'Kleinste':'Höchste')+' Gesamtsumme gewinnt.';}
  function progress(){
@@ -94,6 +142,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   const progress=$('brezel-progress');
   const caption=filled===game.players.length?'✓ Runde vollständig':filled+' von '+game.players.length+' Ergebnissen in dieser Runde';
   if(progress.textContent!==caption)progress.textContent=caption;
+  $('brezel-reset').disabled=!history.length&&!archive.length&&!game.players.some(p=>p.scores.some(isScore));
  }
  function renderRounds(){
   roundTitle.textContent='Spielrunde '+(game.active+1)+' von '+game.rounds;
@@ -222,7 +271,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(next)focusScoreInput(next);
   else if(round>=0)selectRound(round);
   else if(complete(game)){
-   game.finished=true;save();render();$('brezel-ranking-title').focus();
+   game.finished=true;recordId=recordResult(history,game,recordId);save();render();$('brezel-ranking-title').focus();
   }
  }
  function enterDigit(key){
@@ -267,7 +316,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    input.addEventListener('change',()=>{
     if(game.started)return;
     const value=input.value.trim();
-    if(!validName(value)){input.value=player.name;return;}
+    if(!validName(value)||game.players.some(p=>p!==player&&nameKey(p.name)===nameKey(value))){input.value=player.name;status.textContent='Bitte für jeden Spieler einen eigenen Namen oder Zusatz eingeben.';return;}
     player.name=value;input.value=value;remove.setAttribute('aria-label',value+' entfernen');save();
    });
    remove.type='button';remove.className='secondary';remove.setAttribute('aria-label',player.name+' entfernen');
@@ -314,6 +363,49 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    row.append(heading,detail);list.append(row);
   }
  }
+ function renderHistory(){
+  const view=$('brezel-history'),content=$('brezel-history-content'),count=history.length;
+  $('brezel-history-count').textContent=count?'('+count+')':'';
+  $('brezel-reset').disabled=!count&&!archive.length&&!game.players.some(p=>p.scores.some(isScore));
+  if(!view.open)return;
+  content.replaceChildren();
+  if(!count){content.append(nodes('p','Noch keine abgeschlossenen Partien.'));return;}
+  content.append(nodes('h3','Gesamtwertung nach Siegen'),nodes('p','Bei geteiltem ersten Platz zählt für jeden ein Sieg. Rohpunkte aus verschiedenen Partien werden nicht addiert.'));
+  const ranks=nodes('ol');
+  for(const p of overallResults(history)){
+   const row=nodes('li');row.className='brezel-overall-row';
+   row.append(nodes('strong',p.place+'. '+p.name),nodes('span',p.wins+(p.wins===1?' Sieg':' Siege')+' · '+p.games+(p.games===1?' Partie':' Partien')));
+   ranks.append(row);
+  }
+  content.append(ranks,nodes('h3','Einzelne Partien'));
+  for(const entry of [...history].reverse()){
+   const detail=nodes('details'),caption=nodes('summary','Partie '+entry.id+' · '+entry.rounds+(entry.rounds===1?' Runde':' Runden'));
+   detail.append(caption);content.append(detail);
+   detail.addEventListener('toggle',()=>{
+    if(!detail.open||detail.children.length>1)return;
+    const results=nodes('ol');
+    for(const result of ranking(entry)){
+     const row=nodes('li');
+     row.append(nodes('strong',result.place+'. '+result.name),nodes('p',calculation(result)));
+     results.append(row);
+    }
+    detail.append(nodes('p',entry.order==='lowest'?'Kleinste Summe gewinnt.':'Höchste Summe gewinnt.'),results);
+   });
+  }
+ }
+ $('brezel-history').addEventListener('toggle',renderHistory);
+ $('brezel-reset').addEventListener('click',()=>{
+  if(!g.confirm('Alle Brezel-Ergebnisse löschen, auch frühere Partien und den aktuellen Spielstand? Die Spielernamen bleiben gespeichert.'))return;
+  const clean={...empty(),players:game.players.map(p=>({name:p.name,scores:scoresOf(null,3)}))};
+  try{
+   g.localStorage.setItem(key,JSON.stringify({...clean,history:[],recordId:null,legacyCleared:true}));
+   g.localStorage.removeItem(legacyKey);
+  }catch{status.textContent='Der Reset konnte nicht vollständig gespeichert werden.';return;}
+  game=clean;history=[];recordId=null;legacyCleared=true;archive=[];nameInput.value='';
+  $('brezel-archive').open=false;$('brezel-archive').hidden=true;$('brezel-archive-list').replaceChildren();
+  $('brezel-history').open=false;render();status.textContent='Ergebnisse gelöscht. Spielernamen behalten.';
+  $('brezel-setup-title').focus();
+ });
  function renderArchive(){
   if(!archive.length)return;
   $('brezel-archive').hidden=false;
@@ -339,6 +431,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  ];
  function render(){
   const started=game.started,step=game.step;
+  renderHistory();
   root.classList.toggle('is-setup',!started);
   root.classList.toggle('is-playing',started&&!game.finished);
   root.classList.toggle('is-finished',game.finished);
@@ -384,13 +477,16 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   const next=orderOf(orderSelect.value);
   if(next===game.order)return;
   if(game.finished&&!g.confirm('Die Rangliste nach der neuen Wertung sortieren?')){orderSelect.value=game.order;return;}
-  game.order=next;save();
-  if(game.finished)renderRanking();
+  game.order=next;
+  if(game.finished)recordId=recordResult(history,game,recordId);
+  save();
+  if(game.finished){renderRanking();renderHistory();}
  });
  $('brezel-add-form').addEventListener('submit',event=>{
   event.preventDefault();
   const name=nameInput.value.trim();
   if(game.started||!validName(name)||game.players.length>=maxPlayers)return;
+  if(game.players.some(p=>nameKey(p.name)===nameKey(name))){status.textContent='Der Name ist schon eingetragen. Bitte einen Zusatz verwenden.';nameInput.focus();return;}
   game.players.push({name,scores:scoresOf(null,game.rounds)});nameInput.value='';
   save();renderNames();nameInput.focus();
  });
@@ -413,7 +509,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  });
  function restartGame(replay){
   if(!game.started||replay&&!game.finished)return;
-  if(game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die bisherigen Ergebnisse löschen und neu beginnen? Die Namen bleiben eingetragen; der letzte Spieler rückt nach vorne.'))return;
+  if(!game.finished&&game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die laufende Runde verwerfen? Abgeschlossene Partien und Spielernamen bleiben gespeichert.'))return;
+  recordId=null;
   game.players=nextGamePlayers(game.players,game.rounds);
   game.started=replay;game.finished=false;game.active=0;
   if(replay){save();render();focusScore();}
