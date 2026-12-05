@@ -164,19 +164,23 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  const roundTitle=$('brezel-round'),roundCount=$('brezel-round-count'),sheetHead=$('brezel-sheet-head'),sheetScroll=$('brezel-sheet-scroll');
  const scoreTargets=new WeakMap();let activeInput=null,replaceDigit=true;
  const nodes=(tag,text)=>{const n=g.document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
- let game=empty(),archive=[],history=[],recordId=null,legacyCleared=false,group=null,shareBusy=false;
+ let game=empty(),archive=[],history=[],recordId=null,legacyCleared=false,group=null;
+ let shareRevision=0,shareReceipt=null,shareBusy=false,shareError=null;
  try{
   const prior=restoreLegacy(g.localStorage.getItem(legacyKey)),saved=g.localStorage.getItem(key);
   const data=parse(saved);
   game=saved===null?prior.game:restoreGame(saved);archive=data?.legacyCleared?[]:prior.archive;
   legacyCleared=data?.legacyCleared===true;
   group=groupOf(data?.group);
+  shareRevision=Number.isSafeInteger(data?.shareRevision)&&data.shareRevision>=0?data.shareRevision:0;
+  if(group&&data?.shareReceipt?.groupId===group.id&&Number.isSafeInteger(data.shareReceipt.revision)&&
+     data.shareReceipt.revision>=0&&data.shareReceipt.revision<=shareRevision)shareReceipt={groupId:group.id,revision:data.shareReceipt.revision};
   history=restoreHistory(data?.history);
   recordId=history.some(entry=>entry.id===data?.recordId)?data.recordId:null;
   if(game.finished&&recordId===null){recordId=recordResult(history,game,recordId,group?.id);save();}
  }catch{status.textContent='Der Spielzettel kann auf diesem Gerät nicht dauerhaft gespeichert werden.';}
  function save(){
-  try{g.localStorage.setItem(key,JSON.stringify({...game,history,recordId,legacyCleared,group}));status.textContent='';}
+  try{g.localStorage.setItem(key,JSON.stringify({...game,history,recordId,legacyCleared,group,shareRevision,shareReceipt}));status.textContent='';}
   catch{status.textContent='Neue Änderungen konnten nicht dauerhaft gespeichert werden.';}
  }
  function method(){return (game.order==='lowest'?'Kleinste':'Höchste')+' Gesamtsumme gewinnt.';}
@@ -315,7 +319,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(next)focusScoreInput(next);
   else if(round>=0)selectRound(round);
   else if(complete(game)){
-   game.finished=true;recordId=recordResult(history,game,recordId,group?.id);save();render();$('brezel-ranking-title').focus();
+   game.finished=true;recordId=recordResult(history,game,recordId,group?.id);shareRevision++;shareError=null;save();render();$('brezel-ranking-title').focus();
   }
  }
  function enterDigit(key){
@@ -429,9 +433,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  function renderHistory(){
   const view=$('brezel-history'),content=$('brezel-history-content'),count=history.length;
   $('brezel-history-count').textContent=count?'('+count+')':'';
-  const share=$('brezel-house-share');
-  share.hidden=!group;
-  share.disabled=shareBusy||!history.some(entry=>entry.groupId===group?.id);
+  renderShare();
 
   $('brezel-reset').disabled=!count&&!archive.length&&!game.players.some(p=>p.scores.some(isScore));
   if(!view.open)return;
@@ -478,19 +480,44 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   }
  }
  $('brezel-history').addEventListener('toggle',renderHistory);
- $('brezel-house-share').addEventListener('click',async()=>{
-  if(shareBusy)return;
-  const summary=houseSummary(history,group),message=$('brezel-house-share-status'),button=$('brezel-house-share');
+ function correctingSharedGroup(){
+  return !!group&&game.started&&!game.finished&&recordId!==null&&
+   history.some(entry=>entry.id===recordId&&entry.groupId===group.id);
+ }
+ const shareLocations=[['brezel-house-share','brezel-house-share-status'],['brezel-house-share-final','brezel-house-share-final-status']];
+ function renderShare(){
+  const hasResults=!!group&&history.some(entry=>entry.groupId===group.id),correcting=correctingSharedGroup();
+  const prior=!!group&&shareReceipt?.groupId===group.id;
+  const failed=!!group&&shareError?.groupId===group.id&&shareError.revision===shareRevision;
+  let message='';
+  if(correcting)message='Korrektur läuft. Bitte zuerst neu auswerten.';
+  else if(shareBusy&&group)message='Wird übertragen …';
+  else if(failed)message='Übertragung nicht bestätigt. Bitte erneut versuchen.';
+  else if(prior)message=shareReceipt.revision===shareRevision?'Im Gerätehaus gespeichert.':'Ergebnis aktualisiert. Bitte erneut übertragen.';
+  else if(hasResults)message='Noch keine Übertragung auf diesem Gerät bestätigt.';
+  for(const [buttonId,messageId] of shareLocations){
+   const button=$(buttonId),label=$(messageId);
+   button.hidden=!hasResults;
+   button.disabled=!hasResults||shareBusy||correcting;
+   button.textContent=prior?'Erneut ans Gerätehaus übertragen':'Ans Gerätehaus übertragen';
+   if(label.textContent!==message)label.textContent=message;
+  }
+ }
+ async function shareToHouse(){
+  if(shareBusy||correctingSharedGroup())return;
+  const summary=houseSummary(history,group);
   if(!summary)return;
   if(!g.confirm('Rangliste, Brezelanzahl und Einzelrekorde von „'+summary.name+'“ für die Gerätehaus-Verwaltung freigeben?'))return;
-  shareBusy=true;button.disabled=true;message.textContent='Wird übertragen …';
+  const receipt={groupId:summary.id,revision:shareRevision};
+  shareBusy=true;shareError=null;renderShare();
   try{
    const result=await g.H2OPortal.api('brezel/publish',{summary});
    if(result?.saved!==true)throw Error('Übertragung nicht bestätigt.');
-   message.textContent='Im Gerätehaus gespeichert.';
-  }catch{message.textContent='Übertragung nicht bestätigt. Bitte erneut versuchen.';}
-  finally{shareBusy=false;button.disabled=!history.some(entry=>entry.groupId===group?.id);}
- });
+   if(group?.id===receipt.groupId){shareReceipt=receipt;save();}
+  }catch{shareError=receipt;}
+  finally{shareBusy=false;renderShare();}
+ }
+ for(const [buttonId] of shareLocations)$(buttonId).addEventListener('click',shareToHouse);
 
  const resetDialog=$('brezel-reset-dialog');
  $('brezel-reset').addEventListener('click',()=>{if(!resetDialog.open)resetDialog.showModal();});
@@ -509,7 +536,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    g.localStorage.setItem(key,JSON.stringify({...clean,history:[],recordId:null,legacyCleared:true,group:cleanGroup}));
    g.localStorage.removeItem(legacyKey);
   }catch{status.textContent='Der Reset konnte nicht vollständig gespeichert werden.';return;}
-  game=clean;history=[];recordId=null;legacyCleared=true;archive=[];group=cleanGroup;nameInput.value='';
+  game=clean;history=[];recordId=null;legacyCleared=true;archive=[];group=cleanGroup;shareRevision=0;shareReceipt=null;shareError=null;nameInput.value='';
   $('brezel-archive').open=false;$('brezel-archive').hidden=true;$('brezel-archive-list').replaceChildren();
   $('brezel-history').open=false;render();status.textContent='Ergebnisse gelöscht. Spielernamen behalten.';
   $('brezel-setup-title').focus();
@@ -593,8 +620,10 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  $('brezel-setup-rule-next').addEventListener('click',()=>{
   if(!roundCount.reportValidity())return;
   const name=$('brezel-group-name').value.trim();
-  if(name!==group?.name)group=name?{id:g.crypto.randomUUID(),name}:null;
-  $('brezel-house-share-status').textContent='';
+  if(name!==group?.name){
+   group=name?{id:g.crypto.randomUUID(),name}:null;
+   shareRevision=0;shareReceipt=null;shareError=null;
+  }
 
   game.rounds=roundCount.valueAsNumber;
   for(const player of game.players)player.scores=scoresOf(player.scores,game.rounds);
