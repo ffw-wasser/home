@@ -53,12 +53,18 @@ assert.equal(await snow(),'brezel-snow-far');
 await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await snow(),'none');
 await page.emulateMedia({reducedMotion:'no-preference'});
 await page.setViewportSize(landscape);
-const side=await brezel.locator('.brezel-sidebar').boundingBox(),play=await brezel.locator('.brezel-play').boundingBox();
-assert.ok(side.x+side.width<play.x,'two columns in landscape');
+const setup=brezel.locator('#brezel-before-start');
 const rule=brezel.locator('#brezel-order');
+assert.equal(await brezel.locator('.brezel-sidebar').isVisible(),false,'the separate explanatory sidebar is hidden in setup');
+assert.equal(await setup.locator('#brezel-order').count(),1,'fields and next action share one setup card');
+assert.equal(await setup.locator('#brezel-setup-rule-next').isVisible(),true);
+assert.equal(await setup.getByRole('textbox',{name:'Spielername'}).isVisible(),false);
+assert.equal(await setup.locator('#brezel-steps [aria-current="step"]').innerText(),'1 Wertung');
 await brezel.getByRole('spinbutton',{name:'Anzahl der Spielrunden'}).fill('2');
 await rule.selectOption('lowest');
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
+assert.equal(await rule.isVisible(),false);
+assert.equal(await setup.locator('#brezel-steps [aria-current="step"]').innerText(),'2 Spieler');
 for(const name of ['Anna Beispiel','Ben Muster']){
  await brezel.getByRole('textbox',{name:'Spielername'}).fill(name);
  await brezel.getByRole('button',{name:'Spieler hinzufügen'}).click();
@@ -79,7 +85,12 @@ async function captureBrezel(name,target=brezel,viewport={width:1100,height:900}
  fs.writeFileSync(sizesFile,JSON.stringify(sizes,null,2)+'\n');
  await page.setViewportSize(previous);
 }
-await captureBrezel('h2o-brezel-einrichtung');
+assert.equal(await setup.locator('#brezel-steps [aria-current="step"]').innerText(),'3 Prüfen');
+assert.equal(await setup.getByRole('textbox',{name:'Spielername'}).isVisible(),false);
+await setup.getByRole('button',{name:'Zurück',exact:true}).click();
+assert.equal(await setup.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Anna Beispiel');
+await setup.getByRole('button',{name:'Weiter zur Übersicht'}).click();
+await captureBrezel('h2o-brezel-einrichtung',setup,portrait);
 await brezel.getByRole('button',{name:'Spiel starten'}).click();
 const restart=brezel.locator('#brezel-new-game');
 assert.equal(await restart.isVisible(),true);

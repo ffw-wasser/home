@@ -1249,20 +1249,26 @@ body #deckel-main > #portal-page-more-brezel {
   #more-brezel select { appearance: auto; padding-inline-end: 0; background-image: none; }
 }
 
-#more-brezel .brezel-setup-actions:not([hidden]) {
-  padding: .65rem;
-  border: 1px solid var(--line);
-  border-radius: .9rem;
-  background: var(--card, #fff);
+#more-brezel.is-setup :is(.brezel-sidebar,.brezel-storage-note) { display: none; }
+#more-brezel.is-setup .brezel-play { grid-column: 1 / -1; }
+#more-brezel.is-setup #brezel-before-start {
+  width: min(100%,36rem); margin: 0 auto .65rem;
 }
-#more-brezel.is-setup .brezel-storage-note { display: none; }
+#more-brezel #brezel-before-start :is(.brezel-setup-fields,.brezel-setup-review) { min-width: 0; }
+#more-brezel #brezel-before-start .brezel-setup-actions { margin-top: .65rem; }
+#more-brezel #brezel-before-start .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; min-height: 44px; margin: 0 !important; }
+#more-brezel #brezel-before-start #brezel-names > li {
+  grid-template-columns: minmax(0,1fr) 44px; column-gap: .35rem; padding-bottom: .2rem;
+}
+#more-brezel #brezel-before-start #brezel-names > li button {
+  width: 44px; min-height: 44px; padding: 0; font-size: 1.15em;
+}
 @media (orientation: portrait) {
   #more-brezel .portal-more-back { margin-bottom: .35rem; }
   #more-brezel .brezel-intro { display: none; }
   #more-brezel .brezel-workspace :is(.brezel-sidebar, .brezel-play) { min-width: 0; }
   #more-brezel .brezel-panel { margin-block: 0 .45rem; }
   #more-brezel.is-setup .brezel-play { order: -1; }
-  #more-brezel.is-setup .brezel-sidebar:has(> #brezel-controls[hidden]) { display: none; }
   #more-brezel .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; }
 }
 

@@ -343,7 +343,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  function renderNames(){
   const list=$('brezel-names');list.replaceChildren();
   game.players.forEach((player,i)=>{
-   const row=nodes('li'),input=nodes('input'),remove=nodes('button','Entfernen');
+   const row=nodes('li'),input=nodes('input'),remove=nodes('button','×');
    input.type='text';input.maxLength=40;input.value=player.name;input.autocomplete='off';
    input.setAttribute('aria-label','Name von Spieler '+(i+1));
    input.addEventListener('change',()=>{
@@ -361,7 +361,6 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   });
   nameInput.disabled=$('brezel-add').disabled=game.players.length>=maxPlayers;
   $('brezel-setup-next').disabled=$('brezel-ready').disabled=game.players.length===0;
-  $('brezel-roster-count').textContent=game.players.length+' Spieler eingetragen.';
  }
  function makeScoreInput(player,i,round,row){
   const input=nodes('input');
@@ -490,11 +489,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    }
   });
  }
- const steps=[
-  ['Spiel einstellen','Lege die Anzahl der Spielrunden fest und wähle, welche Gesamtsumme gewinnt.'],
-  ['Spieler eintragen','Trage die Spieler in der Reihenfolge ein, in der ihr würfelt.'],
-  ['Alles bereit?','Prüfe Wertung und Reihenfolge. Pro Spielrunde tragt ihr je Spieler ein Ergebnis ein.']
- ];
+ const steps=['Spiel einstellen','Spieler eintragen','Bereit zum Start?'];
  function render(){
   const started=game.started,step=game.step;
   renderHistory();
@@ -521,16 +516,13 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    if(game.finished)renderRanking();else{renderRounds();renderSheet();}
    return;
   }
-  $('brezel-setup-progress').textContent='Schritt '+(step+1)+' von 3';
   [...$('brezel-steps').children].forEach((item,i)=>{
    if(i===step)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
   });
-  $('brezel-setup-title').textContent=steps[step][0];
-  $('brezel-setup-copy').textContent=steps[step][1];
+  $('brezel-setup-title').textContent=steps[step];
   $('brezel-setup-back').hidden=step===0;
   $('brezel-setup-next').hidden=step!==1;
   $('brezel-setup-rule-next').hidden=step!==0;
-  $('brezel-roster-count').hidden=step!==1;
   $('brezel-setup-review').hidden=step!==2;
   $('brezel-ready').hidden=step!==2;
   if(step===2){
