@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test');
 const {validate,publish,list}=require('../cloudflare/push/brezel-results');
-const {recordResult,houseSummary}=require('../js/features/portal/portal-brezel');
+const {recordResult,houseSummary,berlinDay,dailyEntries,restoreHistory}=require('../js/features/portal/portal-brezel');
 const id='c5703964-45e6-4402-8ab2-9204fd569205';
-const fixture={id,name:'Spielgruppe A',ranking:[{name:'Ada',pretzels:1,place:3,scores:[9]}],bestRounds:[{order:'lowest',points:0,names:['Ada'],rounds:[1]}]};
+const fixture={id,day:berlinDay(),name:'Spielgruppe A',ranking:[{name:'Ada',pretzels:1,place:3,scores:[9]}],bestRounds:[{order:'lowest',points:0,names:['Ada'],rounds:[1]}]};
 test('Nur Ergebnisse der gewählten Spielgruppe exportieren, ohne Würfe oder Rechenwege',()=>{
  const player=(name,score)=>({name,scores:[score]});
  const make=(people,order='highest')=>({finished:true,rounds:1,order,players:people});
@@ -11,7 +11,7 @@ test('Nur Ergebnisse der gewählten Spielgruppe exportieren, ohne Würfe oder Re
  recordResult(history,make([player('Ada',8),player('Ben',2)]),null,id);
  recordResult(history,make([player('Nur am anderen Tisch',99)]),null,'1b9de067-6c8c-4365-af84-9dff638356ab');
  const summary=houseSummary(history,{id,name:'Tisch 1'});
- assert.deepEqual(summary,{id,name:'Tisch 1',ranking:[{place:1,name:'Ada',pretzels:1},{place:2,name:'Ben',pretzels:0}],bestRounds:[{order:'highest',points:8,names:['Ada']}],highestRound:{points:8,names:['Ada']}});
+ assert.deepEqual(summary,{id,day:berlinDay(),name:'Tisch 1',ranking:[{place:1,name:'Ada',pretzels:1},{place:2,name:'Ben',pretzels:0}],bestRounds:[{order:'highest',points:8,names:['Ada']}],highestRound:{points:8,names:['Ada']}});
  assert.equal(houseSummary(history,{id:'6cab5c89-210f-4fe9-9b26-297d254598c9',name:'Tisch 2'}),null);
 });
 test('Absoluter Höchstwert mit Gleichstand zählt auch aus Niedrigstwert-Partien',()=>{
@@ -30,7 +30,7 @@ test('Übertragung whitelisted Felder, setzt Ränge selbst, grenzt Gruppen und B
  global.CentralLedger={seal:async(_e,value,aad)=>({value,aad}),open:async(_e,result,aad)=>{assert.equal(result.aad,aad);return result.value;}};
  const env={DB:{prepare:sql=>({bind(...args){return{
   async run(){assert.match(sql,/ON CONFLICT\(source,owner,group_id\)/);const [source,owner,group_id,updated_at,payload]=args;rows.set(JSON.stringify([source,owner,group_id]),{source,owner,group_id,updated_at,payload});},
-  async all(){return {results:[...rows.values()].filter(r=>r.source===args[0])};}
+  async all(){return {results:[...rows.values()].filter(r=>r.source===args[0]&&r.updated_at>=args[1]&&r.group_id.endsWith(args[2]))};}
  };}})}};
  assert.deepEqual(validate(fixture),{id,name:'Spielgruppe A',ranking:[{place:1,name:'Ada',pretzels:1}],bestRounds:[{order:'lowest',points:0,names:['Ada']}]});
  assert.throws(()=>validate({...fixture,ranking:[{name:'Ada',pretzels:-1}]}),{status:400});
@@ -62,7 +62,7 @@ test('Der echte Worker erlaubt Upload nur Mitgliedern und Abruf nur der Geräteh
 test('300-Punkte-Meldung ist verschlüsselt, einmalig, zeitlich begrenzt und nur für die Verwaltung lesbar',async()=>{
  const {fixture:portal}=require('./helpers/portal-fixture.cjs');
  const f=await portal();
- const data={id:id+'.0.0',name:'Spieler Test',points:300,scores:[300,450],group:'Nicht übertragen'};
+ const data={id:id+'.0.0',name:'Spieler Test',points:300,day:berlinDay(),scores:[300,450],group:'Nicht übertragen'};
  assert.equal((await f.call('brezel/celebrate',{...data,points:3000})).status,400);
  assert.equal((await f.call('brezel/celebrations',{after:0})).status,404);
  assert.equal((await f.call('brezel/celebrate',data)).status,200);
@@ -85,7 +85,7 @@ test('300-Punkte-Meldung ist verschlüsselt, einmalig, zeitlich begrenzt und nur
 test('Gerätehaus-Reset ist bestätigt, atomar, serverseitig geschützt und auf diese Brezel-Anzeige begrenzt',async()=>{
  const {fixture:portal}=require('./helpers/portal-fixture.cjs');
  const f=await portal();
- const data={id:id+'.0.0',name:'Testname',points:300};
+ const data={id:id+'.0.0',name:'Testname',points:300,day:berlinDay()};
  assert.equal((await f.call('brezel/publish',{summary:fixture})).status,200);
  assert.equal((await f.call('brezel/celebrate',data)).status,200);
  await f.c.PortalBrezelResults.publish(f.env,'other-source','member-1',fixture);
@@ -107,4 +107,41 @@ test('Gerätehaus-Reset ist bestätigt, atomar, serverseitig geschützt und auf 
  assert.equal((await f.c.PortalBrezelResults.list(f.env,'other-source')).groups.length,1);
  assert.equal((await f.c.PortalBrezelResults.celebrations(f.env,'other-source',0)).events.length,1);
  assert.equal((await f.call('brezel/publish',{summary:fixture})).status,200,'Neue Übertragung nach dem Reset möglich');
+});
+
+test('Berliner Kalendertag: ältere und undatierte Partien bleiben erhalten, zählen aber nicht',()=>{
+ const old='2026-07-14', today='2026-07-15';
+ assert.equal(berlinDay(Date.parse('2026-07-14T21:59:59.999Z')),old);
+ assert.equal(berlinDay(Date.parse('2026-07-14T22:00:00Z')),today);
+ assert.equal(berlinDay(Date.parse('2026-12-05T23:00:00Z')),'2026-12-06');
+ const game=(name,score)=>({finished:true,rounds:1,order:'highest',players:[{name,scores:[score]}]});
+ const history=[];
+ const first=recordResult(history,game('Gestern',900),null,id,old);
+ recordResult(history,game('Unbekannt',500),null,id,null);
+ recordResult(history,game('Heute',10),null,id,today);
+ recordResult(history,game('Gestern',950),first,id,today);
+ assert.equal(restoreHistory(history).length,3);
+ assert.deepEqual(dailyEntries(history,today).map(x=>x.players[0].name),['Heute']);
+ const results=houseSummary(history,{id,name:'Tisch 1'},today);
+ assert.deepEqual(results.ranking,[{place:1,name:'Heute',pretzels:1}]);
+ assert.equal(results.highestRound.points,10);
+ assert.equal(houseSummary(history,{id,name:'Tisch 1'},'2026-07-16'),null);
+});
+test('Worker blendet alte Übersichten nach Berliner Mitternacht aus und lehnt verspätete Übertragungen ab',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal({now:Date.parse('2026-07-14T21:59:56Z')});
+ const summary={...fixture,day:'2026-07-14'};
+ const alert={id:id+'.0.0',name:'Testname',points:300,day:summary.day};
+ assert.equal((await f.call('brezel/publish',{summary})).status,200);
+ assert.equal((await f.call('brezel/list',{},null,true)).value.groups.length,1);
+ assert.equal((await f.call('brezel/celebrate',alert)).status,200);
+ f.clock.now+=4500;
+ assert.deepEqual((await f.call('brezel/list',{},null,true)).value,{groups:[]});
+ assert.deepEqual((await f.call('brezel/celebrations',{after:0},null,true)).value,{events:[]});
+ assert.equal((await f.call('brezel/publish',{summary})).status,409);
+ assert.equal((await f.call('brezel/celebrate',alert)).status,409);
+ assert.equal((await f.call('brezel/publish',{summary:{...summary,day:undefined}})).status,409);
+ assert.equal((await f.call('brezel/publish',{summary:{...summary,day:'2026-07-15',name:'Heute'}})).status,200);
+ assert.deepEqual((await f.call('brezel/list',{},null,true)).value.groups.map(x=>x.name),['Heute']);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM portal_brezel_results').get().n,2,'Ältere Ergebnisse bleiben gespeichert.');
 });

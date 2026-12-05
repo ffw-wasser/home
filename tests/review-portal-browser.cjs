@@ -234,6 +234,7 @@ await finalShare.click();
 await brezel.getByText('Im Gerätehaus gespeichert.',{exact:true}).filter({visible:true}).waitFor();
 const exported=await page.evaluate(()=>window.transferredBrezel);
 assert.equal(exported.name,'Tisch 1');
+assert.match(exported.day,/^\d{4}-\d{2}-\d{2}$/);
 assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
 assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
 assert.deepEqual(exported.highestRound,{points:31,names:['Ben Muster']});
@@ -279,7 +280,7 @@ await digit(3);await digit(0);await digit(0);
 assert.deepEqual(await page.evaluate(()=>brezelCheers),[],'no live message before the score is confirmed');
 await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 await page.waitForFunction(()=>brezelCheers.length===1);
-const [cheer]=await page.evaluate(()=>brezelCheers);assert.deepEqual(Object.keys(cheer).sort(),['id','name','points']);assert.equal(cheer.name,'Ben Muster');assert.equal(cheer.points,300);
+const [cheer]=await page.evaluate(()=>brezelCheers);assert.deepEqual(Object.keys(cheer).sort(),['day','id','name','points']);assert.equal(cheer.name,'Ben Muster');assert.equal(cheer.points,300);
 await ben.click();await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 assert.equal(await page.evaluate(()=>brezelCheers.length),1,'same confirmed cell does not send twice');
 await ben.click();await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(1);
@@ -301,7 +302,7 @@ if(process.env.CAPTURE_BREZEL_HELP==='1'){
 }
 // Use this completed two-game fixture for the separate setup and reset scenarios.
 const twoGames=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).history);
-await page.evaluate(({saved,twoGames})=>{const state=JSON.parse(saved);state.history=twoGames;localStorage.setItem('h2o-brezel-game-v2',JSON.stringify(state));},{saved:finishedGame,twoGames});
+await page.evaluate(({saved,twoGames})=>{const state=JSON.parse(saved);state.history=[...twoGames,{...twoGames[0],id:99,day:'2025-01-01',players:[{name:'Ergebnis von gestern',scores:[1,2]}]},{...twoGames[0],id:100,day:undefined,players:[{name:'Ohne Datum',scores:[1,2]}]}];localStorage.setItem('h2o-brezel-game-v2',JSON.stringify(state));},{saved:finishedGame,twoGames});
 await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
@@ -393,7 +394,7 @@ await resetDialog.getByRole('button',{name:'Neues Spiel starten'}).click();
 assert.equal(await planTable.isVisible(),true);
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 1 von 2');
 assert.equal(await brezel.locator('#brezel-starter').innerText(),'Finn Muster beginnt.');
-assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).history.length),2,'a fresh game preserves prior results');
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).history.length),4,'a fresh game preserves prior results, including hidden older entries');
 await history.locator('summary').first().click();
 await page.evaluate(()=>localStorage.setItem('h2o-brezel-sheet-v1',JSON.stringify({rounds:1,players:[{name:'Alte Probe',scores:[7]}]})));
 await reset.click();
@@ -409,7 +410,7 @@ await page.reload();await page.locator('.portal-agenda-summary').first().waitFor
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 await history.locator('summary').first().click();
-await history.getByText('Noch keine abgeschlossenen Partien.').waitFor();
+await history.getByText('Heute noch keine abgeschlossenen Partien.').waitFor();
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Finn Muster');
 await brezel.getByRole('button',{name:'Zurück zu Mehr'}).click();

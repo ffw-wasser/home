@@ -6,6 +6,9 @@
   'CREATE TABLE IF NOT EXISTS portal_brezel_celebrations (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, owner TEXT NOT NULL, event_id TEXT NOT NULL, created_at INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(source,owner,event_id))',
   'CREATE INDEX IF NOT EXISTS portal_brezel_celebrations_recent ON portal_brezel_celebrations(source,created_at)',
   'CREATE INDEX IF NOT EXISTS portal_brezel_celebrations_expiry ON portal_brezel_celebrations(created_at)'];
+ const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
+ const berlinDay=(now=Date.now())=>dayFormat.format(now);
+ function requireToday(day){if(day!==berlinDay())fail('Nur Ergebnisse vom heutigen Spieltag können übertragen werden.',409);}
  const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
  const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=max;
  const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
@@ -39,14 +42,19 @@
  async function publish(env,source,owner,data){
   if(!owner)fail('Kein Mitgliedszugang.',403);
   const summary=validate(data),L=g.CentralLedger;
-  const payload=await L.seal(env,summary,purpose(source,owner,summary.id)),updatedAt=Date.now();
+  requireToday(data.day);summary.day=data.day;
+  const storedId=summary.id+'@'+summary.day;
+  const payload=await L.seal(env,summary,purpose(source,owner,storedId)),updatedAt=Date.now();
+  requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
-   .bind(source,owner,summary.id,updatedAt,payload).run();
+   .bind(source,owner,storedId,updatedAt,payload).run();
   return {saved:true,updatedAt};
  }
  async function list(env,source){
-  const found=await env.DB.prepare('SELECT owner,group_id,updated_at,payload FROM portal_brezel_results WHERE source=? ORDER BY updated_at DESC LIMIT 100').bind(source).all();
-  return {groups:await Promise.all(found.results.map(async row=>({...await g.CentralLedger.open(env,row.payload,purpose(source,row.owner,row.group_id)),updatedAt:row.updated_at})))};
+  const day=berlinDay();
+  const found=await env.DB.prepare('SELECT owner,group_id,updated_at,payload FROM portal_brezel_results WHERE source=? AND updated_at>=? AND substr(group_id,-11)=? ORDER BY updated_at DESC LIMIT 100').bind(source,Date.now()-26*3600000,'@'+day).all();
+  const groups=await Promise.all(found.results.map(async row=>({...await g.CentralLedger.open(env,row.payload,purpose(source,row.owner,row.group_id)),updatedAt:row.updated_at})));
+  return {groups:groups.filter(group=>group.day===day&&day===berlinDay())};
  }
  const celebrationPurpose=(source,owner,id)=>'brezel-300:'+JSON.stringify([source,owner,id]);
  async function celebrate(env,source,owner,data){
@@ -54,6 +62,7 @@
   if(!owner||!idPattern.test(party||'')||!/^\d{1,2}$/.test(round??'')||!/^\d{1,2}$/.test(player??'')||
      Number(round)>98||Number(player)>29||extra!==undefined||data.points!==300||!text(data.name,40)||
      /[\u0000-\u001f\u007f]/.test(data.name))fail('Ungültige Brezel-Meldung.');
+  requireToday(data.day);
   const at=Date.now(),id=data.id;
   const payload=await g.CentralLedger.seal(env,{name:data.name.trim()},celebrationPurpose(source,owner,id));
   const result=await env.DB.prepare('INSERT OR IGNORE INTO portal_brezel_celebrations(source,owner,event_id,created_at,payload) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM portal_brezel_celebrations WHERE source=? AND owner=? AND created_at>=?)<12')
@@ -64,9 +73,9 @@
  }
  async function celebrations(env,source,after){
   if(!Number.isSafeInteger(after)||after<0)fail('Ungültiger Stand der Brezel-Meldungen.');
-  const recent=Date.now()-(after===0?8000:25000);
-  const rows=await env.DB.prepare('SELECT seq,owner,event_id,payload FROM portal_brezel_celebrations WHERE source=? AND created_at>=? AND seq>? ORDER BY seq LIMIT 32').bind(source,recent,after).all();
-  return {events:await Promise.all(rows.results.map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})))};
+  const recent=Date.now()-(after===0?8000:25000),day=berlinDay();
+  const rows=await env.DB.prepare('SELECT seq,owner,event_id,created_at,payload FROM portal_brezel_celebrations WHERE source=? AND created_at>=? AND seq>? ORDER BY seq LIMIT 32').bind(source,recent,after).all();
+  return {events:await Promise.all(rows.results.filter(row=>berlinDay(row.created_at)===day).map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})))};
  }
  async function purgeCelebrations(env){
   await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();

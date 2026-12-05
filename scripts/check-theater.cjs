@@ -94,7 +94,7 @@ assert.equal(await page.evaluate(()=>qaBrezelResets),1);
 assert.equal(await page.evaluate(()=>qaOrders.length),2,'Theater bleibt unverändert');
 assert.equal(await reset.isDisabled(),true);
 await dashboard.locator('#brezel-house-refresh').click();
-await dashboard.getByText('Noch keine Rangliste übertragen.',{exact:true}).waitFor();
+await dashboard.getByText('Heute noch keine Rangliste übertragen.',{exact:true}).waitFor();
 await dashboard.locator('.brezel-house-header > .outline-button').click();
 assert.equal(await groupCards.count(),0);
 assert.equal(await dashboard.locator('#brezel-house-leaders .brezel-house-summary').count(),0);
