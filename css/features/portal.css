@@ -1602,3 +1602,6 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel #brezel-history-content > .brezel-party-tile { background: #eef6ee; border-color: #bbd2c3; }
 #more-brezel .brezel-party-heading { color: #24543d; }
 #more-brezel .brezel-records .brezel-single-record { background: #edf3fa; border-color: #bdcfe0; }
+
+#brezel-group-field + p { margin: 0 0 .4rem; }
+#brezel-house-share-status:empty { display: none; }

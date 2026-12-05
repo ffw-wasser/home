@@ -317,7 +317,7 @@
   },
   "h2o-brezel-einrichtung": {
     "width": 324,
-    "height": 329
+    "height": 452
   },
   "h2o-brezel-spielplan": {
     "width": 374,
@@ -326,5 +326,9 @@
   "h2o-brezel-reset": {
     "width": 348,
     "height": 480
+  },
+  "geraetehaus-brezel": {
+    "width": 728,
+    "height": 409
   }
 }

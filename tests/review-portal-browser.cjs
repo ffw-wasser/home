@@ -81,6 +81,9 @@ assert.equal(await setup.locator('#brezel-setup-rule-next').isVisible(),true);
 assert.equal(await setup.getByRole('textbox',{name:'Spielername'}).isVisible(),false);
 assert.equal(await setup.locator('#brezel-steps [aria-current="step"]').innerText(),'1 Wertung');
 await brezel.getByRole('spinbutton',{name:'Anzahl der Spielrunden'}).fill('2');
+await brezel.locator('#brezel-group-name').fill('Tisch 1');
+if(process.env.CAPTURE_HOUSE_HELP==='1')await captureBrezel('h2o-brezel-einrichtung',setup,portrait);
+
 await rule.selectOption('lowest');
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
 assert.equal(await rule.isVisible(),false);
@@ -92,7 +95,7 @@ for(const name of ['Anna Beispiel','Ben Muster']){
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/2 Spielrunden · Kleinste Gesamtsumme gewinnt/);
 async function captureBrezel(name,target=brezel,viewport={width:1100,height:900}){
- if(process.env.CAPTURE_BREZEL_HELP!=='1')return;
+ if(process.env.CAPTURE_BREZEL_HELP!=='1'&&!(process.env.CAPTURE_HOUSE_HELP==='1'&&name==='h2o-brezel-einrichtung'&&await rule.isVisible()))return;
  const previous=page.viewportSize();await page.setViewportSize(viewport);
  await page.evaluate(()=>{document.activeElement?.blur();document.getElementById('deckel-main').scrollTop=0;document.getElementById('review-banner').hidden=true;});
  const file=path.join(root,'assets/help/guide',name+'.jpg');
@@ -213,8 +216,22 @@ const finishedGame=await page.evaluate(()=>localStorage.getItem('h2o-brezel-game
 const replay=brezel.getByRole('button',{name:'Noch eine Partie'});
 assert.equal(await restart.textContent(),'Neu einrichten','a different setup is distinct from an immediate replay');
 const history=brezel.locator('#brezel-history');
+await page.evaluate(()=>{
+ const original=H2OPortal.api;
+ H2OPortal.api=(path,data,options)=>{if(path!=='brezel/publish')return original(path,data,options);window.transferredBrezel=data.summary;return Promise.resolve({saved:true});};
+});
+
 await history.locator('summary').first().click();
 await history.locator('.brezel-overall-row').first().waitFor();
+page.once('dialog',d=>d.accept());
+await history.getByRole('button',{name:'Ans Gerätehaus übertragen'}).click();
+await history.getByText('Im Gerätehaus gespeichert.').waitFor();
+const exported=await page.evaluate(()=>window.transferredBrezel);
+assert.equal(exported.name,'Tisch 1');
+assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
+assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
+assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
+
 assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Ben Muster🥨 × 1 · 1 Partie','2. Anna Beispiel🥨 × 0 · 1 Partie']);
 assert.equal(await history.locator('#brezel-history-content > details').count(),1,'corrections and reload do not duplicate a result');
 assert.equal(await history.getByRole('img',{name:'1 gewonnene Brezel'}).count(),1);
