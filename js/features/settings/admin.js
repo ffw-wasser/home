@@ -129,7 +129,7 @@ async function confirmProbeTopic() {
 }
 function cancelAdminLogin(){
   window.ArchiveCorrection?.cancelPendingCalendarCorrection?.();
-  const target=pendingSettingsTarget==="yearPlanView"?"yearPlanView":(pendingSettingsTarget==="brezelHouseView"||String(pendingSettingsTarget||"").startsWith("theater"))?"eventsView":"attendanceView";
+  const target=pendingSettingsTarget==="yearPlanView"?"yearPlanView":pendingSettingsTarget==="brezelHouseView"?"eventsView":String(pendingSettingsTarget||"").startsWith("theater")?"theaterMenuView":"attendanceView";
   pendingSettingsTarget="";byId("adminPin").value="";byId("pinError").hidden=true;
   showView(target);
 }
