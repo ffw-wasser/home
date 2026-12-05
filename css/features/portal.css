@@ -879,13 +879,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   background: linear-gradient(110deg, #56152a, #842944);
   color: #fff;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .portal-agenda-featured .portal-agenda-summary {
-    background:
-      url("../../assets/portal/terminkarte-flammen.webp") right bottom / min(44%, 11rem) auto no-repeat,
-      linear-gradient(110deg, #56152a, #842944);
-  }
-}
 #portal-events .portal-agenda-featured .portal-agenda-toggle {
   border-color: rgb(255 255 255 / 27%);
   background: rgb(255 255 255 / 12%);

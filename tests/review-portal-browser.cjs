@@ -10,10 +10,11 @@ await page.route('**/*',route=>{const u=new URL(route.request().url()),file=path
 await page.goto('https://ffw-wasser.github.io/home/review.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 const featuredSummary=page.locator('.portal-agenda-featured .portal-agenda-summary');
 const cardBackground=()=>featuredSummary.evaluate(node=>getComputedStyle(node).backgroundImage);
-assert.match(await cardBackground(),/terminkarte-flammen\.webp/);
+const standardBackground=await cardBackground();
+assert.match(standardBackground,/^linear-gradient\(/);
+assert.doesNotMatch(standardBackground,/url\(/);
 await page.emulateMedia({reducedMotion:'reduce'});
-assert.match(await cardBackground(),/linear-gradient/);
-assert.doesNotMatch(await cardBackground(),/terminkarte-flammen\.webp/);
+assert.equal(await cardBackground(),standardBackground);
 await page.emulateMedia({reducedMotion:'no-preference'});
 assert.match(await page.locator('#review-banner').innerText(),/nur erfundene Daten/);assert.match(await page.locator('#identity-member').innerText(),/Alex Beispiel/);
 await page.locator('.portal-agenda-toggle').first().click();const event=page.locator('#portal-events .portal-event').first();await event.getByRole('button',{name:/dabei/i}).click();await page.waitForFunction(()=>document.getElementById('portal-status').textContent.includes('Rückmeldung gespeichert'));
