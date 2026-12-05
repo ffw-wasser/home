@@ -213,6 +213,7 @@ const PUBLIC_LIBRARY_CACHE="ffw-public-library-v1";
 const PUBLIC_FILES=[
   "./assets/help/guide/geraetehaus-funkausbildung.jpg",
   "./assets/help/guide/geraetehaus-theater.jpg",
+  "./assets/help/guide/geraetehaus-brezel.jpg",
   "./assets/help/guide/h2o-theater.jpg",
   "./assets/help/guide/h2o-fitness.jpg",
   "./assets/help/guide/geraetehaus-fitness-rolle.jpg",

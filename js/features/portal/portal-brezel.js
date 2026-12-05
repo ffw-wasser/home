@@ -435,13 +435,14 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   content.replaceChildren();
   if(!count){content.append(nodes('p','Noch keine abgeschlossenen Partien.'));return;}
   content.append(nodes('h3','Gewonnene Brezeln'),nodes('p','Pro gewonnener Partie gibt es eine Brezel. Bei Gleichstand auf Platz 1 bekommt jeder eine.'));
-  const ranks=nodes('ol');
+  const ranks=nodes('ol');ranks.className='brezel-overall-tiles';
   for(const p of overallResults(history)){
    const row=nodes('li');row.className='brezel-overall-row';
    const tally=nodes('span'),badge=nodes('span','🥨 × '+number.format(p.wins));
    badge.className='brezel-win-badge';badge.setAttribute('role','img');
    badge.setAttribute('aria-label',number.format(p.wins)+(p.wins===1?' gewonnene Brezel':' gewonnene Brezeln'));
    tally.append(badge,nodes('span',' · '+p.games+(p.games===1?' Partie':' Partien')));
+   if(p.place===1)row.classList.add('brezel-first-place');
    row.append(nodes('strong',p.place+'. '+p.name),tally);
    ranks.append(row);
   }
@@ -450,12 +451,20 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   appendSingleRecords(records,history,true);
   content.append(records,nodes('h3','Einzelne Partien'));
   for(const entry of [...history].reverse()){
-   const detail=nodes('details'),caption=nodes('summary','Partie '+entry.id+' · '+entry.rounds+(entry.rounds===1?' Runde':' Runden'));
+   const detail=nodes('details'),caption=nodes('summary'),resultsOfGame=ranking(entry);
+   const winners=resultsOfGame.filter(result=>result.place===1);
+   const heading=nodes('span','Partie '+entry.id+' · '+entry.rounds+(entry.rounds===1?' Runde':' Runden'));
+   heading.className='brezel-party-heading';
+   const headline=nodes('span');
+   headline.className='brezel-party-winner';
+   headline.append(nodes('strong','Gewonnen: '+winners.map(result=>result.name).join(' · ')),nodes('span',number.format(winners[0].sum)+' Punkte'));
+   caption.append(heading,headline);
+   detail.className='brezel-party-tile';
    detail.append(caption);content.append(detail);
    detail.addEventListener('toggle',()=>{
     if(!detail.open||detail.children.length>1)return;
     const results=nodes('ol');
-    for(const result of ranking(entry)){
+    for(const result of resultsOfGame){
      const row=nodes('li');
      row.append(nodes('strong',result.place+'. '+result.name),nodes('p',calculation(result)));
      results.append(row);
