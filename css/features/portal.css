@@ -1353,13 +1353,15 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #more-brezel .brezel-sheet-note { margin: .25rem 0 .45rem; }
 
 #more-brezel .brezel-keypad { margin-top: .55rem; }
-#brezel-keypad-hint { margin: 0 0 .3rem; }
+#brezel-keypad-hint { margin: 0 0 .3rem; min-width: 0; }
+#brezel-keypad-player { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#more-brezel.is-playing #brezel-keypad { min-width: 0; margin: 0 0 .35rem; }
 #more-brezel .brezel-digits {
   display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px;
 }
 #more-brezel .brezel-digits button {
-  width: 100%; padding-inline: 0; min-height: 44px; border-radius: .32rem;
-  font-size: min(1.15rem, 24px); font-variant-numeric: tabular-nums;
+  width: 100%; padding-inline: 0; min-height: 54px; border-radius: .32rem;
+  font-size: min(1.3rem, 26px); font-variant-numeric: tabular-nums;
 }
 #more-brezel .brezel-keypad-actions {
   display: grid; grid-template-columns: minmax(0,1fr) minmax(42px,.55fr) minmax(0,1.3fr); gap: .3rem; margin-top: .3rem;
@@ -1380,14 +1382,16 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 /* Give the sheet the whole app viewport while a game is running. */
 body:has(> #deckel-main > #portal-page-more-brezel:not([hidden]) .is-playing) > .deckel-header { display: none; }
 body > #deckel-main:has(> #portal-page-more-brezel:not([hidden]) .is-playing) {
-  width: 100%; max-width: none; padding: 0;
+  width: 100%; max-width: none; padding: 0; overflow-anchor: none;
 }
 body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   min-height: 100%; border: 0; border-radius: 0;
   padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
-#more-brezel.is-playing :is(.brezel-intro, .brezel-paper-kicker, #brezel-starter) { display: none; }
+#more-brezel.is-playing :is(.brezel-sidebar, .brezel-paper-kicker, #brezel-starter),
+#more-brezel.is-finished .brezel-sidebar { display: none; }
+#more-brezel.is-finished .brezel-play { grid-column: 1 / -1; }
 #more-brezel.is-playing .brezel-workspace { grid-template-columns: minmax(0,1fr); gap: .35rem; }
 #more-brezel.is-playing .brezel-play { order: -1; }
 #more-brezel.is-playing :is(#brezel-heading,#brezel-entry-title) { margin: 0 0 .25rem; }
@@ -1400,11 +1404,19 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   }
   #more-brezel.is-playing :is(#brezel-entry-title,.brezel-finish-area) { grid-column: 1 / -1; }
   #more-brezel.is-playing #brezel-round-tools { grid-column: 1; }
-  #more-brezel.is-playing .brezel-sheet-note { grid-column: 2; align-self: center; margin: 0; }
-  #more-brezel.is-playing .brezel-keypad { margin: 0; }
+  #more-brezel.is-playing .brezel-sheet-note { grid-column: 2; grid-row: 2; align-self: center; margin: 0; }
+  #more-brezel.is-playing #brezel-keypad { grid-column: 2; grid-row: 3; margin: 0; }
+  #more-brezel.is-playing #brezel-sheet-scroll { grid-column: 1; grid-row: 3; }
   #more-brezel.is-playing .brezel-plan-scroll { max-height: clamp(8rem, calc(100dvh - 10.5rem), 48rem); }
 }
 
+/* Put the keys before the variable-height sheet; keep them reachable when that sheet is scrolled. */
+@media (orientation: portrait) and (max-width: 620px) and (min-height: 500px) {
+  #more-brezel.is-playing #brezel-keypad {
+    position: sticky; inset-block-start: env(safe-area-inset-top,0px); z-index: 4;
+    padding-block: .25rem .4rem; background: #fffdf6;
+  }
+}
 #more-brezel .brezel-compact-label { display: none; }
 @media (orientation: portrait) and (max-width: 620px), (max-width: 520px) {
   #more-brezel.is-playing #brezel-entry-title,
@@ -1446,3 +1458,26 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #more-brezel .brezel-finish-area { margin-top: .35rem; padding-top: .35rem; }
   #more-brezel #brezel-progress { margin: 0; }
 }
+
+#more-brezel #brezel-history > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 750; }
+#more-brezel #brezel-history-content :is(h3,p) { margin: .45rem 0; overflow-wrap: anywhere; }
+#more-brezel #brezel-history-content > details { padding: .3rem .5rem; border: 1px solid #d5dad8; border-radius: .45rem; margin-bottom: .35rem; }
+#more-brezel #brezel-history-content > details > summary { cursor: pointer; min-height: 44px; align-content: center; }
+#more-brezel .brezel-overall-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; padding-block: .35rem; border-bottom: 1px solid #d5dad8; overflow-wrap: anywhere; }
+#more-brezel #brezel-reset { min-height: 44px; color: #842735; margin-top: .55rem; }
+#more-brezel .brezel-win-badge { font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#more-brezel .brezel-records { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .45rem; }
+#more-brezel .brezel-single-record { border: 1px solid #d5dad8; border-radius: .45rem; padding: .4rem .55rem; background: #f7f5ed; }
+#more-brezel .brezel-single-record :is(h4,p,ul) { margin: .25rem 0; overflow-wrap: anywhere; }
+#more-brezel .brezel-single-record :is(h4,p) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .5rem; }
+#more-brezel .brezel-single-record li > span { display: block; font-size: .86em; color: #465761; }
+#more-brezel #brezel-reset-dialog {
+  box-sizing: border-box; width: min(28rem, calc(100% - 24px));
+  max-height: min(90dvh, 36rem); overflow: auto; padding: 1rem;
+  border: 1px solid #c1cbd0; border-radius: .85rem; background: #fffdf6; color: #172f39;
+}
+#more-brezel #brezel-reset-dialog::backdrop { background: #142b37bc; }
+#more-brezel #brezel-reset-dialog :is(h3,p) { margin: 0 0 .65rem; overflow-wrap: anywhere; }
+#more-brezel .brezel-reset-actions { display: grid; gap: .45rem; }
+#more-brezel .brezel-reset-actions button { width: 100%; min-height: 44px; margin: 0; }
+#more-brezel #brezel-reset-confirm { color: #842735; border-color: #b97884; background: #fff1f2; }
