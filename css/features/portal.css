@@ -1061,20 +1061,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   border-top: 1px solid var(--agenda-border, #d2dbe3);
 }
 #brezel-players input { padding-inline: .35rem; }
-#brezel-ranking > li {
-  border-top: 1px solid var(--agenda-border, #d2dbe3);
-  padding-block: .6rem;
-}
-#more-brezel .brezel-rank-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
-  gap: .45rem;
-  align-items: baseline;
-  overflow-wrap: anywhere;
-}
-#more-brezel .brezel-rank-row strong:last-child { text-align: end; }
-#brezel-ranking summary { cursor: pointer; min-height: 44px; align-content: center; }
-#brezel-ranking details p { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #brezel-status:empty { display: none; }
 #more-brezel button { padding-inline: 8px; overflow-wrap: anywhere; }
 #more-brezel .brezel-round-nav button { width: 44px; }
@@ -1094,7 +1080,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 }
 #more-brezel .brezel-intro p { margin: .2rem 0 0; color: var(--muted); }
 #more-brezel .brezel-mark { display: grid; place-items: center; width: 42px; height: 42px; font-size: 1.65rem; }
-#brezel-ready, #brezel-correct { margin-top: .5rem !important; }
+#brezel-ready { margin-top: .5rem !important; }
 #more-brezel :is(input, select) {
   border: 1px solid var(--line, #8194a4);
   border-radius: .6rem;
@@ -1106,13 +1092,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #brezel-players input { font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-finish-area { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .55rem; }
 #brezel-progress { margin: 0 0 .45rem; }
-#brezel-ranking { display: grid; gap: .45rem; margin-block: .6rem !important; }
-#brezel-ranking > li { border: 1px solid var(--line); border-radius: .75rem; padding: .55rem .65rem; }
-#brezel-ranking > .brezel-first-place { background: var(--surface, #fff8eb); }
-#brezel-ranking summary { display: list-item; font-weight: 650; color: var(--muted); }
-#brezel-ranking details ol { list-style: none; padding: 0; }
 #brezel-ranking-title { margin: .15rem 0 .45rem; }
-#brezel-ranking details p { margin: .3rem 0; font-weight: 700; }
 #more-brezel .brezel-storage-note { margin: .75rem 0 .45rem; }
 
 #more-brezel .brezel-order-label { display: block; font-weight: 700; margin-bottom: .2rem; }
@@ -1563,14 +1543,32 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 }
 #more-brezel #brezel-ranking > .brezel-first-place,
 #more-brezel .brezel-overall-tiles > .brezel-first-place { background: #fff4d9; border-color: #dfc384; }
+#more-brezel #brezel-ranking > li { padding: 0; }
+#more-brezel #brezel-ranking summary {
+  display: grid; gap: .15rem; min-block-size: 44px; padding: .5rem .65rem;
+  cursor: pointer; border-radius: .7rem; list-style: none;
+}
+#more-brezel #brezel-ranking summary::-webkit-details-marker { display: none; }
+#more-brezel #brezel-ranking summary:focus-visible { outline: 2px solid #185781; outline-offset: -2px; }
+#more-brezel .brezel-rank-row {
+  display: grid; grid-template-columns: auto minmax(0,1.4fr) minmax(0,1fr);
+  gap: .35rem; align-items: center; overflow-wrap: anywhere;
+}
+#more-brezel .brezel-rank-row > span { font-weight: 650; }
+#more-brezel .brezel-rank-hint { display: inline-flex; align-items: center; gap: .35rem; color: #355369; font-size: .79em; font-weight: 650; }
+#more-brezel .brezel-rank-hint::before { content: ""; inline-size: .42em; block-size: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#more-brezel #brezel-ranking details[open] .brezel-rank-hint::before { transform: rotate(225deg); }
+#more-brezel .brezel-rank-breakdown { border-top: 1px solid #cbd6db; padding: .4rem .65rem .55rem; overflow-wrap: anywhere; }
+#more-brezel .brezel-rank-breakdown ol { list-style: none; padding: 0; margin: 0; }
+#more-brezel .brezel-rank-breakdown li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .55rem; }
+#more-brezel .brezel-rank-breakdown p { margin: .35rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-rank-row > strong:first-child {
   min-width: 1.65rem; padding: .18rem; text-align: center; border-radius: .38rem; background: #e7eef3; color: #284354;
 }
 #more-brezel .brezel-first-place .brezel-rank-row > strong:first-child { background: #efd89c; color: #584016; }
 #more-brezel .brezel-rank-row > strong:last-child {
-  color: #1d4158; font-variant-numeric: tabular-nums; align-self: center;
+  color: #1d4158; font-variant-numeric: tabular-nums; text-align: end;
 }
-#more-brezel #brezel-ranking summary { margin-top: .3rem; border-top: 1px solid #dbe1df; }
 #more-brezel #brezel-history-content > .brezel-party-tile { margin-bottom: .6rem; }
 #more-brezel .brezel-party-heading { font-weight: 750; color: #284354; }
 #more-brezel .brezel-party-winner {
@@ -1579,10 +1577,6 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   margin-top: .25rem; overflow-wrap: anywhere;
 }
 #more-brezel .brezel-party-winner > span { color: #284354; font-variant-numeric: tabular-nums; }
-@media (max-width: 380px) {
-  #more-brezel .brezel-rank-row { grid-template-columns: auto minmax(0,1fr); align-items: center; }
-  #more-brezel .brezel-rank-row > strong:last-child { grid-column: 2; text-align: start; }
-}
 
 /* Warm accents for results; cool blue and spruce green communicate game state. */
 #more-brezel #brezel-paper-overview tbody .brezel-plan-complete:not(.brezel-plan-current) th:first-child {
@@ -1598,7 +1592,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel .brezel-records .brezel-single-record { background: #edf3fa; border-color: #bdcfe0; }
 
 #brezel-group-field + p { margin: 0 0 .4rem; }
-#more-brezel #brezel-house-share-final { white-space: normal; overflow-wrap: anywhere; }
+#more-brezel #brezel-next-set-actions[hidden] { display: none; }
 #more-brezel .brezel-transfer-status:empty { display: none; }
 
 #more-brezel .brezel-valuation > [hidden]{display:none}

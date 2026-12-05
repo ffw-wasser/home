@@ -80,9 +80,10 @@
   card.append(titleBar);
   if(entry.liveSet){
    const current=entry.liveSet,live=node('section',undefined,'brezel-house-live');
-   const label=node('h4','Zwischenstand · Satz '+current.setIndex+' von '+entry.progress.setCount);
+   const label=node('h4','Live-Zwischenstand'),header=node('div',undefined,'brezel-house-section-title');
    label.id=title.id+'-live';
-   live.append(label,node('p',(current.order==='lowest'?'Kleinste':'Höchste')+' Summe gewinnt','brezel-house-caption'));
+   header.append(label,node('span','Satz '+current.setIndex+' von '+entry.progress.setCount,'brezel-house-live-badge'));
+   live.append(header,node('p',(current.order==='lowest'?'Kleinste':'Höchste')+' Summe gewinnt','brezel-house-caption'));
    if(!current.rows.length)live.append(node('p','Noch keine Einträge bestätigt.','brezel-house-caption'));
    else{
     const liveTable=node('table',undefined,'brezel-house-ranking');
@@ -101,7 +102,9 @@
    card.append(live);
   }
   const table=node('table',undefined,'brezel-house-ranking');
-  table.setAttribute('aria-labelledby',title.id);
+  const finishedTitle=node('h4','Brezelwertung', 'brezel-house-finished-title');
+  finishedTitle.id=title.id+'-finished';
+  table.setAttribute('aria-labelledby',title.id+' '+finishedTitle.id);
   const header=table.createTHead().insertRow();
   for(const label of ['Platz','Name','Brezeln']){
    const cell=node('th',label);cell.scope='col';header.append(cell);
@@ -114,8 +117,8 @@
    const name=node('th',item.name);name.scope='row';
    row.append(place,name,node('td',String(item.pretzels),'brezel-house-score'));
   }
-  if(entry.ranking.length&&entry.liveSet)card.append(node('h4','Abgeschlossene Sätze','brezel-house-finished-title'));
-  card.append(entry.ranking.length?table:node('p','Noch kein Satz abgeschlossen.','brezel-house-caption'));
+  if(entry.ranking.length)card.append(finishedTitle,table);
+  else card.append(node('p','Noch kein Satz abgeschlossen.','brezel-house-empty'));
   if(entry.bestRounds.length){
    const records=node('footer',undefined,'brezel-house-records');
    for(const record of entry.bestRounds){

@@ -333,9 +333,12 @@
 .brezel-house-card-title .brezel-house-set-progress{padding:.2em .55em;border-radius:.65em;background:#d8e8f4;color:#193450;font-weight:700}
 
 .brezel-house-live{border:1px solid #b5d3e2;border-radius:12px;margin:10px;padding:.6rem;background:#eaf6fb;min-width:0}
-.brezel-house-live h4,.brezel-house-finished-title{margin:0 0 .25rem;font-size:1rem}
+.brezel-house-live h4,.brezel-house-finished-title{margin:0;font-size:1rem;overflow-wrap:anywhere}
+.brezel-house-section-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.2rem .55rem}
+.brezel-house-live-badge{border-radius:8px;padding:.18rem .35rem;background:#d7eaf3;color:#234d68;font-size:.81em;font-weight:650;white-space:normal;font-variant-numeric:tabular-nums}
 .brezel-house-live .brezel-house-ranking th,.brezel-house-live .brezel-house-ranking td{padding:.32rem .25rem}
 .brezel-house-live .brezel-house-ranking :is(th,td):first-child{width:auto;text-align:start;white-space:normal}
-.brezel-house-finished-title{padding:0 10px}
+.brezel-house-finished-title{padding:.52rem .7rem .18rem;color:#355369}
+.brezel-house-empty{margin:.5rem .7rem .8rem;color:#405a6e}
 .brezel-house-live .brezel-house-ranking :is(th,td):not(:first-child){text-align:end}
 .brezel-house-live .brezel-house-caption{margin:.15rem 0 .35rem}
