@@ -215,7 +215,9 @@ assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place
 assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
 assert.deepEqual(exported.highestRound,{points:31,names:['Ben Muster']});
 assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
-await brezel.getByText('Rechenweg',{exact:true}).nth(1).click();
+const calculationCard=brezel.locator('#brezel-ranking summary').nth(1);
+assert.match(await calculationCard.getAttribute('aria-label'),/Platz 2, Anna Beispiel, 43 Punkte. Rechenweg/);
+await calculationCard.getByText('Anna Beispiel',{exact:true}).click();
 assert.equal(await brezel.getByText('20 + 23 = 43 Punkte',{exact:true}).isVisible(),true);
 assert.equal(await rule.isVisible(),false,'the setting is absent from the result');
 assert.equal(await rule.isDisabled(),true);
@@ -288,6 +290,7 @@ assert.equal(await history.locator('.brezel-overall-tiles > li').count(),2);
 await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
 assert.ok(await history.evaluate(n=>n.scrollWidth-n.clientWidth<=1),'the result tiles fit at double text size');
 assert.ok(await brezel.locator('#brezel-final').evaluate(n=>n.scrollWidth-n.clientWidth<=1),'the result fits at double text size');
+assert.ok(await brezel.locator('#brezel-ranking summary').first().evaluate(n=>n.getBoundingClientRect().height>=44),'compact cards keep a full-size touch target');
 await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(portrait);
 await captureBrezel('h2o-brezel-ergebnis',brezel.locator('#brezel-final'),portrait);
 if(process.env.CAPTURE_BREZEL_HELP==='1'){

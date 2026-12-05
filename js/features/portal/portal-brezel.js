@@ -540,16 +540,25 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  function renderRanking(){
   const list=$('brezel-ranking');list.replaceChildren();
   $('brezel-ranking-title').textContent=game.setCount>1?'Satz '+game.setIndex+' von '+game.setCount+' · Rangliste':'Rangliste';
-  $('brezel-rank-order').textContent=method()+' Bei Gleichstand auf Platz 1 bekommt jeder eine Brezel.';
-  for(const player of ranking(game)){
-   const row=nodes('li'),heading=nodes('div'),detail=nodes('details'),summary=nodes('summary','Rechenweg'),entries=nodes('ol');
+  const results=ranking(game),tied=results.filter(item=>item.place===1).length>1;
+  $('brezel-rank-order').textContent=method()+(tied?' Bei Gleichstand auf Platz 1 bekommt jeder eine Brezel.':'');
+  for(const player of results){
+   const row=nodes('li'),heading=nodes('span'),detail=nodes('details'),summary=nodes('summary'),entries=nodes('ol');
+   const points=number.format(player.sum)+' Punkte';
    heading.className='brezel-rank-row';
    if(player.place===1)row.className='brezel-first-place';
-   heading.append(nodes('strong',player.place+'.'),nodes('span',player.name),nodes('strong',number.format(player.sum)+' Punkte'));
-   summary.setAttribute('aria-label','Rechenweg für '+player.name);
-   player.scores.forEach((score,i)=>entries.append(nodes('li','Spielrunde '+(i+1)+': '+number.format(score))));
-   detail.append(summary,entries,nodes('p',calculation(player)));
-   row.append(heading,detail);list.append(row);
+   heading.append(nodes('strong',player.place+'.'),nodes('span',player.name),nodes('strong',points));
+   const hint=nodes('span','Rechenweg');hint.className='brezel-rank-hint';hint.setAttribute('aria-hidden','true');
+   summary.append(heading,hint);
+   summary.setAttribute('aria-label','Platz '+player.place+', '+player.name+', '+points+'. Rechenweg');
+   player.scores.forEach((score,i)=>{
+    const line=nodes('li');
+    line.append(nodes('span','Spielrunde '+(i+1)),nodes('strong',number.format(score)));
+    entries.append(line);
+   });
+   const breakdown=nodes('div');breakdown.className='brezel-rank-breakdown';
+   breakdown.append(entries,nodes('p',calculation(player)));
+   detail.append(summary,breakdown);row.append(detail);list.append(row);
   }
  }
  function appendSingleRecords(target,entries,showGame){
