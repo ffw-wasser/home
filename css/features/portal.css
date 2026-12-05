@@ -1353,7 +1353,9 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #more-brezel .brezel-sheet-note { margin: .25rem 0 .45rem; }
 
 #more-brezel .brezel-keypad { margin-top: .55rem; }
-#brezel-keypad-hint { margin: 0 0 .3rem; }
+#brezel-keypad-hint { margin: 0 0 .3rem; min-width: 0; }
+#brezel-keypad-player { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#more-brezel.is-playing #brezel-keypad { min-width: 0; margin: 0 0 .35rem; }
 #more-brezel .brezel-digits {
   display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px;
 }
@@ -1380,7 +1382,7 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 /* Give the sheet the whole app viewport while a game is running. */
 body:has(> #deckel-main > #portal-page-more-brezel:not([hidden]) .is-playing) > .deckel-header { display: none; }
 body > #deckel-main:has(> #portal-page-more-brezel:not([hidden]) .is-playing) {
-  width: 100%; max-width: none; padding: 0;
+  width: 100%; max-width: none; padding: 0; overflow-anchor: none;
 }
 body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   min-height: 100%; border: 0; border-radius: 0;
@@ -1400,11 +1402,19 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   }
   #more-brezel.is-playing :is(#brezel-entry-title,.brezel-finish-area) { grid-column: 1 / -1; }
   #more-brezel.is-playing #brezel-round-tools { grid-column: 1; }
-  #more-brezel.is-playing .brezel-sheet-note { grid-column: 2; align-self: center; margin: 0; }
-  #more-brezel.is-playing .brezel-keypad { margin: 0; }
+  #more-brezel.is-playing .brezel-sheet-note { grid-column: 2; grid-row: 2; align-self: center; margin: 0; }
+  #more-brezel.is-playing #brezel-keypad { grid-column: 2; grid-row: 3; margin: 0; }
+  #more-brezel.is-playing #brezel-sheet-scroll { grid-column: 1; grid-row: 3; }
   #more-brezel.is-playing .brezel-plan-scroll { max-height: clamp(8rem, calc(100dvh - 10.5rem), 48rem); }
 }
 
+/* Put the keys before the variable-height sheet; keep them reachable when that sheet is scrolled. */
+@media (orientation: portrait) and (max-width: 620px) and (min-height: 500px) {
+  #more-brezel.is-playing #brezel-keypad {
+    position: sticky; inset-block-start: env(safe-area-inset-top,0px); z-index: 4;
+    padding-block: .25rem .4rem; background: #fffdf6;
+  }
+}
 #more-brezel .brezel-compact-label { display: none; }
 @media (orientation: portrait) and (max-width: 620px), (max-width: 520px) {
   #more-brezel.is-playing #brezel-entry-title,
@@ -1453,3 +1463,4 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel #brezel-history-content > details > summary { cursor: pointer; min-height: 44px; align-content: center; }
 #more-brezel .brezel-overall-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; padding-block: .35rem; border-bottom: 1px solid #d5dad8; overflow-wrap: anywhere; }
 #more-brezel #brezel-reset { min-height: 44px; color: #842735; margin-top: .55rem; }
+#more-brezel .brezel-win-badge { font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }

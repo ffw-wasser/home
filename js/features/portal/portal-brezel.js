@@ -221,7 +221,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    activeInput?.classList.remove('brezel-score-active');
    activeInput=input;replaceDigit=true;
    activeInput.classList.add('brezel-score-active');
-   $('brezel-keypad-player').textContent='Eingabe für '+scoreTargets.get(input).player.name+'.';
+   const label=$('brezel-keypad-player'),caption='Eingabe für '+scoreTargets.get(input).player.name+'.';
+   label.textContent=caption;label.title=caption;
   }
   refreshKeyActions();
  }
@@ -286,6 +287,10 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   save();progress();updateRoundStatus(entry.row,entry.round);refreshKeyActions();
   input.focus({preventScroll:true});
  }
+ $('brezel-keypad').addEventListener('pointerdown',event=>{
+  // A tap on the onscreen keys must not move native focus away from the score field.
+  if(event.button===0&&event.target.closest('button:not(:disabled)'))event.preventDefault();
+ });
  $('brezel-keypad').addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
@@ -370,11 +375,15 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!view.open)return;
   content.replaceChildren();
   if(!count){content.append(nodes('p','Noch keine abgeschlossenen Partien.'));return;}
-  content.append(nodes('h3','Gesamtwertung nach Siegen'),nodes('p','Bei geteiltem ersten Platz zählt für jeden ein Sieg. Rohpunkte aus verschiedenen Partien werden nicht addiert.'));
+  content.append(nodes('h3','Gewonnene Brezeln'),nodes('p','Pro gewonnener Partie gibt es eine Brezel. Bei Gleichstand auf Platz 1 bekommt jeder eine.'));
   const ranks=nodes('ol');
   for(const p of overallResults(history)){
    const row=nodes('li');row.className='brezel-overall-row';
-   row.append(nodes('strong',p.place+'. '+p.name),nodes('span',p.wins+(p.wins===1?' Sieg':' Siege')+' · '+p.games+(p.games===1?' Partie':' Partien')));
+   const tally=nodes('span'),badge=nodes('span','🥨 × '+number.format(p.wins));
+   badge.className='brezel-win-badge';badge.setAttribute('role','img');
+   badge.setAttribute('aria-label',number.format(p.wins)+(p.wins===1?' gewonnene Brezel':' gewonnene Brezeln'));
+   tally.append(badge,nodes('span',' · '+p.games+(p.games===1?' Partie':' Partien')));
+   row.append(nodes('strong',p.place+'. '+p.name),tally);
    ranks.append(row);
   }
   content.append(ranks,nodes('h3','Einzelne Partien'));

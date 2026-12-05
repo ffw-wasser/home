@@ -169,8 +169,10 @@ assert.equal(await restart.textContent(),'Neu einrichten','a different setup is 
 const history=brezel.locator('#brezel-history');
 await history.locator('summary').first().click();
 await history.locator('.brezel-overall-row').first().waitFor();
-assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Anna Beispiel1 Sieg · 1 Partie','2. Ben Muster0 Siege · 1 Partie']);
+assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Anna Beispiel🥨 × 1 · 1 Partie','2. Ben Muster🥨 × 0 · 1 Partie']);
 assert.equal(await history.locator('#brezel-history-content > details').count(),1,'corrections and reload do not duplicate a result');
+assert.equal(await history.getByRole('img',{name:'1 gewonnene Brezel'}).count(),1);
+assert.equal(await history.getByRole('img',{name:'0 gewonnene Brezeln'}).count(),1);
 await history.getByText('Partie 1 · 2 Runden',{exact:true}).click();
 await history.getByText('20 + 23 = 43 Punkte',{exact:true}).waitFor();
 await replay.click();
@@ -184,7 +186,7 @@ await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click
 await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 await digit(7);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(2);
 await keypad.getByRole('button',{name:'Auswerten',exact:true}).click();
-assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Anna Beispiel1 Sieg · 2 Partien','1. Ben Muster1 Sieg · 2 Partien']);
+assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Anna Beispiel🥨 × 1 · 2 Partien','1. Ben Muster🥨 × 1 · 2 Partien']);
 assert.equal(await history.locator('#brezel-history-content > details').count(),2);
 await captureBrezel('h2o-brezel-ergebnis',brezel,portrait);
 // Use this completed two-game fixture for the separate setup and reset scenarios.
@@ -199,7 +201,7 @@ assert.equal(await brezel.getByRole('spinbutton',{name:'Anzahl der Spielrunden'}
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Ben Muster');
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 2'}).inputValue(),'Anna Beispiel');
-for(const name of ['Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']){
+for(const name of ['Clara Beispiel vom langen Eichwald','David Muster','Eva Beispiel','Finn Muster']){
  const add=brezel.locator('#brezel-name');
  await add.fill(name);
  await add.press('Enter');
@@ -218,18 +220,22 @@ await page.setViewportSize(portrait);
 const keypadNext=keypad.getByRole('button',{name:'Weiter',exact:true});
 await keypadNext.scrollIntoViewIfNeeded();
 const keypadTop=await keypadNext.evaluate(n=>n.getBoundingClientRect().top);
+const digitRects=()=>digitPad.getByRole('button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}));
+const initialDigits=await digitRects();
+assert.ok(await keypad.evaluate(n=>n.getBoundingClientRect().bottom<=document.getElementById('brezel-sheet-scroll').getBoundingClientRect().top),'in portrait the keypad is above the sheet');
 const sheetPosition=()=>page.evaluate(()=>{
  const sheet=document.getElementById('brezel-sheet-scroll'),field=document.activeElement;
  const frame=sheet.getBoundingClientRect(),box=field.getBoundingClientRect();
  return {offset:sheet.scrollLeft,overflow:sheet.scrollWidth-sheet.clientWidth,visible:box.left>=frame.left-1&&box.right<=frame.left+sheet.clientLeft+sheet.clientWidth+1&&box.top>=frame.top-1&&box.bottom<=frame.top+sheet.clientTop+sheet.clientHeight+1};
 });
-for(const name of ['Anna Beispiel','Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']){
+for(const name of ['Anna Beispiel','Clara Beispiel vom langen Eichwald','David Muster','Eva Beispiel','Finn Muster']){
  await keypadNext.click();
  const focused=brezel.getByRole('textbox',{name:'Ergebnis für '+name});
  assert.equal(await focused.evaluate(n=>n===document.activeElement),true);
  assert.equal(await keypad.locator('#brezel-keypad-player').textContent(),'Eingabe für '+name+'.');
  assert.equal((await sheetPosition()).visible,true,'the selected field is fully visible in the vertical sheet');
  assert.equal(await keypadNext.evaluate(n=>n.getBoundingClientRect().top),keypadTop,'the keypad does not jump');
+ assert.deepEqual(await digitRects(),initialDigits,'even a long name leaves all digit keys in place');
 }
 assert.equal((await sheetPosition()).offset,0,'the sheet does not scroll sideways in portrait');
 assert.ok((await sheetPosition()).overflow<=1,'all columns wrap instead of overflowing');
@@ -244,11 +250,17 @@ await digit(5); await keypadNext.click();
 await digit(6);
 await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 2 von 2','the same control starts the open round');
+assert.deepEqual(await digitRects(),initialDigits,'the digits hold position across a round transition');
 assert.equal(await ben.evaluate(n=>n===document.activeElement),true);
 assert.equal((await sheetPosition()).visible,true);
 assert.ok(await planTable.locator('tbody tr').last().evaluate(row=>Math.abs(row.getBoundingClientRect().top-document.getElementById('brezel-sheet-scroll').getBoundingClientRect().top)<2),'the last round opens flush with the top, without a clipped previous row');
 assert.equal(await planTable.locator('tbody tr').count(),2,'all rounds remain on the sheet');
-assert.deepEqual(await planTable.locator('tbody tr').first().locator('.brezel-cell-name').allTextContents(),['Ben Muster','Anna Beispiel','Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']);
+await planTable.locator('tbody tr').first().getByRole('button',{name:'Runde 1, Ergebnis für Ben Muster: 1 bearbeiten'}).click();
+await digit(0);
+assert.deepEqual(await digitRects(),initialDigits,'correcting an earlier round does not move the digits');
+await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
+
+assert.deepEqual(await planTable.locator('tbody tr').first().locator('.brezel-cell-name').allTextContents(),['Ben Muster','Anna Beispiel','Clara Beispiel vom langen Eichwald','David Muster','Eva Beispiel','Finn Muster']);
 await captureBrezel('h2o-brezel-spielplan',brezel,portrait);
 await page.setViewportSize({width:320,height:680});
 await page.evaluate(()=>document.documentElement.style.fontSize='200%');
@@ -266,13 +278,13 @@ assert.equal(cleaned.legacy,null);
 assert.ok(cleaned.identity,'the portal identity is untouched by game reset');
 assert.deepEqual(cleaned.game.history,[]);
 assert.equal(cleaned.game.started,false);
-assert.deepEqual(cleaned.game.players.map(p=>p.name),['Ben Muster','Anna Beispiel','Clara Beispiel','David Muster','Eva Beispiel','Finn Muster']);
+assert.deepEqual(cleaned.game.players.map(p=>p.name),['Ben Muster','Anna Beispiel','Clara Beispiel vom langen Eichwald','David Muster','Eva Beispiel','Finn Muster']);
 assert.ok(cleaned.game.players.every(p=>p.scores.every(n=>n===null)));
 await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 await history.locator('summary').first().click();
-assert.equal(await history.getByText('Noch keine abgeschlossenen Partien.').isVisible(),true);
+await history.getByText('Noch keine abgeschlossenen Partien.').waitFor();
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Ben Muster');
 await brezel.getByRole('button',{name:'Zurück zu Mehr'}).click();
