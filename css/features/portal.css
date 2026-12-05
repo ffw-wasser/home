@@ -1326,8 +1326,8 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #brezel-players label { display: block; }
 #brezel-players td.brezel-turn-number { display: table-cell; background: none; text-align: center; }
 #brezel-paper-plan > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 750; }
-#brezel-paper-plan .brezel-plan-scroll { overflow: auto; max-height: 50vh; }
-#brezel-paper-overview th[scope="col"]:not(:first-child) { min-width: 6rem; }
+#more-brezel .brezel-plan-scroll { overflow: auto; max-height: min(52vh, 30rem); border: 1px solid #c1cbd0; }
+#brezel-paper-overview th[scope="col"]:not(:first-child) { min-width: 4.7rem; max-width: 10rem; }
 #brezel-paper-overview td { font-variant-numeric: tabular-nums; }
 #brezel-paper-overview th[scope="row"] { text-align: start; }
 #brezel-paper-overview .brezel-plan-current { background: #e8f0f3; }
@@ -1347,7 +1347,7 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #more-brezel .brezel-steps li[aria-current="step"] { border-color: #9c6170; background: #f5ebe9; color: #713343; font-weight: 750; }
 #more-brezel .brezel-steps span { font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-finish-area:not(:has(> button:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
-#brezel-paper-plan .brezel-plan-scroll { isolation: isolate; }
+#more-brezel .brezel-plan-scroll { isolation: isolate; }
 #more-brezel #brezel-paper-overview thead th { position: sticky; inset-block-start: 0; z-index: 2; }
 #more-brezel #brezel-paper-overview th:first-child { position: sticky; inset-inline-start: 0; min-width: 4.5rem; }
 #more-brezel #brezel-paper-overview thead th:first-child { z-index: 3; }
@@ -1355,3 +1355,30 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #more-brezel #brezel-paper-overview .brezel-plan-current th:first-child { background: #e8f0f3; }
 #brezel-paper-overview th[scope="row"] button { width: auto; min-width: 44px; margin-inline-end: .3rem; }
 #brezel-paper-overview .brezel-plan-check { color: #236043; font-weight: 750; }
+
+#more-brezel #brezel-paper-overview :is(th,td) { text-align: center; }
+#more-brezel #brezel-paper-overview thead th { text-align: center; }
+#more-brezel #brezel-paper-overview tbody td { height: 45px; }
+#more-brezel #brezel-paper-overview th:first-child { min-width: 4rem; }
+#brezel-paper-overview .brezel-plan-current input {
+  text-align: center; background: #fffdf6; border-color: #7a9ba8;
+  font-variant-numeric: tabular-nums;
+}
+#more-brezel .brezel-sheet-note { margin: .25rem 0 .45rem; }
+
+#more-brezel .brezel-keypad { margin-top: .55rem; }
+#brezel-keypad-hint { margin: 0 0 .3rem; }
+#more-brezel .brezel-digits {
+  display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px;
+}
+#more-brezel .brezel-digits button {
+  width: 100%; padding-inline: 0; min-height: 44px; border-radius: .32rem;
+  font-size: min(1.15rem, 24px); font-variant-numeric: tabular-nums;
+}
+#more-brezel .brezel-keypad-actions {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(38px,.55fr) minmax(0,1fr); gap: .3rem; margin-top: .3rem;
+}
+#more-brezel .brezel-keypad-actions button:disabled { opacity: .48; }
+#more-brezel #brezel-paper-overview .brezel-score-active {
+  outline: 2px solid #16639c; outline-offset: -2px; background: #eaf5ff;
+}

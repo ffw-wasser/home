@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Eine globale Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
@@ -32,4 +32,15 @@ test('Der bisherige Spielstand wird lesbar archiviert, ohne Ergebnisse in das ne
  assert.deepEqual(result.game.players[0].scores,[null,null]);
  assert.equal(result.game.started,false);
  assert.equal(restoreGame('{kaputt').players.length,0);
+});
+
+test('Zahlenleiste ersetzt oder ergänzt den Wert und bewahrt Null und Vorzeichen',()=>{
+ assert.equal(scoreAfterKey('73','2',true),'2');
+ assert.equal(scoreAfterKey('2','0'),'20');
+ assert.equal(scoreAfterKey('','0'),'0');
+ assert.equal(scoreAfterKey('0','7'),'7');
+ assert.equal(scoreAfterKey('20','sign'),'-20');
+ assert.equal(scoreAfterKey('-20','Backspace'),'-2');
+ assert.equal(scoreAfterKey('-2','Backspace'),'');
+ assert.equal(scoreAfterKey('999999','9'),null);
 });
