@@ -166,12 +166,18 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  const nodes=(tag,text)=>{const n=g.document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  let game=empty(),archive=[],history=[],recordId=null,legacyCleared=false,group=null;
  let shareRevision=0,shareReceipt=null,shareBusy=false,shareError=null;
+ let celebrationParty=null,celebrated=new Set();
+ const pendingCelebrations=new Set();
+
  try{
   const prior=restoreLegacy(g.localStorage.getItem(legacyKey)),saved=g.localStorage.getItem(key);
   const data=parse(saved);
   game=saved===null?prior.game:restoreGame(saved);archive=data?.legacyCleared?[]:prior.archive;
   legacyCleared=data?.legacyCleared===true;
   group=groupOf(data?.group);
+  celebrationParty=groupKey(data?.celebrationParty)?data.celebrationParty:null;
+  if(celebrationParty&&Array.isArray(data?.celebrated))celebrated=new Set(data.celebrated.slice(0,maxPlayers*maxRounds).filter(id=>typeof id==='string'&&/^\d{1,2}\.\d{1,2}$/.test(id)));
+
   shareRevision=Number.isSafeInteger(data?.shareRevision)&&data.shareRevision>=0?data.shareRevision:0;
   if(group&&data?.shareReceipt?.groupId===group.id&&Number.isSafeInteger(data.shareReceipt.revision)&&
      data.shareReceipt.revision>=0&&data.shareReceipt.revision<=shareRevision)shareReceipt={groupId:group.id,revision:data.shareReceipt.revision};
@@ -180,7 +186,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(game.finished&&recordId===null){recordId=recordResult(history,game,recordId,group?.id);save();}
  }catch{status.textContent='Der Spielzettel kann auf diesem Gerät nicht dauerhaft gespeichert werden.';}
  function save(){
-  try{g.localStorage.setItem(key,JSON.stringify({...game,history,recordId,legacyCleared,group,shareRevision,shareReceipt}));status.textContent='';}
+  try{g.localStorage.setItem(key,JSON.stringify({...game,history,recordId,legacyCleared,group,shareRevision,shareReceipt,celebrationParty,celebrated:[...celebrated]}));status.textContent='';}
   catch{status.textContent='Neue Änderungen konnten nicht dauerhaft gespeichert werden.';}
  }
  function method(){return (game.order==='lowest'?'Kleinste':'Höchste')+' Gesamtsumme gewinnt.';}
@@ -313,8 +319,22 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   advance.textContent=done?'Auswerten':round>=0?'Zu Runde '+(round+1):'Weiter';
   advance.disabled=!current||(!done&&round<0&&!nextScoreInput());
  }
+ function announceScore300(){
+  const target=activeInput&&scoreTargets.get(activeInput);
+  const player=target&&game.players.indexOf(target.player);
+  if(!target||target.round!==game.active||player<0||target.player.scores[target.round]!==300)return;
+  if(!celebrationParty){celebrationParty=g.crypto.randomUUID();save();}
+  const party=celebrationParty,key=target.round+'.'+player,id=party+'.'+key;
+  if(celebrated.has(key)||pendingCelebrations.has(id))return;
+  pendingCelebrations.add(id);
+  const name=target.player.name;
+  Promise.resolve().then(()=>g.H2OPortal.api('brezel/celebrate',{id,points:300,name})).then(result=>{
+   if(result?.accepted===true&&celebrationParty===party){celebrated.add(key);save();}
+  }).catch(()=>{/* Optional live alert must not interrupt local scoring. */}).finally(()=>pendingCelebrations.delete(id));
+ }
  function advanceScore(){
   if(!game.started||game.finished||$('brezel-next-score').disabled)return;
+  announceScore300();
   const next=nextScoreInput(), round=nextOpenRound(game);
   if(next)focusScoreInput(next);
   else if(round>=0)selectRound(round);
@@ -536,7 +556,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    g.localStorage.setItem(key,JSON.stringify({...clean,history:[],recordId:null,legacyCleared:true,group:cleanGroup}));
    g.localStorage.removeItem(legacyKey);
   }catch{status.textContent='Der Reset konnte nicht vollständig gespeichert werden.';return;}
-  game=clean;history=[];recordId=null;legacyCleared=true;archive=[];group=cleanGroup;shareRevision=0;shareReceipt=null;shareError=null;nameInput.value='';
+  game=clean;history=[];recordId=null;legacyCleared=true;archive=[];group=cleanGroup;celebrationParty=null;celebrated.clear();shareRevision=0;shareReceipt=null;shareError=null;nameInput.value='';
   $('brezel-archive').open=false;$('brezel-archive').hidden=true;$('brezel-archive-list').replaceChildren();
   $('brezel-history').open=false;render();status.textContent='Ergebnisse gelöscht. Spielernamen behalten.';
   $('brezel-setup-title').focus();
@@ -643,7 +663,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  function restartGame(replay,confirmed=false){
   if(!confirmed&&(!game.started||replay&&!game.finished))return;
   if(!confirmed&&!game.finished&&game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die laufende Partie verwerfen? Abgeschlossene Partien und Spielernamen bleiben gespeichert.'))return;
-  recordId=null;
+  recordId=null;celebrationParty=null;celebrated.clear();
   if(game.started)game.players=nextGamePlayers(game.players,game.rounds);
   game.started=replay&&game.players.length>0;game.finished=false;game.active=0;
   if(game.started){save();render();focusScore();}

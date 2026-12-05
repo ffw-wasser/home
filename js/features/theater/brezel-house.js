@@ -9,8 +9,54 @@
  }
  const root=$('brezelHouseView'),groups=$('brezel-house-groups'),leaders=$('brezel-house-leaders'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
  if(!root)return;
- let generation=0;
- function clear(){generation++;groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;}
+ const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),sparks=celebration.querySelector('.brezel-house-fireworks');
+ const queue=[];
+ let generation=0,watchEpoch=0,watching=false,pollTimer,showTimer;
+ function stopCelebrations(){
+  watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);
+  queue.length=0;celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();
+ }
+ function showCelebration(){
+  if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.checkAdminSession())return;
+  const event=queue.shift();
+  if(Date.now()>event.until){showCelebration();return;}
+  cheerName.textContent=event.name;sparks.replaceChildren();
+  for(let i=0;i<24;i++){
+   const spark=node('i');
+   spark.style.setProperty('--angle',i*137.5+'deg');
+   spark.style.setProperty('--radius',(70+(i*37)%120)+'px');
+   spark.style.setProperty('--offset',(i%5)*100+'ms');
+   sparks.append(spark);
+  }
+  celebration.hidden=false;
+  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},3600);
+ }
+ function startCelebrations(connection){
+  if(watching)return;
+  watching=true;
+  const epoch=++watchEpoch,key='brezel-house-celebration-cursor:'+connection.source;
+  let after=0;
+  try{const saved=Number(g.sessionStorage.getItem(key));if(Number.isSafeInteger(saved)&&saved>0)after=saved;}catch{}
+  const poll=async()=>{
+   if(epoch!==watchEpoch||root.hidden||!g.checkAdminSession())return;
+   try{
+    if(!document.hidden){
+     const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after});
+     if(epoch!==watchEpoch||root.hidden||document.hidden||!g.checkAdminSession())return;
+     for(const event of result?.events??[]){
+      if(!Number.isSafeInteger(event.id)||event.id<=after||typeof event.name!=='string')continue;
+      after=event.id;queue.push({name:event.name,until:Date.now()+15000});
+     }
+     if(queue.length>12)queue.splice(0,queue.length-12);
+     if(after>0)try{g.sessionStorage.setItem(key,String(after));}catch{}
+     showCelebration();
+    }
+   }catch{/* The rank view should remain usable during a poll failure. */}
+   finally{if(epoch===watchEpoch&&!root.hidden)pollTimer=setTimeout(poll,2300);}
+  };
+  poll();
+ }
+ function clear(){generation++;stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;}
  function groupCard(entry,index){
   const card=node('article',undefined,'brezel-house-card');
   const title=node('h3',entry.name);
@@ -95,6 +141,7 @@
   try{
    const connection=await g.DrinksCentral.connection();if(token!==generation||root.hidden)return;
    if(!connection)throw new Error('Zuerst den Kontodienst in der Verwaltung verbinden.');
+   startCelebrations(connection);
    const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/list',{source:connection.source});
    if(token===generation&&!root.hidden)render(result.groups??[]);
   }catch(error){if(token===generation&&!root.hidden)status.textContent=error.message||'Ranglisten derzeit nicht erreichbar.';}

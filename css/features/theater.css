@@ -310,3 +310,16 @@
 .brezel-house-holders li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 12px}
 .brezel-house-holders li span{color:#405a6e}
 @media(max-width:600px){.brezel-house-leaders{grid-template-columns:minmax(0,1fr)}}
+
+/* A brief, silent celebration; no flashing or input capture. */
+.brezel-house-celebration{position:fixed;inset:0;z-index:75;display:grid;place-items:center;overflow:hidden;padding:18px;pointer-events:none;background:#0d2348b8;color:#fff}
+.brezel-house-celebration[hidden]{display:none}
+.brezel-house-cheer{z-index:1;display:grid;gap:12px;width:min(760px,100%);padding:clamp(20px,5vw,54px);border:1px solid #ffd28a;border-radius:26px;background:#102c49;text-align:center;overflow-wrap:anywhere;box-shadow:0 12px 40px #0005}
+.brezel-house-cheer span{font-size:clamp(1.3rem,4vw,2.7rem);font-weight:850;color:#ffd886}
+.brezel-house-cheer strong{font-size:clamp(2rem,7vw,5.25rem);line-height:1.04}
+.brezel-house-fireworks{position:absolute;inset:0}
+.brezel-house-fireworks i{position:absolute;inset-inline-start:20%;inset-block-start:20%;width:11px;height:11px;border-radius:50%;background:#ffe5a1;box-shadow:0 0 12px currentColor;opacity:0;animation:brezel-house-spark 1.65s ease-out var(--offset) both}
+.brezel-house-fireworks i:nth-child(2n){inset-inline-start:80%;background:#79dcd0;color:#79dcd0}
+.brezel-house-fireworks i:nth-child(3n){inset-block-start:74%;background:#ff9eb2;color:#ff9eb2}
+@keyframes brezel-house-spark{0%{opacity:0;transform:rotate(var(--angle)) translateX(2px) scale(.5)}20%{opacity:.95}100%{opacity:0;transform:rotate(var(--angle)) translateX(var(--radius)) scale(.25)}}
+@media(prefers-reduced-motion:reduce){.brezel-house-fireworks{display:none}}

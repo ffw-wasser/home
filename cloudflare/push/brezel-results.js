@@ -2,7 +2,10 @@
 (function(g){
  'use strict';
  const schema=['CREATE TABLE IF NOT EXISTS portal_brezel_results (source TEXT NOT NULL, owner TEXT NOT NULL, group_id TEXT NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(source,owner,group_id))',
-  'CREATE INDEX IF NOT EXISTS portal_brezel_results_updated ON portal_brezel_results(source,updated_at)'];
+  'CREATE INDEX IF NOT EXISTS portal_brezel_results_updated ON portal_brezel_results(source,updated_at)',
+  'CREATE TABLE IF NOT EXISTS portal_brezel_celebrations (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, owner TEXT NOT NULL, event_id TEXT NOT NULL, created_at INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(source,owner,event_id))',
+  'CREATE INDEX IF NOT EXISTS portal_brezel_celebrations_recent ON portal_brezel_celebrations(source,created_at)',
+  'CREATE INDEX IF NOT EXISTS portal_brezel_celebrations_expiry ON portal_brezel_celebrations(created_at)'];
  const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
  const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=max;
  const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
@@ -45,6 +48,29 @@
   const found=await env.DB.prepare('SELECT owner,group_id,updated_at,payload FROM portal_brezel_results WHERE source=? ORDER BY updated_at DESC LIMIT 100').bind(source).all();
   return {groups:await Promise.all(found.results.map(async row=>({...await g.CentralLedger.open(env,row.payload,purpose(source,row.owner,row.group_id)),updatedAt:row.updated_at})))};
  }
- g.PortalBrezelResults={schema,publish,list};
+ const celebrationPurpose=(source,owner,id)=>'brezel-300:'+JSON.stringify([source,owner,id]);
+ async function celebrate(env,source,owner,data){
+  const [party,round,player,extra]=typeof data.id==='string'&&data.id.length<48?data.id.split('.'):[];
+  if(!owner||!idPattern.test(party||'')||!/^\d{1,2}$/.test(round??'')||!/^\d{1,2}$/.test(player??'')||
+     Number(round)>98||Number(player)>29||extra!==undefined||data.points!==300||!text(data.name,40)||
+     /[\u0000-\u001f\u007f]/.test(data.name))fail('Ungültige Brezel-Meldung.');
+  const at=Date.now(),id=data.id;
+  const payload=await g.CentralLedger.seal(env,{name:data.name.trim()},celebrationPurpose(source,owner,id));
+  const result=await env.DB.prepare('INSERT OR IGNORE INTO portal_brezel_celebrations(source,owner,event_id,created_at,payload) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM portal_brezel_celebrations WHERE source=? AND owner=? AND created_at>=?)<12')
+   .bind(source,owner,id,at,payload,source,owner,at-60000).run();
+  if(!result.meta.changes&&!await env.DB.prepare('SELECT seq FROM portal_brezel_celebrations WHERE source=? AND owner=? AND event_id=?').bind(source,owner,id).first())
+   fail('Zu viele Brezel-Meldungen.',429);
+  return {accepted:true};
+ }
+ async function celebrations(env,source,after){
+  if(!Number.isSafeInteger(after)||after<0)fail('Ungültiger Stand der Brezel-Meldungen.');
+  const recent=Date.now()-(after===0?8000:25000);
+  const rows=await env.DB.prepare('SELECT seq,owner,event_id,payload FROM portal_brezel_celebrations WHERE source=? AND created_at>=? AND seq>? ORDER BY seq LIMIT 32').bind(source,recent,after).all();
+  return {events:await Promise.all(rows.results.map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})))};
+ }
+ async function purgeCelebrations(env){
+  await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();
+ }
+ g.PortalBrezelResults={schema,publish,list,celebrate,celebrations,purgeCelebrations};
  if(typeof module!=='undefined'&&module.exports)module.exports={validate,publish,list};
 })(globalThis);

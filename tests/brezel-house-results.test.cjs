@@ -58,3 +58,26 @@ test('Der echte Worker erlaubt Upload nur Mitgliedern und Abruf nur der Geräteh
  assert.equal((await f.call('brezel/publish',{summary:fixture},f.people[1])).status,403);
  assert.equal((await f.call('brezel/publish',{summary:fixture},{...f.people[0],testToken:'wrong'})).status,401);
 });
+
+test('300-Punkte-Meldung ist verschlüsselt, einmalig, zeitlich begrenzt und nur für die Verwaltung lesbar',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const data={id:id+'.0.0',name:'Spieler Test',points:300,scores:[300,450],group:'Nicht übertragen'};
+ assert.equal((await f.call('brezel/celebrate',{...data,points:3000})).status,400);
+ assert.equal((await f.call('brezel/celebrations',{after:0})).status,404);
+ assert.equal((await f.call('brezel/celebrate',data)).status,200);
+ assert.equal((await f.call('brezel/celebrate',data)).status,200);
+ assert.equal((await f.call('brezel/celebrations',{source:'wrong',after:0},null,true)).status,409);
+ const {value}=await f.call('brezel/celebrations',{after:0},null,true);
+ assert.equal(value.events.length,1);
+ assert.deepEqual(value.events[0],{id:1,name:'Spieler Test'});
+ assert.deepEqual((await f.call('brezel/celebrations',{after:1},null,true)).value.events,[]);
+ const row=f.sql.prepare('SELECT payload FROM portal_brezel_celebrations').get();
+ assert.ok(!row.payload.includes(data.name));
+ f.sql.exec('UPDATE portal_brezel_celebrations SET created_at=1');
+ assert.deepEqual((await f.call('brezel/celebrations',{after:0},null,true)).value.events,[]);
+ await f.c.PortalBrezelResults.purgeCelebrations(f.env);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM portal_brezel_celebrations').get().n,0);
+ assert.equal((await f.call('roster',{members:f.people.map((p,i)=>({id:p.memberId,name:'Testperson '+i,leader:false,fitnessTrainer:i===1}))},null,true)).status,200);
+ assert.equal((await f.call('brezel/celebrate',data,f.people[1])).status,403);
+});
