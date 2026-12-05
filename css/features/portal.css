@@ -1094,7 +1094,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 }
 #more-brezel .brezel-intro p { margin: .2rem 0 0; color: var(--muted); }
 #more-brezel .brezel-mark { display: grid; place-items: center; width: 42px; height: 42px; font-size: 1.65rem; }
-#brezel-ready, #brezel-correct { margin-top: .5rem !important; }
+#brezel-ready { margin-top: .5rem !important; }
 #more-brezel :is(input, select) {
   border: 1px solid var(--line, #8194a4);
   border-radius: .6rem;
@@ -1598,7 +1598,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel .brezel-records .brezel-single-record { background: #edf3fa; border-color: #bdcfe0; }
 
 #brezel-group-field + p { margin: 0 0 .4rem; }
-#more-brezel #brezel-house-share-final { white-space: normal; overflow-wrap: anywhere; }
+#more-brezel #brezel-next-set-actions[hidden] { display: none; }
 #more-brezel .brezel-transfer-status:empty { display: none; }
 
 #more-brezel .brezel-valuation > [hidden]{display:none}
