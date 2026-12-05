@@ -29,8 +29,8 @@ assert.equal(await page.locator('#eventsTab').getAttribute('aria-current'),'page
 await page.locator('#theaterMenuView .theater-launch-main').click();
 assert.equal(await page.locator('#theaterView').isVisible(),false);
 assert.equal(await page.locator('#theaterMenuView').isVisible(),true);
-await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=false;window.qaBrezelResets=0;window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/celebrations')return {events:d.after===0?[{id:1,name:'Lina Beispiel'}]:[]};if(p==='/admin/portal/brezel/reset'){if(d.confirmReset!==true)throw Error('Missing confirmation');qaBrezelResets++;return {reset:true};}if(p==='/admin/portal/brezel/list')return {groups:qaBrezelResets?[]:[
- {name:'Tisch 1',ranking:[{place:1,name:'Anna Beispiel',pretzels:3},{place:2,name:'Mia Muster',pretzels:1},{place:3,name:'Leo Test',pretzels:0}],bestRounds:[{order:'highest',points:28,names:['Anna Beispiel']}],highestRound:{points:28,names:['Anna Beispiel']}},
+await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=false;window.qaBrezelResets=0;window.qaBrezelLowCheer=false;window.qaSetsRemaining=2;window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/celebrations')return {events:d.after===0?[{id:1,name:'Lina Beispiel'}]:qaBrezelLowCheer&&d.withPoints&&d.after===1?[{id:2,name:'Mia Muster',points:6}]:[]};if(p==='/admin/portal/brezel/reset'){if(d.confirmReset!==true)throw Error('Missing confirmation');qaBrezelResets++;return {reset:true};}if(p==='/admin/portal/brezel/list')return {groups:qaBrezelResets?[]:[
+ {name:'Tisch 1',progress:{setCount:3,setsRemaining:qaSetsRemaining},ranking:[{place:1,name:'Anna Beispiel',pretzels:3},{place:2,name:'Mia Muster',pretzels:1},{place:3,name:'Leo Test',pretzels:0}],bestRounds:[{order:'highest',points:28,names:['Anna Beispiel']}],highestRound:{points:28,names:['Anna Beispiel']}},
  {name:'Tisch 2',ranking:[{place:1,name:'Max Muster',pretzels:2},{place:1,name:'Lina Beispiel',pretzels:2},{place:3,name:'Emil Test',pretzels:0}],bestRounds:[{order:'highest',points:22,names:['Max Muster']},{order:'lowest',points:4,names:['Max Muster','Lina Beispiel']}],highestRound:{points:30,names:['Lina Beispiel']}},
  {name:'Tisch 3',ranking:[{place:1,name:'Noah Beispiel',pretzels:4},{place:2,name:'Ella Muster',pretzels:1}],bestRounds:[{order:'lowest',points:3,names:['Noah Beispiel']}],highestRound:{points:30,names:['Ella Muster']}}
  ]};if(p.endsWith('/events'))return {events:[qaTheater]};if(p.endsWith('/list'))return {event:qaTheater,orders:qaOrders,servedAt:Date.now()};if(p.endsWith('/reserve')){qaOrders.filter(o=>d.orderIds.includes(o.id)).forEach(o=>{o.state='reserved';o.reservation=d.batchId;});qaOrders.push({id:'order-new',member:'person-a',name:'Anna Beispiel',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[0],quantity:2}]});return {ok:true};}if(p.endsWith('/reset')){qaOrders=[];qaTheater={...qaTheater,open:false,version:qaTheater.version+1};return {event:qaTheater,ok:true};}if(p.endsWith('/complete')){qaOrders.filter(o=>o.reservation===d.batchId).forEach(o=>o.state='done');return {ok:true};}if(p.endsWith('/save')){qaTheater={...d.catalog,id:d.eventId,version:d.expectedVersion+1};return {event:qaTheater};}throw Error('Unexpected '+p);};});
@@ -43,17 +43,22 @@ await cheer.waitFor({state:'visible'});
 assert.equal(await cheer.locator('strong').textContent(),'Lina Beispiel');
 assert.match(await cheer.textContent(),/300 Punkte/);
 assert.equal(await cheer.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
+await page.emulateMedia({reducedMotion:'reduce'});
+assert.equal(await cheer.locator('.brezel-house-fireworks').isVisible(),false);
+await cheer.waitFor({state:'hidden',timeout:7000});
+await page.emulateMedia({reducedMotion:'no-preference'});
+await page.evaluate(()=>{window.qaBrezelLowCheer=true;});
+await cheer.getByText('6 Punkte!',{exact:true}).waitFor();
+assert.equal(await cheer.locator('strong').textContent(),'Mia Muster');
 if(process.env.CAPTURE_BREZEL_FIREWORKS_HELP){
  await page.mouse.move(0,0);
  const dir=path.join(root,'assets/help/guide');
  await page.screenshot({path:path.join(dir,'geraetehaus-brezel-feuerwerk.jpg'),type:'jpeg',quality:85,style:'.brezel-house-fireworks i{animation-delay:-.65s!important;animation-play-state:paused!important}'});
 }
-await page.emulateMedia({reducedMotion:'reduce'});
-assert.equal(await cheer.locator('.brezel-house-fireworks').isVisible(),false);
 await cheer.waitFor({state:'hidden',timeout:7000});
-await page.emulateMedia({reducedMotion:'no-preference'});
 assert.equal(await dashboard.locator('#brezel-house-status').textContent(),'3 Spielgruppen');
 assert.equal(await groupCards.count(),3);
+assert.equal(await groupCards.nth(0).locator('.brezel-house-set-progress').innerText(),'Noch 2 Sätze zu spielen');
 const comparison=dashboard.locator('.brezel-house-standings li');
 assert.deepEqual((await comparison.allTextContents()).map(s=>s.replace(/\s+/g,'')),['1.Tisch35','2.Tisch14','2.Tisch24']);
 assert.equal(await dashboard.locator('.brezel-house-record-score').textContent(),'30 Punkte');
@@ -80,6 +85,8 @@ if(process.env.CAPTURE_BREZEL_DASHBOARD_HELP){
 await page.setViewportSize({width:1024,height:900});
 assert.equal(await page.locator('#theaterMenuView').isVisible(),false);
 assert.equal(await page.locator('#adminLoginView').isVisible(),false);
+await page.evaluate(()=>{qaSetsRemaining=1;});
+await dashboard.getByText('Noch 1 Satz zu spielen',{exact:true}).waitFor({timeout:15000});
 const reset=dashboard.locator('#brezel-house-reset'),resetDialog=dashboard.locator('#brezel-house-reset-dialog');
 await reset.click();
 assert.equal(await resetDialog.locator('[autofocus]').evaluate(x=>document.activeElement===x),true);
@@ -87,6 +94,7 @@ await resetDialog.getByRole('button',{name:'Abbrechen'}).click();
 await resetDialog.waitFor({state:'hidden'});
 assert.equal(await page.evaluate(()=>qaBrezelResets),0);
 assert.equal(await groupCards.count(),3);
+assert.equal(await groupCards.nth(0).locator('.brezel-house-set-progress').innerText(),'Noch 1 Satz zu spielen');
 await reset.click();
 await resetDialog.getByRole('button',{name:'Ergebnisse löschen'}).click();
 await dashboard.getByText('Brezel-Ergebnisse zurückgesetzt.',{exact:true}).waitFor();

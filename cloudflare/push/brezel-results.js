@@ -19,7 +19,7 @@
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
  function validate(data){
-  if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||!data.ranking.length||data.ranking.length>100||
+  if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
   let place=0,previous=Infinity;
   const rank=data.ranking.map((r,i)=>{
@@ -35,6 +35,12 @@
    return {order:r.order,...cleanRecord(r)};
   });
   const result={id:data.id,name:data.name.trim(),ranking:rank,bestRounds};
+  if(data.progress!==undefined){
+   const p=data.progress;
+   if(!integer(p?.setCount,1,20)||!integer(p.setsRemaining,0,p.setCount)||p.cancelled!==undefined&&(p.cancelled!==true||p.setsRemaining!==0))fail('Ungültiger Satzstand.');
+   result.progress={setCount:p.setCount,setsRemaining:p.setsRemaining,...(p.cancelled?{cancelled:true}:{})};
+  }
+  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
   return result;
  }
@@ -56,26 +62,30 @@
   const groups=await Promise.all(found.results.map(async row=>({...await g.CentralLedger.open(env,row.payload,purpose(source,row.owner,row.group_id)),updatedAt:row.updated_at})));
   return {groups:groups.filter(group=>group.day===day&&day===berlinDay())};
  }
+ // Preserve the encryption context for existing 300-point events.
  const celebrationPurpose=(source,owner,id)=>'brezel-300:'+JSON.stringify([source,owner,id]);
  async function celebrate(env,source,owner,data){
   const [party,round,player,extra]=typeof data.id==='string'&&data.id.length<48?data.id.split('.'):[];
+  const low=data.points===6&&data.order==='lowest',high=data.points===300&&(data.order===undefined||data.order==='highest');
   if(!owner||!idPattern.test(party||'')||!/^\d{1,2}$/.test(round??'')||!/^\d{1,2}$/.test(player??'')||
-     Number(round)>98||Number(player)>29||extra!==undefined||data.points!==300||!text(data.name,40)||
+     Number(round)>98||Number(player)>29||extra!==undefined||!(low||high)||!text(data.name,40)||
      /[\u0000-\u001f\u007f]/.test(data.name))fail('Ungültige Brezel-Meldung.');
   requireToday(data.day);
   const at=Date.now(),id=data.id;
-  const payload=await g.CentralLedger.seal(env,{name:data.name.trim()},celebrationPurpose(source,owner,id));
+  const payload=await g.CentralLedger.seal(env,{name:data.name.trim(),...(low?{points:6}:{})},celebrationPurpose(source,owner,id));
   const result=await env.DB.prepare('INSERT OR IGNORE INTO portal_brezel_celebrations(source,owner,event_id,created_at,payload) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM portal_brezel_celebrations WHERE source=? AND owner=? AND created_at>=?)<12')
    .bind(source,owner,id,at,payload,source,owner,at-60000).run();
   if(!result.meta.changes&&!await env.DB.prepare('SELECT seq FROM portal_brezel_celebrations WHERE source=? AND owner=? AND event_id=?').bind(source,owner,id).first())
    fail('Zu viele Brezel-Meldungen.',429);
   return {accepted:true};
  }
- async function celebrations(env,source,after){
+ async function celebrations(env,source,after,withPoints){
   if(!Number.isSafeInteger(after)||after<0)fail('Ungültiger Stand der Brezel-Meldungen.');
   const recent=Date.now()-(after===0?8000:25000),day=berlinDay();
   const rows=await env.DB.prepare('SELECT seq,owner,event_id,created_at,payload FROM portal_brezel_celebrations WHERE source=? AND created_at>=? AND seq>? ORDER BY seq LIMIT 32').bind(source,recent,after).all();
-  return {events:await Promise.all(rows.results.filter(row=>berlinDay(row.created_at)===day).map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})))};
+  const events=await Promise.all(rows.results.filter(row=>berlinDay(row.created_at)===day).map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})));
+  // Older Gerätehaus pages label every notification as 300.
+  return {events:withPoints===true?events.map(event=>({...event,points:event.points??300})):events.filter(event=>event.points!==6)};
  }
  async function purgeCelebrations(env){
   await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();

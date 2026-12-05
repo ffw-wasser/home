@@ -22473,7 +22473,7 @@ g.PortalHydrants={schema,route};
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
  function validate(data){
-  if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||!data.ranking.length||data.ranking.length>100||
+  if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
   let place=0,previous=Infinity;
   const rank=data.ranking.map((r,i)=>{
@@ -22489,6 +22489,12 @@ g.PortalHydrants={schema,route};
    return {order:r.order,...cleanRecord(r)};
   });
   const result={id:data.id,name:data.name.trim(),ranking:rank,bestRounds};
+  if(data.progress!==undefined){
+   const p=data.progress;
+   if(!integer(p?.setCount,1,20)||!integer(p.setsRemaining,0,p.setCount)||p.cancelled!==undefined&&(p.cancelled!==true||p.setsRemaining!==0))fail('Ungültiger Satzstand.');
+   result.progress={setCount:p.setCount,setsRemaining:p.setsRemaining,...(p.cancelled?{cancelled:true}:{})};
+  }
+  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
   return result;
  }
@@ -22510,26 +22516,30 @@ g.PortalHydrants={schema,route};
   const groups=await Promise.all(found.results.map(async row=>({...await g.CentralLedger.open(env,row.payload,purpose(source,row.owner,row.group_id)),updatedAt:row.updated_at})));
   return {groups:groups.filter(group=>group.day===day&&day===berlinDay())};
  }
+ // Preserve the encryption context for existing 300-point events.
  const celebrationPurpose=(source,owner,id)=>'brezel-300:'+JSON.stringify([source,owner,id]);
  async function celebrate(env,source,owner,data){
   const [party,round,player,extra]=typeof data.id==='string'&&data.id.length<48?data.id.split('.'):[];
+  const low=data.points===6&&data.order==='lowest',high=data.points===300&&(data.order===undefined||data.order==='highest');
   if(!owner||!idPattern.test(party||'')||!/^\d{1,2}$/.test(round??'')||!/^\d{1,2}$/.test(player??'')||
-     Number(round)>98||Number(player)>29||extra!==undefined||data.points!==300||!text(data.name,40)||
+     Number(round)>98||Number(player)>29||extra!==undefined||!(low||high)||!text(data.name,40)||
      /[\u0000-\u001f\u007f]/.test(data.name))fail('Ungültige Brezel-Meldung.');
   requireToday(data.day);
   const at=Date.now(),id=data.id;
-  const payload=await g.CentralLedger.seal(env,{name:data.name.trim()},celebrationPurpose(source,owner,id));
+  const payload=await g.CentralLedger.seal(env,{name:data.name.trim(),...(low?{points:6}:{})},celebrationPurpose(source,owner,id));
   const result=await env.DB.prepare('INSERT OR IGNORE INTO portal_brezel_celebrations(source,owner,event_id,created_at,payload) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM portal_brezel_celebrations WHERE source=? AND owner=? AND created_at>=?)<12')
    .bind(source,owner,id,at,payload,source,owner,at-60000).run();
   if(!result.meta.changes&&!await env.DB.prepare('SELECT seq FROM portal_brezel_celebrations WHERE source=? AND owner=? AND event_id=?').bind(source,owner,id).first())
    fail('Zu viele Brezel-Meldungen.',429);
   return {accepted:true};
  }
- async function celebrations(env,source,after){
+ async function celebrations(env,source,after,withPoints){
   if(!Number.isSafeInteger(after)||after<0)fail('Ungültiger Stand der Brezel-Meldungen.');
   const recent=Date.now()-(after===0?8000:25000),day=berlinDay();
   const rows=await env.DB.prepare('SELECT seq,owner,event_id,created_at,payload FROM portal_brezel_celebrations WHERE source=? AND created_at>=? AND seq>? ORDER BY seq LIMIT 32').bind(source,recent,after).all();
-  return {events:await Promise.all(rows.results.filter(row=>berlinDay(row.created_at)===day).map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})))};
+  const events=await Promise.all(rows.results.filter(row=>berlinDay(row.created_at)===day).map(async row=>({id:row.seq,...await g.CentralLedger.open(env,row.payload,celebrationPurpose(source,row.owner,row.event_id))})));
+  // Older Gerätehaus pages label every notification as 300.
+  return {events:withPoints===true?events.map(event=>({...event,points:event.points??300})):events.filter(event=>event.points!==6)};
  }
  async function purgeCelebrations(env){
   await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();
@@ -23322,7 +23332,7 @@ g.PortalHydrants={schema,route};
   }
   if(path==='/admin/portal/brezel/list')return g.PortalBrezelResults.list(env,m.source);
   if(path==='/admin/portal/brezel/reset')return g.PortalBrezelResults.reset(env,m.source,data.confirmReset);
-  if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after);
+  if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after,data.withPoints);
   if(path==='/admin/portal/reminder-policy'){
    const policy=await reminderPolicy(env);
    if(data.enabled===undefined)return policy;
@@ -24248,7 +24258,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"b6dd5f0ab2cf0578e0a674c689bfbeb7b17af873099b176a18d465958af965ea",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"9d6f413a629a2edb03904da08d0b86cbe0c8b25a5a5937f707d468d95deb2398",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

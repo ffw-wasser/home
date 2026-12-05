@@ -1,13 +1,28 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
-test('Eine globale Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
+test('Die Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
  assert.deepEqual(ranking(make()).map(x=>[x.name,x.sum,x.place]),[['Anna',23,1],['Ben',12,2],['Clara',12,2]]);
  assert.deepEqual(ranking(make({order:'lowest'})).map(x=>[x.name,x.sum,x.place]),[['Ben',12,1],['Clara',12,1],['Anna',23,3]]);
  assert.equal(calculation(players[2]),'15 + (-3) = 12 Punkte');
+});
+test('Satzregeln werden gespeichert, setzen die Sieger und bleiben im Verlauf erhalten',()=>{
+ const group={id:'12345678-9999-4555-8999-123456789012',name:'Tisch 1'},day='2026-12-05',history=[];
+ const first=make({setCount:2,setIndex:1,setOrders:[null,'lowest']});
+ const second=restoreGame(JSON.stringify({...first,setIndex:2}));
+ assert.equal(ranking(first)[0].name,'Anna');
+ assert.equal(ranking(second)[0].name,'Ben');
+ assert.equal(ranking(make({setCount:2,setIndex:2,order:'lowest'}))[0].name,'Ben','alte Partien behalten ihre Wertung');
+ assert.equal(ranking(make({setCount:2,setIndex:2,setOrders:[null,'ungültig']}))[0].name,'Anna');
+ recordResult(history,first,null,group.id,day);
+ recordResult(history,second,null,group.id,day);
+ assert.deepEqual(restoreHistory(history).map(({order})=>order),['highest','lowest']);
+ const summary=houseSummary(history,group,day);
+ assert.deepEqual(summary.ranking.map(({pretzels})=>pretzels),[1,1,1]);
+ assert.deepEqual(summary.bestRounds.map(({order,points})=>[order,points]),[['highest',20],['lowest',-3]]);
 });
 test('Nur ein vollständiges abgeschlossenes Spiel hat eine Rangliste; 0 gilt als Ergebnis',()=>{
  const game=make({active:0,players:[{name:'Anna',scores:[0,2]},{name:'Ben',scores:[0,null]}]});
@@ -82,4 +97,24 @@ test('Beste Einzelwerte sind je Wertung getrennt und zeigen alle Gleichstände m
   {order:'lowest',value:-2,players:[{name:'Clara',games:[{id:2,rounds:[1]}]},{name:'David',games:[{id:2,rounds:[2]}]}]}
  ]);
  assert.equal(singleRecords([makeRound(5,'lowest',[{name:'Test',scores:[0,1]}])])[0].value,0);
+});
+
+test('Später Einstieg zählt verpasste Runden mit null, aber nicht als gespielten Einzelrekord',()=>{
+ const game=make({active:1,finished:false,order:'lowest',players:[{name:'Ada',scores:[7,null]}]});
+ assert.equal(joinPlayer(game,' Ada '),null);
+ assert.deepEqual(joinPlayer(game,'Ben'),{name:'Ben',scores:[0,null],missed:[0]});
+ assert.equal(complete(game),false);
+ game.players[0].scores[1]=8;game.players[1].scores[1]=3;game.finished=true;
+ const restored=restoreGame(JSON.stringify(game));
+ assert.equal(ranking(restored)[0].sum,3);
+ const history=[];recordResult(history,restored,null);
+ assert.deepEqual(restoreHistory(history)[0].players[1].missed,[0]);
+ assert.equal(singleRecords(history)[0].value,3);
+ assert.deepEqual(singleRecords(history)[0].players[0].games[0].rounds,[2]);
+ assert.equal(joinPlayer(restored,'Cem'),null);
+});
+
+test('Feuerwerk nutzt genau den Zielwert für die Wertung des laufenden Satzes',()=>{
+ assert.equal(celebrationPoints('highest'),300);
+ assert.equal(celebrationPoints('lowest'),6);
 });

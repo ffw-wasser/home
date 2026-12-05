@@ -1116,6 +1116,11 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #more-brezel .brezel-storage-note { margin: .75rem 0 .45rem; }
 
 #more-brezel .brezel-order-label { display: block; font-weight: 700; margin-bottom: .2rem; }
+#more-brezel #brezel-set-order-details { margin-top: .65rem; }
+#more-brezel :is(#brezel-set-order-details, #brezel-set-order-review) > summary { cursor: pointer; padding: .4rem 0; }
+#more-brezel #brezel-set-order-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem; }
+#more-brezel #brezel-set-order-fields label { min-width: 0; }
+#more-brezel #brezel-set-order-fields select { width: 100%; }
 #brezel-progress { margin-top: .15rem; }
 
 
@@ -1330,16 +1335,6 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
   #more-brezel .brezel-paper { background: Canvas; color: CanvasText; border-color: CanvasText; }
 }
 
-#more-brezel .brezel-steps {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem;
-  margin: 0 0 .7rem; padding: 0; list-style: none;
-}
-#more-brezel .brezel-steps li {
-  border: 1px solid #d5dad8; border-radius: .35rem; padding: .25rem .3rem;
-  color: #465761; font-size: .79em; overflow-wrap: anywhere;
-}
-#more-brezel .brezel-steps li[aria-current="step"] { border-color: #789eb8; background: #e6f1f8; color: #254c66; font-weight: 750; }
-#more-brezel .brezel-steps span { font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-plan-scroll { isolation: isolate; }
 #more-brezel #brezel-paper-overview thead th { position: sticky; inset-block-start: 0; z-index: 2; }
 #more-brezel #brezel-paper-overview th:first-child { position: sticky; inset-inline-start: 0; min-width: 4.5rem; }
@@ -1605,3 +1600,15 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #brezel-group-field + p { margin: 0 0 .4rem; }
 #more-brezel #brezel-house-share-final { white-space: normal; overflow-wrap: anywhere; }
 #more-brezel .brezel-transfer-status:empty { display: none; }
+
+#more-brezel .brezel-valuation > [hidden]{display:none}
+#more-brezel #brezel-set-field{display:grid;gap:.3rem}
+#more-brezel #brezel-set-field[hidden]{display:none}
+#more-brezel #brezel-group-step .note{margin:.35rem 0 0}
+#more-brezel #brezel-house-share-active{margin-block-start:.45rem}
+
+#more-brezel #brezel-join{margin-block-start:.45rem}
+#more-brezel #brezel-join summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650}
+#more-brezel #brezel-join-form{display:flex;flex-wrap:wrap;align-items:end;gap:.45rem}
+#more-brezel #brezel-join-form label{flex:1 1 11rem;min-width:0}
+#more-brezel #brezel-join-form button{margin:0;min-height:44px;width:auto}

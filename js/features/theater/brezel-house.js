@@ -9,7 +9,7 @@
  }
  const root=$('brezelHouseView'),groups=$('brezel-house-groups'),leaders=$('brezel-house-leaders'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
  if(!root)return;
- const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),sparks=celebration.querySelector('.brezel-house-fireworks');
+ const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),cheerPoints=$('brezel-house-celebration-points'),sparks=celebration.querySelector('.brezel-house-fireworks');
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
  const day=()=>dayFormat.format(Date.now());
@@ -24,7 +24,7 @@
   if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
-  cheerName.textContent=event.name;sparks.replaceChildren();
+  cheerName.textContent=event.name;cheerPoints.textContent=event.points+' Punkte!';sparks.replaceChildren();
   for(let i=0;i<24;i++){
    const spark=node('i');
    spark.style.setProperty('--angle',i*137.5+'deg');
@@ -39,22 +39,27 @@
   if(watching)return;
   watching=true;
   const epoch=++watchEpoch,key='brezel-house-celebration-cursor:'+connection.source;
-  let after=0;
+  let after=0,nextRankCheck=Date.now()+5000;
   try{const saved=Number(g.sessionStorage.getItem(key));if(Number.isSafeInteger(saved)&&saved>0)after=saved;}catch{}
   const poll=async()=>{
    if(epoch!==watchEpoch||root.hidden||!g.eventDeviceReady())return;
    if(viewDay!==day()){reloadDay();return;}
    try{
     if(!document.hidden){
-     const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after});
+     const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after,withPoints:true});
      if(epoch!==watchEpoch||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
      for(const event of result?.events??[]){
       if(!Number.isSafeInteger(event.id)||event.id<=after||typeof event.name!=='string')continue;
-      after=event.id;queue.push({name:event.name,until:Date.now()+15000});
+      after=event.id;queue.push({name:event.name,points:event.points===6?6:300,until:Date.now()+15000});
      }
      if(queue.length>12)queue.splice(0,queue.length-12);
      if(after>0)try{g.sessionStorage.setItem(key,String(after));}catch{}
      showCelebration();
+     if(Date.now()>=nextRankCheck&&!resetting&&loadedSource===connection.source){
+      nextRankCheck=Date.now()+5000;
+      const snapshot=await g.DrinksPush.request(connection,'/admin/portal/brezel/list',{source:connection.source});
+      if(epoch===watchEpoch&&!root.hidden&&!document.hidden&&!resetting&&viewDay===day()&&g.eventDeviceReady()&&!dialog.open)render(snapshot.groups??[]);
+     }
     }
    }catch{/* The rank view should remain usable during a poll failure. */}
    finally{if(epoch===watchEpoch&&!root.hidden)pollTimer=setTimeout(poll,2300);}
@@ -68,7 +73,10 @@
   title.id='brezel-house-group-'+(index+1);
   card.setAttribute('aria-labelledby',title.id);
   const titleBar=node('header',undefined,'brezel-house-card-title');
-  titleBar.append(title,node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
+  titleBar.append(title);
+  const remaining=entry.progress?.setsRemaining;
+  if(Number.isInteger(remaining))titleBar.append(node('span',entry.progress.cancelled?'Partie vorzeitig beendet':remaining===0?'Partie beendet':remaining===1?'Noch 1 Satz zu spielen':'Noch '+remaining+' Sätze zu spielen','brezel-house-set-progress'));
+  else titleBar.append(node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
   const table=node('table',undefined,'brezel-house-ranking');
   table.setAttribute('aria-labelledby',title.id);
   const header=table.createTHead().insertRow();
@@ -83,7 +91,7 @@
    const name=node('th',item.name);name.scope='row';
    row.append(place,name,node('td',String(item.pretzels),'brezel-house-score'));
   }
-  card.append(titleBar,table);
+  card.append(titleBar,entry.ranking.length?table:node('p','Noch kein Satz abgeschlossen.','brezel-house-caption'));
   if(entry.bestRounds.length){
    const records=node('footer',undefined,'brezel-house-records');
    for(const record of entry.bestRounds){
@@ -132,7 +140,7 @@
    }
    individual.append(holders);
   }else individual.append(node('p','Noch kein Höchstwert übertragen.'));
-  if(values.some(group=>!group.highestRound))individual.append(node('p','Für einen vollständigen Vergleich ältere Ergebnisse erneut übertragen.','brezel-house-caption'));
+  if(values.some(group=>group.ranking.length&&!group.highestRound))individual.append(node('p','Für einen vollständigen Vergleich ältere Ergebnisse erneut übertragen.','brezel-house-caption'));
   leaders.append(groupsCard,individual);
  }
  function reloadDay(){
