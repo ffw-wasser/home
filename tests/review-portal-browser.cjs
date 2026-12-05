@@ -176,8 +176,12 @@ assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),
 assert.equal(await history.locator('#brezel-history-content > details').count(),1,'corrections and reload do not duplicate a result');
 assert.equal(await history.getByRole('img',{name:'1 gewonnene Brezel'}).count(),1);
 assert.equal(await history.getByRole('img',{name:'0 gewonnene Brezeln'}).count(),1);
+const single=history.locator('.brezel-records .brezel-single-record');
+assert.equal(await single.count(),1,'no high-score record is shown for low-score parties');
+assert.match(await single.first().innerText(),/Niedrigster Einzelwert[\s\S]*0 Punkte[\s\S]*Ben Muster[\s\S]*Partie 1, Runde 1/);
 await history.getByText('Partie 1 · 2 Runden',{exact:true}).click();
 await history.getByText('20 + 23 = 43 Punkte',{exact:true}).waitFor();
+assert.match(await history.locator('#brezel-history-content > details .brezel-single-record').innerText(),/Niedrigster Einzelwert[\s\S]*Ben Muster[\s\S]*Runde 1/);
 await replay.click();
 assert.equal(await planTable.isVisible(),true,'replay skips all setup steps');
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 1 von 2');

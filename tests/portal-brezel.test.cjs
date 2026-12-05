@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Eine globale Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
@@ -67,4 +67,19 @@ test('Gesamtwertung zählt Siege je Partie, auch bei verschiedenen Regeln und Gl
   {name:'Anna',wins:2,games:3,place:1},{name:'Ben',wins:1,games:2,place:2},
   {name:'Clara',wins:1,games:2,place:2},{name:'David',wins:0,games:1,place:4}
  ]);
+});
+
+test('Beste Einzelwerte sind je Wertung getrennt und zeigen alle Gleichstände mit Partie und Runde',()=>{
+ const makeRound=(id,order,players,finished=true)=>({id,order,rounds:2,players,finished});
+ const entries=[
+  makeRound(1,'highest',[{name:'Ada',scores:[15,15]},{name:'Ben',scores:[-9,1]}]),
+  makeRound(2,'lowest',[{name:'Clara',scores:[-2,23]},{name:'David',scores:[0,-2]}]),
+  makeRound(3,'highest',[{name:'Ben',scores:[4,15]},{name:'Clara',scores:[5,9]}]),
+  makeRound(4,'lowest',[{name:'Ada',scores:[-99,0]}],false)
+ ];
+ assert.deepEqual(singleRecords(entries),[
+  {order:'highest',value:15,players:[{name:'Ada',games:[{id:1,rounds:[1,2]}]},{name:'Ben',games:[{id:3,rounds:[2]}]}]},
+  {order:'lowest',value:-2,players:[{name:'Clara',games:[{id:2,rounds:[1]}]},{name:'David',games:[{id:2,rounds:[2]}]}]}
+ ]);
+ assert.equal(singleRecords([makeRound(5,'lowest',[{name:'Test',scores:[0,1]}])])[0].value,0);
 });

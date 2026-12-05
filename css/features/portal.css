@@ -1466,3 +1466,8 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel .brezel-overall-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; padding-block: .35rem; border-bottom: 1px solid #d5dad8; overflow-wrap: anywhere; }
 #more-brezel #brezel-reset { min-height: 44px; color: #842735; margin-top: .55rem; }
 #more-brezel .brezel-win-badge { font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#more-brezel .brezel-records { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .45rem; }
+#more-brezel .brezel-single-record { border: 1px solid #d5dad8; border-radius: .45rem; padding: .4rem .55rem; background: #f7f5ed; }
+#more-brezel .brezel-single-record :is(h4,p,ul) { margin: .25rem 0; overflow-wrap: anywhere; }
+#more-brezel .brezel-single-record :is(h4,p) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .5rem; }
+#more-brezel .brezel-single-record li > span { display: block; font-size: .86em; color: #465761; }

@@ -114,7 +114,35 @@
   let place=0;
   return sorted.map((p,i)=>{if(!i||p.wins!==sorted[i-1].wins)place=i+1;return {...p,place};});
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults};
+ function singleRecords(history){
+  const best=new Map();
+  for(const entry of history){
+   if(!entry.finished||!complete(entry))continue;
+   const order=orderOf(entry.order);
+   for(const player of entry.players){
+    player.scores.forEach((value,i)=>{
+     let record=best.get(order);
+     if(!record||(order==='lowest'?value<record.value:value>record.value)){
+      record={value,players:new Map()};best.set(order,record);
+     }
+     if(value!==record.value)return;
+     const key=nameKey(player.name);
+     if(!record.players.has(key))record.players.set(key,{name:player.name,games:new Map()});
+     const games=record.players.get(key).games;
+     if(!games.has(entry.id))games.set(entry.id,new Set());
+     games.get(entry.id).add(i+1);
+    });
+   }
+  }
+  return ['highest','lowest'].flatMap(order=>{
+   const record=best.get(order);
+   if(!record)return [];
+   return [{order,value:record.value,players:[...record.players.values()].map(({name,games})=>({
+    name,games:[...games].map(([id,rounds])=>({id,rounds:[...rounds]}))
+   }))}];
+  });
+ }
+ if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id),root=$('more-brezel');
  if(!root)return;
@@ -368,6 +396,22 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    row.append(heading,detail);list.append(row);
   }
  }
+ function appendSingleRecords(target,entries,showGame){
+  for(const record of singleRecords(entries)){
+   const tile=nodes('div'),heading=nodes(showGame?'h4':'p'),names=nodes('ul');
+   tile.className='brezel-single-record';
+   const label=record.order==='lowest'?'Niedrigster Einzelwert':'Höchster Einzelwert';
+   heading.append(nodes('strong',label),nodes('span',number.format(record.value)+' Punkte'));
+   for(const player of record.players){
+    const row=nodes('li');row.append(nodes('strong',player.name));
+    const places=player.games.map(game=>
+     (showGame?'Partie '+game.id+', ':'')+(game.rounds.length===1?'Runde ':'Runden ')+game.rounds.join(', ')
+    ).join(' · ');
+    row.append(nodes('span',places));names.append(row);
+   }
+   tile.append(heading,names);target.append(tile);
+  }
+ }
  function renderHistory(){
   const view=$('brezel-history'),content=$('brezel-history-content'),count=history.length;
   $('brezel-history-count').textContent=count?'('+count+')':'';
@@ -386,7 +430,10 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    row.append(nodes('strong',p.place+'. '+p.name),tally);
    ranks.append(row);
   }
-  content.append(ranks,nodes('h3','Einzelne Partien'));
+  content.append(ranks,nodes('h3','Beste Einzelwerte'));
+  const records=nodes('div');records.className='brezel-records';
+  appendSingleRecords(records,history,true);
+  content.append(records,nodes('h3','Einzelne Partien'));
   for(const entry of [...history].reverse()){
    const detail=nodes('details'),caption=nodes('summary','Partie '+entry.id+' · '+entry.rounds+(entry.rounds===1?' Runde':' Runden'));
    detail.append(caption);content.append(detail);
@@ -399,6 +446,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
      results.append(row);
     }
     detail.append(nodes('p',entry.order==='lowest'?'Kleinste Summe gewinnt.':'Höchste Summe gewinnt.'),results);
+    appendSingleRecords(detail,[entry],false);
    });
   }
  }
