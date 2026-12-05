@@ -212,8 +212,8 @@
 .portal-icon-info{background-size:464.44444% 464.44444%;background-position:96.54472% 36.89024%;}
 .portal-icon-theater{background-size:411.14754% 411.14754%;background-position:2.73973% 66.06955%;}
 .portal-icon-football{background-size:462.73063% 462.73063%;background-position:34.99491% 65.92065%;}
-.portal-icon-art.portal-icon-brezel{background:none;color:#713d1e}
-@media(forced-colors:active){.portal-icon-art.portal-icon-brezel{forced-color-adjust:auto;color:ButtonText}.portal-icon-brezel .portal-brezel-crust{display:none}}
+.portal-icon-art.portal-icon-brezel{background:none;color:#723c20;filter:drop-shadow(0 1px 1px #43250d4d)}
+@media(forced-colors:active){.portal-icon-art.portal-icon-brezel{forced-color-adjust:auto;color:ButtonText;filter:none}.portal-icon-brezel .portal-brezel-crust{display:none}}
 .portal-icon-security{background-size:452.70758% 452.70758%;background-position:65.40430% 64.89253%;}
 .portal-icon-breathing{background-size:413.86139% 413.86139%;background-position:98.42271% 65.72029%;}
 .portal-icon-more{background-size:486.04651% 486.04651%;background-position:4.31727% 93.87550%;}

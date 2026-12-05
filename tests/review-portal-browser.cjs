@@ -37,16 +37,23 @@ await assertLeisurePair();
 const brezelTitle=page.locator('#portal-more-grid [data-portal-tile="more-brezel"] strong > span');
 assert.deepEqual(await brezelTitle.allTextContents(),['Brezel','Würfeln']);
 const icon=page.locator('#portal-more-grid [data-portal-tile="more-brezel"] svg.portal-icon-brezel');
-assert.equal(await icon.getAttribute('viewBox'),'0 0 64 54','the tile uses its own scalable pretzel icon');
+assert.equal(await icon.getAttribute('viewBox'),'1 3 62 50','the tile uses its own scalable pretzel icon');
 const iconSize=await icon.boundingBox();
 assert.ok(iconSize.width>=28&&iconSize.height>=28);
+const football=leisure.first().locator('.portal-icon-art');
+const footballSize=await football.boundingBox();
+assert.deepEqual([iconSize.width,iconSize.height],[footballSize.width,footballSize.height],'adjacent icons use the same canvas size');
+assert.equal(await icon.locator('linearGradient stop').count(),4,'the crust has the pictogram palette');
 await page.emulateMedia({forcedColors:'active'});
 assert.equal(await icon.locator('.portal-brezel-crust').first().isVisible(),false,'the pretzel outline remains without decorative strokes in high contrast');
 assert.equal(await icon.locator('path').first().isVisible(),true);
 await page.emulateMedia({forcedColors:'none'});
 if(process.env.CAPTURE_BREZEL_ICON==='1'){
  const tile=icon.locator('xpath=ancestor::button[1]');
- await tile.screenshot({path:'/tmp/Brezel-Kachel-Vorschau.png',animations:'disabled'});
+ await tile.scrollIntoViewIfNeeded();
+ const left=await leisure.first().boundingBox(),right=await tile.boundingBox();
+ await page.screenshot({path:'/tmp/Brezel-Kachel-neben-Bundesliga.png',animations:'disabled',clip:{x:left.x,y:left.y,width:right.x+right.width-left.x,height:Math.max(left.height,right.height)}});
+
 }
 
 const titleRows=await brezelTitle.evaluateAll(lines=>lines.map(line=>line.getBoundingClientRect().top));
