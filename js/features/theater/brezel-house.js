@@ -11,15 +11,17 @@
  if(!root)return;
  const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),sparks=celebration.querySelector('.brezel-house-fireworks');
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
+ const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
+ const day=()=>dayFormat.format(Date.now());
  const queue=[];
- let resetting=false,loadedSource=null;
+ let resetting=false,loadedSource=null,viewDay=null;
  let generation=0,watchEpoch=0,watching=false,pollTimer,showTimer;
  function stopCelebrations(){
   watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);
   queue.length=0;celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();
  }
  function showCelebration(){
-  if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.eventDeviceReady())return;
+  if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
   cheerName.textContent=event.name;sparks.replaceChildren();
@@ -41,10 +43,11 @@
   try{const saved=Number(g.sessionStorage.getItem(key));if(Number.isSafeInteger(saved)&&saved>0)after=saved;}catch{}
   const poll=async()=>{
    if(epoch!==watchEpoch||root.hidden||!g.eventDeviceReady())return;
+   if(viewDay!==day()){reloadDay();return;}
    try{
     if(!document.hidden){
      const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after});
-     if(epoch!==watchEpoch||root.hidden||document.hidden||!g.eventDeviceReady())return;
+     if(epoch!==watchEpoch||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
      for(const event of result?.events??[]){
       if(!Number.isSafeInteger(event.id)||event.id<=after||typeof event.name!=='string')continue;
       after=event.id;queue.push({name:event.name,until:Date.now()+15000});
@@ -58,7 +61,7 @@
   };
   poll();
  }
- function clear(){generation++;loadedSource=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
+ function clear(){generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
  function groupCard(entry,index){
   const card=node('article',undefined,'brezel-house-card');
   const title=node('h3',entry.name);
@@ -132,21 +135,25 @@
   if(values.some(group=>!group.highestRound))individual.append(node('p','Für einen vollständigen Vergleich ältere Ergebnisse erneut übertragen.','brezel-house-caption'));
   leaders.append(groupsCard,individual);
  }
+ function reloadDay(){
+  if(root.hidden||resetting||viewDay===day())return;
+  clear();load();
+ }
  function render(values){
   renderLeaders(values);
   groups.replaceChildren(...values.map(groupCard));
   reset.disabled=resetting||!values.length;
-  status.textContent=values.length===1?'1 Spielgruppe':values.length?values.length+' Spielgruppen':'Noch keine Rangliste übertragen.';
+  status.textContent=values.length===1?'1 Spielgruppe':values.length?values.length+' Spielgruppen':'Heute noch keine Rangliste übertragen.';
  }
  async function load(){
   if(root.hidden||resetting||!g.eventDeviceReady({notice:true}))return;
-  const token=++generation;stopCelebrations();loadedSource=null;button.disabled=true;reset.disabled=true;status.textContent='Ranglisten werden geladen …';
+  const token=++generation;stopCelebrations();loadedSource=null;viewDay=day();button.disabled=true;reset.disabled=true;status.textContent='Ranglisten werden geladen …';
   try{
    const connection=await g.DrinksCentral.connection();if(token!==generation||root.hidden)return;
    if(!connection)throw new Error('Zuerst den Kontodienst in der Verwaltung verbinden.');
    startCelebrations(connection);
    const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/list',{source:connection.source});
-   if(token===generation&&!root.hidden&&g.eventDeviceReady()){loadedSource=connection.source;render(result.groups??[]);}
+   if(token===generation&&!root.hidden&&g.eventDeviceReady()){if(viewDay!==day()){reloadDay();return;}loadedSource=connection.source;render(result.groups??[]);}
   }catch(error){if(token===generation&&!root.hidden)status.textContent=error.message||'Ranglisten derzeit nicht erreichbar.';}
   finally{if(token===generation)button.disabled=false;}
  }
@@ -180,5 +187,7 @@
   }
  });
  button.addEventListener('click',load);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)reloadDay();});
+ g.setInterval(()=>{if(!document.hidden)reloadDay();},15000);
  g.BrezelHouse={clear,load};
 })(globalThis);
