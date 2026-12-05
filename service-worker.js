@@ -282,6 +282,7 @@ const PUBLIC_FILES=[
   "./assets/help/guide/h2o-atemschutz.jpg",
   "./assets/help/guide/h2o-mehr.jpg",
   "./assets/help/guide/h2o-brezel.jpg",
+  "./assets/help/guide/h2o-brezel-ergebnis.jpg",
   "./assets/help/guide/h2o-kontakte.jpg",
   "./assets/help/guide/h2o-nachweise.jpg",
   "./assets/help/guide/h2o-checkin-scanner.jpg",
