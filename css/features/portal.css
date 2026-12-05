@@ -1292,3 +1292,30 @@ body #deckel-main > #portal-page-more-brezel {
 @media (orientation: landscape) {
   #more-brezel .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; }
 }
+
+/* WebKit otherwise gives native selects their longest option's intrinsic width. */
+#more-brezel select {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-end: 20px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+  background-size: 5px 5px;
+}
+#more-brezel :is(#brezel-round, #brezel-match, #brezel-order, #brezel-plan-order) { padding-inline-end: 20px; }
+#more-brezel .brezel-round-nav { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+#more-brezel .brezel-mark { font-size: min(1.65rem, 32px); }
+#more-brezel details:not([open]) > :not(summary) { display: none; }
+@media (forced-colors: active) {
+  #more-brezel select { appearance: auto; padding-inline-end: 0; background-image: none; }
+}
+@media (orientation: landscape) and (max-width: 610px) {
+  #more-brezel #brezel-plan-form { grid-template-columns: minmax(0, 1fr); }
+}
