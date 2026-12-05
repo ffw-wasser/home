@@ -1233,3 +1233,33 @@ body #deckel-main > #portal-page-more-brezel {
     padding-inline: .35rem;
   }
 }
+
+@media (orientation: landscape) {
+  #more-brezel .brezel-controls > details {
+    border-top: 1px solid var(--line);
+    margin-top: .35rem;
+  }
+  #more-brezel .brezel-controls > details > summary {
+    cursor: pointer;
+    min-height: 44px;
+    align-content: center;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  #more-brezel .brezel-controls #brezel-reset-menu > summary { color: var(--muted); }
+  #more-brezel .brezel-intro {
+    padding: .5rem .65rem;
+    gap: .55rem;
+  }
+  #more-brezel .brezel-intro p { margin: .05rem 0 0; font-size: .9em; }
+  #more-brezel .brezel-finish-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: .5rem;
+    align-items: center;
+  }
+  #brezel-finish-status { margin: 0; }
+}
+@media (orientation: landscape) and (max-width: 610px) {
+  #more-brezel .brezel-finish-area { grid-template-columns: minmax(0, 1fr); }
+}

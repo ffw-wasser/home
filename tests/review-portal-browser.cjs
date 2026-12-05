@@ -59,7 +59,7 @@ await brezel.getByRole('spinbutton',{name:'Ergebnis für Anna Beispiel'}).fill('
 assert.equal(await brezel.locator('#brezel-ranking li').count(),0);
 async function captureBrezel(name){
  if(process.env.CAPTURE_BREZEL_HELP!=='1')return;
- await page.setViewportSize({width:1040,height:720});
+ await page.setViewportSize({width:1100,height:820});
  await page.evaluate(()=>{document.activeElement?.blur();document.getElementById('deckel-main').scrollTop=0;});
  const file=path.join(root,'assets/help/guide',name+'.jpg');
  await brezel.screenshot({path:file,quality:83,animations:'disabled'});
@@ -116,7 +116,8 @@ await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 await brezel.getByRole('heading',{name:'Rangliste'}).waitFor();
-const matchSelector=brezel.getByRole('combobox',{name:'Spielrunde',exact:true});
+const matchSelector=brezel.getByRole('combobox',{name:'Spielrunde wechseln',exact:true});
+await brezel.locator('#brezel-plan > summary').click();
 await brezel.getByRole('button',{name:'Spielrunde hinzufügen'}).click();
 assert.equal(await matchSelector.inputValue(),'1');
 assert.equal(await brezel.getByRole('heading',{name:'Rangliste'}).isVisible(),false);
@@ -135,6 +136,7 @@ assert.deepEqual(await brezel.locator('.brezel-rank-row').allTextContents(),['1.
 assert.match(await brezel.locator('#brezel-rank-order').innerText(),/Höchste Summe gewinnt/);
 await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).click();
 assert.equal(await brezel.locator('#brezel-ranking li').count(),0);
+await brezel.locator('#brezel-reset-menu > summary').click();
 page.once('dialog',dialog=>dialog.accept());
 await brezel.getByRole('button',{name:'Ergebnisse dieser Spielrunde zurücksetzen'}).click();
 assert.equal(await brezel.getByRole('spinbutton',{name:'Ergebnis für Anna Beispiel'}).inputValue(),'');

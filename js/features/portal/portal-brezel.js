@@ -101,6 +101,7 @@
   if(!game.matches[index])return;
   game.active=index;sheet=game.matches[index];nameInput.value='';
   settings.open=openSettings||sheet.players.length===0;
+  $('brezel-reset-menu').open=false;
   orderSelect.value=sheet.order;
   save();renderMatches();renderNames();renderRounds();renderStage();
  }
@@ -108,7 +109,7 @@
  $('brezel-add-match').addEventListener('click',()=>{
   if(game.matches.length>=maxMatches)return;
   game.matches.push(newMatch(sheet));
-  selectMatch(game.matches.length-1,true);roundCount.focus();
+  selectMatch(game.matches.length-1,true);plan.open=false;roundCount.focus();
  });
  $('brezel-remove-match').addEventListener('click',()=>{
   if(game.matches.length<=1||!g.confirm('Spielrunde '+(game.active+1)+' mitsamt ihren Ergebnissen entfernen?'))return;
@@ -135,7 +136,8 @@
  function progress(){
   const filled=sheet.players.filter(p=>p.scores[sheet.round]!==null).length;
   $('brezel-progress').textContent=sheet.players.length?filled+' von '+sheet.players.length+' Ergebnissen eingetragen':'Noch keine Spieler hinzugefügt.';
-  $('brezel-reset').hidden=!hasScores(sheet);
+  const resetMenu=$('brezel-reset-menu');resetMenu.hidden=!hasScores(sheet);
+  if(resetMenu.hidden)resetMenu.open=false;
   $('brezel-finish').disabled=!complete(sheet)||Boolean(players.querySelector('[aria-invalid="true"]'));
   const all=sheet.players.length*sheet.rounds;
   const completed=sheet.players.reduce((sum,p)=>sum+p.scores.filter(n=>n!==null).length,0);
@@ -215,10 +217,10 @@
  function renderStage(){
   settings.hidden=sheet.finished;
   $('brezel-entry').hidden=sheet.finished||sheet.players.length===0;
-  $('brezel-stage-title').textContent='Spielrunde '+(game.active+1)+(sheet.finished?' abgeschlossen':'');
+  $('brezel-stage-title').textContent=sheet.finished?'Spielrunde abgeschlossen':'Brezelwürfeln';
   $('brezel-stage-note').textContent=sheet.finished
    ?sheet.players.length+' Spieler · '+sheet.rounds+(sheet.rounds===1?' Einzelrunde':' Einzelrunden')
-   :'Am Tisch würfeln, nur das fertige Ergebnis eintragen.';
+   :'Echte Würfel, digitaler Spielzettel.';
   $('brezel-entry-order').textContent=orderLabel();
   $('brezel-rank-order').textContent=orderLabel()+' Bei Gleichstand teilen sich die Spieler den Platz.';
   $('brezel-final').hidden=!sheet.finished;
