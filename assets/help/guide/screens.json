@@ -309,7 +309,7 @@
   },
   "h2o-brezel": {
     "width": 1006,
-    "height": 665
+    "height": 608
   },
   "h2o-brezel-ergebnis": {
     "width": 1006,
@@ -317,10 +317,10 @@
   },
   "h2o-brezel-einrichtung": {
     "width": 1006,
-    "height": 502
+    "height": 545
   },
   "h2o-brezel-spielplan": {
     "width": 592,
-    "height": 297
+    "height": 324
   }
 }

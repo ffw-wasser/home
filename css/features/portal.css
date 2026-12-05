@@ -1231,7 +1231,7 @@ body #deckel-main > #portal-page-more-brezel {
 #brezel-setup-names { margin: 0 0 .5rem; padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
 #more-brezel .brezel-setup-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 
-#more-brezel #brezel-next-open { width: 100%; margin-top: .5rem; }
+#more-brezel #brezel-next-open { width: 100%; }
 #brezel-players input[aria-invalid="true"] { border-color: #9c292d; outline: 2px solid #9c292d; outline-offset: -2px; }
 @media (orientation: landscape) {
   #more-brezel .brezel-setup-actions { grid-column: 2; }
@@ -1335,3 +1335,23 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 @media (forced-colors: active) {
   #more-brezel .brezel-paper { background: Canvas; color: CanvasText; border-color: CanvasText; }
 }
+
+#more-brezel .brezel-steps {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem;
+  margin: 0 0 .7rem; padding: 0; list-style: none;
+}
+#more-brezel .brezel-steps li {
+  border: 1px solid #d5dad8; border-radius: .35rem; padding: .25rem .3rem;
+  color: #465761; font-size: .79em; overflow-wrap: anywhere;
+}
+#more-brezel .brezel-steps li[aria-current="step"] { border-color: #9c6170; background: #f5ebe9; color: #713343; font-weight: 750; }
+#more-brezel .brezel-steps span { font-variant-numeric: tabular-nums; }
+#more-brezel .brezel-finish-area:not(:has(> button:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+#brezel-paper-plan .brezel-plan-scroll { isolation: isolate; }
+#more-brezel #brezel-paper-overview thead th { position: sticky; inset-block-start: 0; z-index: 2; }
+#more-brezel #brezel-paper-overview th:first-child { position: sticky; inset-inline-start: 0; min-width: 4.5rem; }
+#more-brezel #brezel-paper-overview thead th:first-child { z-index: 3; }
+#more-brezel #brezel-paper-overview tbody th:first-child { z-index: 1; background: #fffdf6; }
+#more-brezel #brezel-paper-overview .brezel-plan-current th:first-child { background: #e8f0f3; }
+#brezel-paper-overview th[scope="row"] button { width: auto; min-width: 44px; margin-inline-end: .3rem; }
+#brezel-paper-overview .brezel-plan-check { color: #236043; font-weight: 750; }
