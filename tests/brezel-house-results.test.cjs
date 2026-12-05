@@ -181,3 +181,22 @@ test('Satzfortschritt ist gruppenbezogen, validiert und vor dem ersten Ergebnis 
  assert.deepEqual(listed[0].progress,{setCount:3,setsRemaining:1});
  assert.deepEqual(listed[0].ranking,next.ranking);
 });
+
+test('Der Worker speichert nur freigegebene Summen und ersetzt laufende Zwischenstände und Endstände',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const summary={id,name:'Spielgruppe',day:berlinDay(),ranking:[],bestRounds:[],progress:{setCount:1,setsRemaining:1},liveSet:{setIndex:1,rounds:3,order:'lowest',rows:[{name:'Testname',points:7,entered:1,scores:[7]}]}};
+ assert.equal((await f.call('brezel/publish',{summary})).status,200);
+ const read=async()=> (await f.call('brezel/list',{},null,true)).value.groups[0];
+ const first=await read();
+ assert.deepEqual(first.liveSet.rows,[{name:'Testname',points:7,entered:1}]);
+ assert.deepEqual(first.ranking,[]);
+ assert.equal((await f.call('brezel/publish',{summary:{...summary,liveSet:{...summary.liveSet,setIndex:2}}})).status,400);
+ summary.liveSet.rows[0].points=3;
+ assert.equal((await f.call('brezel/publish',{summary})).status,200);
+ assert.equal((await read()).liveSet.rows[0].points,3);
+ delete summary.liveSet;summary.progress.setsRemaining=0;summary.ranking=[{name:'Testname',pretzels:1}];
+ assert.equal((await f.call('brezel/publish',{summary})).status,200);
+ assert.equal((await read()).liveSet,undefined);
+ assert.equal((await read()).ranking[0].pretzels,1);
+});

@@ -445,6 +445,18 @@ page.once('dialog',d=>d.accept());
 await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).click();
 await page.waitForFunction(()=>setTransfers.length===1);
 assert.deepEqual(await page.evaluate(()=>[setTransfers[0].progress,setTransfers[0].ranking]),[{setCount:2,setsRemaining:2},[]]);
+assert.deepEqual(await page.evaluate(()=>setTransfers[0].liveSet.rows),[]);
+const finn=brezel.getByRole('textbox',{name:'Ergebnis für Finn Muster',exact:true});
+await finn.click();await digit(8);
+assert.equal(await page.evaluate(()=>setTransfers.length),1,'a typed digit alone is not published');
+await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.rows[0]?.points===8);
+assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).ranking),[],'live points do not count as pretzels');
+await finn.click();await digit(7);
+assert.equal(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows[0].points),8,'the confirmed value remains visible during a correction');
+await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.rows[0]?.points===7);
+
 for(let set=1;set<=2;set++){
  assert.equal(await brezel.locator('#brezel-stage-note').innerText(),(set===1?'Höchste':'Kleinste')+' Gesamtsumme gewinnt.');
  for(let round=1;round<=2;round++){
@@ -464,14 +476,18 @@ for(let set=1;set<=2;set++){
   if(round===1)await brezel.getByRole('button',{name:'Zu Runde 2'}).click();
  }
  await brezel.getByRole('button',{name:'Satz auswerten'}).click();
- await page.waitForFunction(length=>setTransfers.length===length,set+1);
+ await page.waitForFunction(remaining=>{const latest=setTransfers.at(-1);return latest?.progress.setsRemaining===remaining&&!latest?.liveSet;},2-set);
  const latest=await page.evaluate(()=>setTransfers.at(-1));
  assert.equal(latest.ranking.find(player=>player.name==='Finn Muster').pretzels,1);
  assert.equal(latest.ranking.find(player=>player.name==='Gast Beispiel').pretzels,set-1);
  assert.match(await brezel.locator('#brezel-rank-order').innerText(),set===1?/Höchste Gesamtsumme/:/Kleinste Gesamtsumme/);
  assert.deepEqual(latest.bestRounds.map(({order,points})=>[order,points]),set===1?[['highest',9]]:[['highest',9],['lowest',0]]);
  assert.equal(latest.progress.setsRemaining,2-set);
- if(set===1)await brezel.getByRole('button',{name:'Nächster Satz'}).click();
+ if(set===1){
+  await brezel.getByRole('button',{name:'Nächster Satz'}).click();
+  await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.setIndex===2);
+  assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows),[]);
+ }
 }
 
 await brezel.getByRole('button',{name:'Zurück zu Mehr'}).click();

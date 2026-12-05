@@ -40,6 +40,21 @@
    if(!integer(p?.setCount,1,20)||!integer(p.setsRemaining,0,p.setCount)||p.cancelled!==undefined&&(p.cancelled!==true||p.setsRemaining!==0))fail('Ungültiger Satzstand.');
    result.progress={setCount:p.setCount,setsRemaining:p.setsRemaining,...(p.cancelled?{cancelled:true}:{})};
   }
+  if(data.liveSet!==undefined){
+   const current=data.liveSet,p=result.progress;
+   if(!p||p.cancelled||!p.setsRemaining||current?.setIndex!==p.setCount-p.setsRemaining+1||
+      !integer(current.rounds,1,99)||!['highest','lowest'].includes(current.order)||
+      !Array.isArray(current.rows)||current.rows.length>30)fail('Ungültiger Zwischenstand.');
+   const seen=new Set(),rows=current.rows.map(row=>{
+    if(!text(row?.name,40)||!integer(row.entered,1,current.rounds)||
+       !integer(row.points,-999999*row.entered,999999*row.entered))fail('Ungültiger Punktestand.');
+    const name=row.name.trim(),key=name.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de');
+    if(seen.has(key))fail('Ungültiger Punktestand.');
+    seen.add(key);
+    return {name,points:row.points,entered:row.entered};
+   }).sort((a,b)=>(current.order==='lowest'?a.points-b.points:b.points-a.points)||a.name.localeCompare(b.name,'de'));
+   result.liveSet={setIndex:current.setIndex,rounds:current.rounds,order:current.order,rows};
+  }
   if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
   return result;
