@@ -34,7 +34,7 @@ function lockAdministration(){
   adminUnlocked=false;if(typeof adminUnlockUntil!=='undefined')adminUnlockUntil=0;window.oneDriveCancelAdminReturn?.();clearTimeout(adminTimeoutId);adminTimeoutId=null;
   window.SmartWorkflow?.settings();
   for(const id of ['settingsView','settingsBacklogView','settingsOptionsView','theaterView','brezelHouseView','settingsQuizQuestionsView','settingsBookingsView','settingsPushView','settingsDrinksView','settingsMembersView','settingsGoalsView','settingsSecurityView','settingsFilesView','settingsRemindersView','settingsRewardsView','settingsBackupView','settingsPortalView','settingsCalendarView']){
-    if(byId(id)?.hidden===false){byId(id).hidden=true;pendingSettingsTarget=id==='theaterView'?(theaterReturn||'eventsView'):id;showView('adminLoginView');break;}
+    if(byId(id)?.hidden===false){byId(id).hidden=true;pendingSettingsTarget=id==='theaterView'?(theaterReturn||'theaterMenuView'):id;showView('adminLoginView');break;}
   }
   for(const id of ['reminderDraftDialog','adminPaypalDialog','cloudSyncDialog'])byId(id)?.close();
   renderOneDriveDialog?.();
@@ -70,7 +70,7 @@ function showView(viewId) {
   if(byId("adminTab"))byId("adminTab").classList.remove("active");if(byId("archiveTab"))byId("archiveTab").classList.remove("active");if(byId("settingsTab"))byId("settingsTab").classList.toggle("active", viewId === "settingsView" || (viewId.startsWith("settings")&&!["settingsHistoryView","settingsStatisticsView"].includes(viewId)));if(byId("helpTab"))byId("helpTab").classList.toggle("active", ["helpView","contactsView","privacyHelpView"].includes(viewId));
   window.YearPlan?.afterView(viewId);
   window.AttendanceQr?.sync();
-  for(const [id,active] of [["historyTab",viewId==="settingsHistoryView"],["statisticsTab",viewId==="settingsStatisticsView"],["yearPlanTab",viewId==="yearPlanView"],["plansTab",viewId==="plansView"],["eventsTab",viewId==="eventsView"||viewId==="theaterView"||viewId==="brezelHouseView"]]){const tab=byId(id);tab?.classList.toggle("active",active);if(tab){if(active)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
+  for(const [id,active] of [["historyTab",viewId==="settingsHistoryView"],["statisticsTab",viewId==="settingsStatisticsView"],["yearPlanTab",viewId==="yearPlanView"],["plansTab",viewId==="plansView"],["eventsTab",["eventsView","theaterMenuView","theaterView","brezelHouseView"].includes(viewId)]]){const tab=byId(id);tab?.classList.toggle("active",active);if(tab){if(active)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
   if(viewId!=="yearPlanView")window.scrollTo({ top: 0, behavior: "smooth" });window.WorkflowUX?.afterView(viewId);
   if(viewId==="settingsView")window.SmartWorkflow?.settings();
   if(viewId==="theaterView")window.TheaterAdmin?.load();

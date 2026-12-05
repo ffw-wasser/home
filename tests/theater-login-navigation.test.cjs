@@ -2,8 +2,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const read=p=>fs.readFileSync(p,'utf8');
 function fixture(){
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{id,hidden:true,value:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},select(){},close(){}});return nodes.get(id);};
- for(const id of ['eventsView','theaterView','adminLoginView','attendanceView'])get(id);
- get('eventsView').hidden=false;
+ for(const id of ['eventsView','theaterMenuView','theaterView','adminLoginView','attendanceView'])get(id);
+ get('theaterMenuView').hidden=false;
  const calls=[];
  const c=vm.createContext({pendingSettingsTarget:'',adminUnlocked:false,toastTimer:null,mode:'manage',console,
   byId:get,document:{querySelectorAll:()=>[...nodes.values()].filter(n=>n.id.endsWith('View'))},
@@ -30,7 +30,7 @@ for(const [mode,target] of [['cash','theaterCashView'],['stats','theaterStatsVie
  });
  test('Abgebrochene Anmeldung führt zur Veranstaltung zurück: '+mode,()=>{
   const f=fixture();f.c.openTab(mode);f.get('adminPin').value='angefangen';f.c.cancelAdminLogin();
-  assert.equal(f.get('eventsView').hidden,false);assert.equal(f.get('theaterView').hidden,true);
+  assert.equal(f.get('theaterMenuView').hidden,false);assert.equal(f.get('theaterView').hidden,true);
   assert.equal(f.c.pendingSettingsTarget,'');assert.equal(f.get('adminPin').value,'');assert.deepEqual(f.calls,[]);
  });
 }

@@ -24,13 +24,14 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   if(file==='deckel.html')assert.match(await guide.textContent(),/TestFlight\/App Store/,'Apple update settings remain discoverable');
   if(file==='deckel.html')assert.equal(await guide.locator('img[src="assets/help/guide/h2o-konto-loeschen.jpg"]').count(),1);
   if(file==='index.html')assert.equal(await guide.locator('img[src="assets/help/guide/geraetehaus-einstellungen.jpg"]').count(),1,'Unified settings are illustrated in the main administration guide');
+  if(file==='index.html')assert.equal(await guide.locator('img[src="assets/help/guide/geraetehaus-veranstaltungen.jpg"]').count(),1,'The event chooser is illustrated only in the station guide');
   if(file==='index.html')assert.match(await guide.locator('.guide-manual').innerText(),/Persönliche Mitgliederakte/,'Personalakten-Anleitung mit Abzeichen bleibt auffindbar');
   const before=await page.evaluate(()=>location.hash);
   for(const width of [320,390,768,1280])for(const scale of [100,200]){
    await page.setViewportSize({width,height:900});await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';document.querySelectorAll('#help-guide details').forEach(d=>d.open=true);},scale);
    const manualLength=(await guide.locator('.guide-manual').innerText()).length;assert.ok(manualLength<(file==='deckel.html'?6350:6020),file+' daily instructions remain concise: '+manualLength);
    assert.doesNotMatch(await guide.innerText(),/Google-Gruppenschnittstelle|zertifiziert|APK/);
-   assert.equal(await guide.locator('img').count(),24);
+   assert.equal(await guide.locator('img').count(),file==='index.html'?25:24);
    await guide.locator('img').evaluateAll(async images=>{for(const img of images){img.loading='eager';await img.decode();}});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,file+' overflow '+width+'/'+scale);
    assert.deepEqual(await guide.locator('.guide-lesson-body,.guide-privacy-grid').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className)),[]);

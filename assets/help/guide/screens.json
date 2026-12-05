@@ -330,5 +330,9 @@
   "geraetehaus-brezel": {
     "width": 728,
     "height": 409
+  },
+  "geraetehaus-veranstaltungen": {
+    "width": 980,
+    "height": 269
   }
 }
