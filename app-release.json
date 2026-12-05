@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.05.7",
-  "build": "20261205.7",
+  "version": "2026.12.05.8",
+  "build": "20261205.8",
   "releasedOn": "2026-12-05",
   "vendors": {
     "qrcode-generator": "2.0.4",

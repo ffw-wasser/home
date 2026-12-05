@@ -1404,3 +1404,45 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #more-brezel.is-playing .brezel-keypad { margin: 0; }
   #more-brezel.is-playing .brezel-plan-scroll { max-height: clamp(8rem, calc(100dvh - 10.5rem), 48rem); }
 }
+
+#more-brezel .brezel-compact-label { display: none; }
+@media (orientation: portrait) and (max-width: 620px), (max-width: 520px) {
+  #more-brezel.is-playing #brezel-entry-title,
+  #more-brezel.is-finished .brezel-storage-note { display: none; }
+  #more-brezel.is-finished .brezel-play { order: -1; }
+  #more-brezel.is-finished .brezel-result-actions > #brezel-replay { order: 1; }
+  #more-brezel.is-playing #brezel-round-tools { margin-top: 0; }
+  #more-brezel.is-playing .brezel-plan-scroll {
+    max-height: clamp(10rem, 41dvh, 24rem); overflow-x: hidden;
+    border: 0; border-radius: .55rem; padding-bottom: var(--brezel-end-space,0px);
+  }
+  #more-brezel #brezel-paper-overview,
+  #more-brezel #brezel-paper-overview tbody { display: block; min-width: 0; width: 100%; }
+  #more-brezel #brezel-paper-overview thead,
+  #more-brezel .brezel-wide-label { display: none; }
+  #more-brezel .brezel-compact-label { display: block; }
+  #more-brezel #brezel-paper-overview tbody tr {
+    display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,7.25rem),1fr));
+    gap: .28rem; padding: .3rem; margin-bottom: .35rem;
+    border: 1px solid #d5dad8; border-radius: .55rem; background: #f7f5ed;
+  }
+  #more-brezel #brezel-paper-overview tbody .brezel-plan-current { border-color: #9ab6c5; background: #e8f0f3; }
+  #more-brezel #brezel-paper-overview tbody tr:last-child { margin-bottom: 0; }
+  #more-brezel #brezel-paper-overview tbody th:first-child {
+    position: static; grid-column: 1 / -1; display: flex; align-items: center;
+    gap: .35rem; padding: 0; border: 0; background: transparent;
+  }
+  #more-brezel #brezel-paper-overview tbody th button { text-align: start; margin: 0; }
+  #more-brezel #brezel-paper-overview tbody td {
+    min-width: 0; height: auto; padding: .12rem .24rem .24rem; border: 0;
+    border-radius: .4rem; background: #fffdf6;
+  }
+  #more-brezel .brezel-cell-name {
+    font-size: .82em; line-height: 1.2; font-weight: 650;
+    overflow-wrap: anywhere; padding: .2rem .15rem .1rem;
+  }
+  #more-brezel .brezel-cell-open { min-height: 44px; padding: 0; font-weight: 650; }
+  #more-brezel #brezel-players input { display: block; width: 100%; min-width: 0; margin: 0; }
+  #more-brezel .brezel-finish-area { margin-top: .35rem; padding-top: .35rem; }
+  #more-brezel #brezel-progress { margin: 0; }
+}
