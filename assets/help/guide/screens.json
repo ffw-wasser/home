@@ -309,10 +309,14 @@
   },
   "h2o-brezel": {
     "width": 1026,
-    "height": 463
+    "height": 503
   },
   "h2o-brezel-ergebnis": {
     "width": 1026,
     "height": 668
+  },
+  "h2o-brezel-einrichtung": {
+    "width": 1026,
+    "height": 557
   }
 }

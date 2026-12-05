@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restore,restoreGame,newMatch,planWarnings,applyPlan,complete,total,ranking,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
+const {restore,restoreGame,newMatch,playOrder,planWarnings,applyPlan,complete,total,ranking,calculation,isScore}=require('../js/features/portal/portal-brezel.js');
 test('Brezelzettel stellt Ergebnisse und aktuelle Runde wieder her und unterscheidet leere Felder von 0',()=>{
  const sheet=restore(JSON.stringify({rounds:3,round:1,players:[{name:' Beispiel ',scores:[null,0,42]},{name:'Test',scores:[7,-3,10]}]}));
  assert.equal(sheet.round,1);
@@ -59,4 +59,22 @@ test('Matchplan legt 10 Spielrunden mit je 10 Einzelrunden an und behält vorhan
  assert.ok(game.matches[9].players[0].scores.every(n=>n===null));
  game.matches[9].players[0].scores[9]=42;
  assert.match(planWarnings(game,1,1,'')[0],/gehen verloren/);
+});
+
+test('Der letzte Spieler rückt je Spielrunde vor; die gespeicherte Spielerliste bleibt unverändert',()=>{
+ const players=['Anna','Ben','Clara'];
+ assert.deepEqual(playOrder(players,0),['Anna','Ben','Clara']);
+ assert.deepEqual(playOrder(players,1),['Clara','Anna','Ben']);
+ assert.deepEqual(playOrder(players,2),['Ben','Clara','Anna']);
+ assert.deepEqual(playOrder(players,3),players);
+ assert.deepEqual(players,['Anna','Ben','Clara']);
+ assert.deepEqual(playOrder([],4),[]);
+});
+test('Startstatus und fester Rotationsschritt bleiben beim Neuladen erhalten',()=>{
+ const base={rounds:2,players:[{name:'Anna',scores:[7,null]},{name:'Ben',scores:[2,null]}],turnIndex:3};
+ const restored=restoreGame(JSON.stringify({active:0,started:true,matches:[base]}));
+ assert.equal(restored.started,true);
+ assert.equal(restored.matches[0].turnIndex,3);
+ assert.deepEqual(playOrder(restored.matches[0].players,restored.matches[0].turnIndex).map(p=>p.name),['Ben','Anna']);
+ assert.equal(restoreGame(JSON.stringify(base)).started,true);
 });

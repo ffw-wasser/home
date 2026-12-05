@@ -1263,3 +1263,24 @@ body #deckel-main > #portal-page-more-brezel {
 @media (orientation: landscape) and (max-width: 610px) {
   #more-brezel .brezel-finish-area { grid-template-columns: minmax(0, 1fr); }
 }
+
+#more-brezel #brezel-roster :is(form, #brezel-names li) { grid-template-columns: minmax(0, 1fr); align-items: start; }
+#brezel-before-start h3 { margin: 0 0 .45rem; }
+#brezel-before-start p { margin: .35rem 0 .6rem; }
+#brezel-starter { margin-block: .1rem; font-weight: 650; }
+#brezel-players label { display: flex; align-items: center; gap: .45rem; }
+#brezel-players label span:last-child { min-width: 0; }
+#brezel-players .brezel-turn-number {
+  display: inline-grid; place-items: center; flex: 0 0 1.65rem; min-height: 1.65rem;
+  padding-inline: .12rem; border-radius: .4rem; background: var(--surface, #edf1f3);
+  color: var(--ink); font-size: .8em; font-variant-numeric: tabular-nums;
+}
+#more-brezel #brezel-new-game { margin-top: .5rem; }
+
+#more-brezel.is-setup :is(#brezel-plan, #brezel-roster) { border: 0; margin: 0; }
+#more-brezel.is-setup :is(#brezel-plan, #brezel-roster) > summary { display: none; }
+#brezel-before-start .brezel-setup-progress { margin: 0 0 .45rem; color: var(--muted); font-weight: 700; }
+#brezel-setup-review { padding-top: .35rem; border-top: 1px solid var(--line); }
+#brezel-setup-review h4 { margin: .5rem 0 .1rem; }
+#brezel-setup-names { margin: 0 0 .5rem; padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
+#more-brezel .brezel-setup-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
