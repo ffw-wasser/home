@@ -131,7 +131,7 @@ await planTable.locator('tbody tr').first().waitFor();
 assert.equal(await planTable.isVisible(),true);
 assert.equal(await brezel.evaluate(n=>n.scrollWidth>n.clientWidth+1),false,'the wide sheet scrolls within the page');
 const keyRows=await digitPad.getByRole('button').evaluateAll(nodes=>nodes.map(n=>({y:n.getBoundingClientRect().y,h:n.getBoundingClientRect().height})));
-assert.ok(keyRows.every(key=>key.y===keyRows[0].y&&key.h>=44),'all ten digits stay in one easily tappable row');
+assert.ok(keyRows.every(key=>key.y===keyRows[0].y&&key.h>=54),'all ten enlarged keys stay in one row even at doubled text size');
 assert.equal(await anna.inputValue(),'23');
 assert.equal(await nav.isVisible(),false);
 await page.evaluate(()=>document.documentElement.style.fontSize='');

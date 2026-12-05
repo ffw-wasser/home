@@ -1360,8 +1360,8 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
   display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px;
 }
 #more-brezel .brezel-digits button {
-  width: 100%; padding-inline: 0; min-height: 44px; border-radius: .32rem;
-  font-size: min(1.15rem, 24px); font-variant-numeric: tabular-nums;
+  width: 100%; padding-inline: 0; min-height: 54px; border-radius: .32rem;
+  font-size: min(1.3rem, 26px); font-variant-numeric: tabular-nums;
 }
 #more-brezel .brezel-keypad-actions {
   display: grid; grid-template-columns: minmax(0,1fr) minmax(42px,.55fr) minmax(0,1.3fr); gap: .3rem; margin-top: .3rem;
