@@ -19,6 +19,17 @@ assert.match(await page.locator('#review-banner').innerText(),/nur erfundene Dat
 await page.locator('.portal-agenda-toggle').first().click();const event=page.locator('#portal-events .portal-event').first();await event.getByRole('button',{name:/dabei/i}).click();await page.waitForFunction(()=>document.getElementById('portal-status').textContent.includes('Rückmeldung gespeichert'));
 await page.evaluate(()=>DeckelMobile.jump('portal-evidence'));assert.equal(await page.locator('#g26-consent-check').isChecked(),false);await page.locator('#g26-consent-check').check();await page.locator('#g26-consent-save').click();await page.getByRole('button',{name:'G26.3 aktualisieren',exact:true}).waitFor();await page.getByRole('button',{name:'FFI aktualisieren',exact:true}).click();await page.locator('#self-evidence-checkedOn').fill(new Date().toISOString().slice(0,10));await page.locator('#self-evidence-responsibility').check();await page.getByRole('button',{name:'Eigenangabe speichern',exact:true}).click();await page.waitForFunction(()=>document.getElementById('portal-evidence-status').textContent.includes('Eigenangabe gespeichert'));
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+const leisure=page.locator('#portal-more-grid [data-portal-tile="more-bundesliga"],#portal-more-grid [data-portal-tile="more-brezel"]');
+async function assertLeisurePair(){
+ const boxes=await leisure.evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {x:box.x,top:box.top,width:box.width};}));
+ assert.equal(boxes.length,2);
+ assert.ok(boxes[0].width>0&&boxes[1].width>0&&boxes[0].x<boxes[1].x);
+ assert.equal(boxes[0].top,boxes[1].top,'Bundesliga and Brezelwürfeln share one row');
+}
+await assertLeisurePair();
+await page.locator('#portal-more-breathing-tile').evaluate(n=>n.hidden=true);
+await assertLeisurePair();
+await page.locator('#portal-more-breathing-tile').evaluate(n=>n.hidden=false);
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 const brezel=page.locator('#more-brezel');
 await brezel.waitFor({state:'visible'});
