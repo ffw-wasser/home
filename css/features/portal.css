@@ -1389,7 +1389,9 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
-#more-brezel.is-playing :is(.brezel-intro, .brezel-paper-kicker, #brezel-starter) { display: none; }
+#more-brezel.is-playing :is(.brezel-sidebar, .brezel-paper-kicker, #brezel-starter),
+#more-brezel.is-finished .brezel-sidebar { display: none; }
+#more-brezel.is-finished .brezel-play { grid-column: 1 / -1; }
 #more-brezel.is-playing .brezel-workspace { grid-template-columns: minmax(0,1fr); gap: .35rem; }
 #more-brezel.is-playing .brezel-play { order: -1; }
 #more-brezel.is-playing :is(#brezel-heading,#brezel-entry-title) { margin: 0 0 .25rem; }

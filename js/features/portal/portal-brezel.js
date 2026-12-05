@@ -445,8 +445,9 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   root.classList.toggle('is-playing',started&&!game.finished);
   root.classList.toggle('is-finished',game.finished);
   orderSelect.value=game.order;
-  $('brezel-controls').hidden=!started&&step===2;
-  $('brezel-valuation').hidden=!started&&step!==0;
+  $('brezel-controls').hidden=started||step===2;
+  $('brezel-valuation').hidden=started||step!==0;
+  orderSelect.disabled=started||step!==0;
   $('brezel-count-field').hidden=started;roundCount.value=String(game.rounds);
   $('brezel-round-tools').hidden=!started||game.finished;
   $('brezel-roster').hidden=started||step!==1;
@@ -483,13 +484,10 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function setupStep(step){game.step=step;save();render();$('brezel-setup-title').focus();}
  orderSelect.addEventListener('change',()=>{
+  if(game.started||game.step!==0){orderSelect.value=game.order;return;}
   const next=orderOf(orderSelect.value);
   if(next===game.order)return;
-  if(game.finished&&!g.confirm('Die Rangliste nach der neuen Wertung sortieren?')){orderSelect.value=game.order;return;}
-  game.order=next;
-  if(game.finished)recordId=recordResult(history,game,recordId);
-  save();
-  if(game.finished){renderRanking();renderHistory();}
+  game.order=next;save();
  });
  $('brezel-add-form').addEventListener('submit',event=>{
   event.preventDefault();
