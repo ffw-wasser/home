@@ -1470,7 +1470,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel #brezel-history-content :is(h3,p) { margin: .45rem 0; overflow-wrap: anywhere; }
 #more-brezel #brezel-history-content > details { padding: .3rem .5rem; border: 1px solid #d5dad8; border-radius: .45rem; margin-bottom: .35rem; }
 #more-brezel #brezel-history-content > details > summary { cursor: pointer; min-height: 44px; align-content: center; }
-#more-brezel .brezel-overall-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; padding-block: .35rem; border-bottom: 1px solid #d5dad8; overflow-wrap: anywhere; }
+#more-brezel .brezel-overall-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; overflow-wrap: anywhere; }
 #more-brezel #brezel-reset { min-height: 44px; color: #842735; margin-top: .55rem; }
 #more-brezel .brezel-win-badge { font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-records { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .45rem; }
@@ -1554,4 +1554,38 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 @media (forced-colors: active) {
   #more-brezel.is-playing #brezel-entry { background: Canvas; border-color: CanvasText; box-shadow: none; }
   #more-brezel.is-playing #brezel-entry::before { display: none; }
+}
+
+/* Score cards: one player or one finished party per tile. */
+#more-brezel :is(#brezel-ranking,.brezel-overall-tiles) {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr));
+  align-items: start; gap: .65rem; list-style: none; padding: 0; margin: .55rem 0;
+}
+#more-brezel #brezel-ranking > li,
+#more-brezel .brezel-overall-tiles > li,
+#more-brezel #brezel-history-content > .brezel-party-tile {
+  min-width: 0; padding: .6rem .7rem; border: 1px solid #cbd6db; border-radius: .75rem;
+  background: #fffefa; box-shadow: 0 2px 0 #e4e6df;
+}
+#more-brezel #brezel-ranking > .brezel-first-place,
+#more-brezel .brezel-overall-tiles > .brezel-first-place { background: #fff4d9; border-color: #dfc384; }
+#more-brezel .brezel-rank-row > strong:first-child {
+  min-width: 1.65rem; padding: .18rem; text-align: center; border-radius: .38rem; background: #e7eef3; color: #284354;
+}
+#more-brezel .brezel-first-place .brezel-rank-row > strong:first-child { background: #efd89c; color: #584016; }
+#more-brezel .brezel-rank-row > strong:last-child {
+  color: #1d4158; font-variant-numeric: tabular-nums; align-self: center;
+}
+#more-brezel #brezel-ranking summary { margin-top: .3rem; border-top: 1px solid #dbe1df; }
+#more-brezel #brezel-history-content > .brezel-party-tile { margin-bottom: .6rem; }
+#more-brezel .brezel-party-heading { font-weight: 750; color: #284354; }
+#more-brezel .brezel-party-winner {
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: baseline; gap: .25rem .6rem; padding-inline-start: .9rem;
+  margin-top: .25rem; overflow-wrap: anywhere;
+}
+#more-brezel .brezel-party-winner > span { color: #284354; font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) {
+  #more-brezel .brezel-rank-row { grid-template-columns: auto minmax(0,1fr); align-items: center; }
+  #more-brezel .brezel-rank-row > strong:last-child { grid-column: 2; text-align: start; }
 }

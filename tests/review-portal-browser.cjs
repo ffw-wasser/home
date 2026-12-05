@@ -179,6 +179,8 @@ await brezel.getByRole('button',{name:'Auswerten'}).click();
 assert.equal(await planTable.isVisible(),false,'the ranking replaces the sheet only on finish');
 const summary=()=>brezel.locator('.brezel-rank-row').allTextContents();
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
+assert.equal(await brezel.locator('#brezel-ranking > li').count(),2);
+assert.equal(await brezel.locator('#brezel-ranking > .brezel-first-place').count(),1);
 await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).click();
 await planTable.getByRole('button',{name:'Runde 1, Ergebnis für Anna Beispiel: 20 bearbeiten'}).click();
 assert.equal(await anna.evaluate(n=>n===document.activeElement),true,'tap the old score to select both round and player');
@@ -216,6 +218,9 @@ assert.equal(await history.getByRole('img',{name:'0 gewonnene Brezeln'}).count()
 const single=history.locator('.brezel-records .brezel-single-record');
 assert.equal(await single.count(),1,'no high-score record is shown for low-score parties');
 assert.match(await single.first().innerText(),/Niedrigster Einzelwert[\s\S]*0 Punkte[\s\S]*Ben Muster[\s\S]*Partie 1, Runde 1/);
+const party=history.locator('.brezel-party-tile').first();
+assert.equal(await party.evaluate(n=>n.open),false,'the party tile starts collapsed');
+assert.match(await party.locator('summary').innerText(),/Partie 1[\s\S]*Ben Muster[\s\S]*31 Punkte/);
 await history.getByText('Partie 1 · 2 Runden',{exact:true}).click();
 await history.getByText('20 + 23 = 43 Punkte',{exact:true}).waitFor();
 assert.match(await history.locator('#brezel-history-content > details .brezel-single-record').innerText(),/Niedrigster Einzelwert[\s\S]*Ben Muster[\s\S]*Runde 1/);
@@ -231,8 +236,17 @@ await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 await digit(7);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(2);
 await keypad.getByRole('button',{name:'Auswerten',exact:true}).click();
 assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Anna Beispiel🥨 × 1 · 2 Partien','1. Ben Muster🥨 × 1 · 2 Partien']);
-assert.equal(await history.locator('#brezel-history-content > details').count(),2);
-await captureBrezel('h2o-brezel-ergebnis',brezel,portrait);
+assert.equal(await history.locator('#brezel-history-content > .brezel-party-tile').count(),2);
+assert.equal(await history.locator('.brezel-overall-tiles > li').count(),2);
+await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+assert.ok(await history.evaluate(n=>n.scrollWidth-n.clientWidth<=1),'the result tiles fit at double text size');
+await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(portrait);
+await captureBrezel('h2o-brezel-ergebnis',brezel.locator('#brezel-final'),portrait);
+if(process.env.CAPTURE_BREZEL_HELP==='1'){
+ await page.setViewportSize({width:390,height:1450});
+ await history.screenshot({path:'/tmp/Brezel-Partien-Vorschau.png',animations:'disabled'});
+ await page.setViewportSize(portrait);
+}
 // Use this completed two-game fixture for the separate setup and reset scenarios.
 const twoGames=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).history);
 await page.evaluate(({saved,twoGames})=>{const state=JSON.parse(saved);state.history=twoGames;localStorage.setItem('h2o-brezel-game-v2',JSON.stringify(state));},{saved:finishedGame,twoGames});
