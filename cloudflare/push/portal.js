@@ -10,6 +10,7 @@
   'CREATE TABLE IF NOT EXISTS portal_event_reminders (event TEXT PRIMARY KEY,reminded_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portal_groups (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)',
   ...g.PortalEvidence.schema,
+  ...(g.PortalBrezelResults?.schema||[]),
   ...(g.CalendarInvitations?.schema||[]),
   ...(g.PortalCalendarSubscriptions?.schema||[]),
   ...(g.CalendarGroupAccess?.schema||[]),
@@ -766,6 +767,11 @@
   const canManage=event=>leader||trainerEvent(event);
   if(guest&&!fitnessScope&&!['/portal/calendar-subscription','/portal/native-push','/portal/push-devices','/portal/subscribe','/portal/unsubscribe'].includes(path))fail('Diese Funktion ist für Gäste gesperrt.',403);
   if(path.startsWith('/portal/passkey/'))return g.WhatsAppPasskeys.route(path.slice('/portal/passkey/'.length),data,env,record);
+  if(path==='/portal/brezel/publish'){
+   if(!accessRoster?.members.some(person=>person.id===record.memberId&&person.fitnessTrainer!==true))fail('Nur verifizierte Mitglieder können eine Rangliste übertragen.',403);
+   return g.PortalBrezelResults.publish(env,m.source,record.memberId,data.summary);
+  }
+  if(path==='/admin/portal/brezel/list')return g.PortalBrezelResults.list(env,m.source);
   if(path==='/admin/portal/reminder-policy'){
    const policy=await reminderPolicy(env);
    if(data.enabled===undefined)return policy;

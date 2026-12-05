@@ -29,11 +29,11 @@ function lockAdministration(){
   const theaterReturn=window.TheaterAdmin?.route?.();
   if(byId('pushAdminToken'))byId('pushAdminToken').value='';
   if(byId('deckel-token'))byId('deckel-token').value='';
-  window.TheaterAdmin?.lock();window.PortalAdmin?.lock();window.PortalEvidenceAdmin?.clear();window.DrinksAdminBookings?.lock();
+  window.TheaterAdmin?.lock();window.BrezelHouse?.clear();window.PortalAdmin?.lock();window.PortalEvidenceAdmin?.clear();window.DrinksAdminBookings?.lock();
   window.DrinksQuizQuestions?.lock();window.DrinksChallengeSettings?.lock();window.DrinksBirthdaySettings?.lock();
   adminUnlocked=false;if(typeof adminUnlockUntil!=='undefined')adminUnlockUntil=0;window.oneDriveCancelAdminReturn?.();clearTimeout(adminTimeoutId);adminTimeoutId=null;
   window.SmartWorkflow?.settings();
-  for(const id of ['settingsView','settingsBacklogView','settingsOptionsView','theaterView','settingsQuizQuestionsView','settingsBookingsView','settingsPushView','settingsDrinksView','settingsMembersView','settingsGoalsView','settingsSecurityView','settingsFilesView','settingsRemindersView','settingsRewardsView','settingsBackupView','settingsPortalView','settingsCalendarView']){
+  for(const id of ['settingsView','settingsBacklogView','settingsOptionsView','theaterView','brezelHouseView','settingsQuizQuestionsView','settingsBookingsView','settingsPushView','settingsDrinksView','settingsMembersView','settingsGoalsView','settingsSecurityView','settingsFilesView','settingsRemindersView','settingsRewardsView','settingsBackupView','settingsPortalView','settingsCalendarView']){
     if(byId(id)?.hidden===false){byId(id).hidden=true;pendingSettingsTarget=id==='theaterView'?(theaterReturn||'eventsView'):id;showView('adminLoginView');break;}
   }
   for(const id of ['reminderDraftDialog','adminPaypalDialog','cloudSyncDialog'])byId(id)?.close();
@@ -46,7 +46,7 @@ function showView(viewId) {
   const theaterMode=({theaterCashView:"cash",theaterStatsView:"stats",theaterManageView:"manage"})[viewId];
   if(theaterMode)viewId="theaterView";
   if(["settingsView","settingsOptionsView","settingsBacklogView"].includes(viewId)&&!requireAdmin(requestedView,{allowDisconnected:true}))return false;
-  if(["theaterView","settingsQuizQuestionsView","settingsBookingsView","settingsPushView","settingsDrinksView","settingsMembersView","settingsGoalsView","settingsSecurityView","settingsFilesView","settingsRemindersView","settingsRewardsView","settingsBackupView","settingsPortalView","settingsCalendarView"].includes(viewId)&&!requireAdmin(requestedView))return false;
+  if(["theaterView","brezelHouseView","settingsQuizQuestionsView","settingsBookingsView","settingsPushView","settingsDrinksView","settingsMembersView","settingsGoalsView","settingsSecurityView","settingsFilesView","settingsRemindersView","settingsRewardsView","settingsBackupView","settingsPortalView","settingsCalendarView"].includes(viewId)&&!requireAdmin(requestedView))return false;
   if(window.PortalEvidenceAdmin?.beforeView(viewId)===false)return false;
   if(window.PortalAdmin?.beforeView(viewId)===false)return false;
   if(window.TheaterAdmin?.beforeView(viewId)===false)return false;
@@ -70,10 +70,11 @@ function showView(viewId) {
   if(byId("adminTab"))byId("adminTab").classList.remove("active");if(byId("archiveTab"))byId("archiveTab").classList.remove("active");if(byId("settingsTab"))byId("settingsTab").classList.toggle("active", viewId === "settingsView" || (viewId.startsWith("settings")&&!["settingsHistoryView","settingsStatisticsView"].includes(viewId)));if(byId("helpTab"))byId("helpTab").classList.toggle("active", ["helpView","contactsView","privacyHelpView"].includes(viewId));
   window.YearPlan?.afterView(viewId);
   window.AttendanceQr?.sync();
-  for(const [id,active] of [["historyTab",viewId==="settingsHistoryView"],["statisticsTab",viewId==="settingsStatisticsView"],["yearPlanTab",viewId==="yearPlanView"],["plansTab",viewId==="plansView"],["eventsTab",viewId==="eventsView"||viewId==="theaterView"]]){const tab=byId(id);tab?.classList.toggle("active",active);if(tab){if(active)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
+  for(const [id,active] of [["historyTab",viewId==="settingsHistoryView"],["statisticsTab",viewId==="settingsStatisticsView"],["yearPlanTab",viewId==="yearPlanView"],["plansTab",viewId==="plansView"],["eventsTab",viewId==="eventsView"||viewId==="theaterView"||viewId==="brezelHouseView"]]){const tab=byId(id);tab?.classList.toggle("active",active);if(tab){if(active)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
   if(viewId!=="yearPlanView")window.scrollTo({ top: 0, behavior: "smooth" });window.WorkflowUX?.afterView(viewId);
   if(viewId==="settingsView")window.SmartWorkflow?.settings();
   if(viewId==="theaterView")window.TheaterAdmin?.load();
+  if(viewId==="brezelHouseView")window.BrezelHouse?.load();else window.BrezelHouse?.clear();
   if(viewId==="settingsFilesView"){window.DrinksCentral?.load?.();window.updateQualityStatusCard?.();}
   if(viewId==="settingsPushView")window.DrinksPush?.loadSetup();
   if(viewId==="settingsMembersView")window.PortalEvidenceAdmin?.open?.();

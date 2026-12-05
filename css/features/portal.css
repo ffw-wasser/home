@@ -1554,3 +1554,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #more-brezel.is-playing #brezel-entry { background: Canvas; border-color: CanvasText; box-shadow: none; }
   #more-brezel.is-playing #brezel-entry::before { display: none; }
 }
+
+#brezel-group-field { display: grid; gap: .3rem; padding-bottom: .15rem; }
+#brezel-group-field + p { margin: 0 0 .4rem; }
+#brezel-house-share-status:empty { display: none; }

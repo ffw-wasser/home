@@ -61,6 +61,7 @@ assert.equal(await setup.locator('#brezel-setup-rule-next').isVisible(),true);
 assert.equal(await setup.getByRole('textbox',{name:'Spielername'}).isVisible(),false);
 assert.equal(await setup.locator('#brezel-steps [aria-current="step"]').innerText(),'1 Wertung');
 await brezel.getByRole('spinbutton',{name:'Anzahl der Spielrunden'}).fill('2');
+await brezel.locator('#brezel-group-name').fill('Tisch 1');
 await rule.selectOption('lowest');
 await brezel.getByRole('button',{name:'Weiter zu Spielern'}).click();
 assert.equal(await rule.isVisible(),false);
@@ -187,8 +188,22 @@ const finishedGame=await page.evaluate(()=>localStorage.getItem('h2o-brezel-game
 const replay=brezel.getByRole('button',{name:'Noch eine Partie'});
 assert.equal(await restart.textContent(),'Neu einrichten','a different setup is distinct from an immediate replay');
 const history=brezel.locator('#brezel-history');
+await page.evaluate(()=>{
+ const original=H2OPortal.api;
+ H2OPortal.api=(path,data,options)=>{if(path!=='brezel/publish')return original(path,data,options);window.transferredBrezel=data.summary;return Promise.resolve({saved:true});};
+});
+
 await history.locator('summary').first().click();
 await history.locator('.brezel-overall-row').first().waitFor();
+page.once('dialog',d=>d.accept());
+await history.getByRole('button',{name:'Ans Gerätehaus übertragen'}).click();
+await history.getByText('Im Gerätehaus gespeichert.').waitFor();
+const exported=await page.evaluate(()=>window.transferredBrezel);
+assert.equal(exported.name,'Tisch 1');
+assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
+assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
+assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
+
 assert.deepEqual(await history.locator('.brezel-overall-row').allTextContents(),['1. Ben Muster🥨 × 1 · 1 Partie','2. Anna Beispiel🥨 × 0 · 1 Partie']);
 assert.equal(await history.locator('#brezel-history-content > details').count(),1,'corrections and reload do not duplicate a result');
 assert.equal(await history.getByRole('img',{name:'1 gewonnene Brezel'}).count(),1);
