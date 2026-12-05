@@ -451,8 +451,17 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   }
  }
  $('brezel-history').addEventListener('toggle',renderHistory);
- $('brezel-reset').addEventListener('click',()=>{
-  if(!g.confirm('Alle Brezel-Ergebnisse löschen, auch frühere Partien und den aktuellen Spielstand? Die Spielernamen bleiben gespeichert.'))return;
+ const resetDialog=$('brezel-reset-dialog');
+ $('brezel-reset').addEventListener('click',()=>{if(!resetDialog.open)resetDialog.showModal();});
+ $('brezel-reset-cancel').addEventListener('click',()=>resetDialog.close());
+ $('brezel-reset-replay').addEventListener('click',()=>{
+  if(!resetDialog.open)return;
+  resetDialog.close();$('brezel-history').open=false;
+  restartGame(true,true);
+ });
+ $('brezel-reset-confirm').addEventListener('click',()=>{
+  if(!resetDialog.open)return;
+  resetDialog.close();
   const clean={...empty(),players:game.players.map(p=>({name:p.name,scores:scoresOf(null,3)}))};
   try{
    g.localStorage.setItem(key,JSON.stringify({...clean,history:[],recordId:null,legacyCleared:true}));
@@ -562,13 +571,13 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  $('brezel-correct').addEventListener('click',()=>{
   game.finished=false;save();render();focusScore();
  });
- function restartGame(replay){
-  if(!game.started||replay&&!game.finished)return;
-  if(!game.finished&&game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die laufende Runde verwerfen? Abgeschlossene Partien und Spielernamen bleiben gespeichert.'))return;
+ function restartGame(replay,confirmed=false){
+  if(!confirmed&&(!game.started||replay&&!game.finished))return;
+  if(!confirmed&&!game.finished&&game.players.some(p=>p.scores.some(isScore))&&!g.confirm('Die laufende Partie verwerfen? Abgeschlossene Partien und Spielernamen bleiben gespeichert.'))return;
   recordId=null;
-  game.players=nextGamePlayers(game.players,game.rounds);
-  game.started=replay;game.finished=false;game.active=0;
-  if(replay){save();render();focusScore();}
+  if(game.started)game.players=nextGamePlayers(game.players,game.rounds);
+  game.started=replay&&game.players.length>0;game.finished=false;game.active=0;
+  if(game.started){save();render();focusScore();}
   else setupStep(0);
  }
  $('brezel-new-game').addEventListener('click',()=>restartGame(false));

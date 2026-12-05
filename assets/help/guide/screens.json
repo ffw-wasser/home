@@ -322,5 +322,9 @@
   "h2o-brezel-spielplan": {
     "width": 374,
     "height": 859
+  },
+  "h2o-brezel-reset": {
+    "width": 348,
+    "height": 480
   }
 }
