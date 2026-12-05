@@ -1184,3 +1184,52 @@ body #deckel-main > #portal-page-more-brezel {
 @media (forced-colors: active) {
   #portal-page-more-brezel::before, #portal-page-more-brezel::after { display: none; }
 }
+
+/* Only the game is landscape-only; other portal pages keep their existing layout. */
+#more-brezel .brezel-rotate {
+  margin-block: .4rem;
+  padding: clamp(1rem, 5vw, 1.65rem);
+  border: 1px solid #90b4ad7a;
+  border-radius: 1rem;
+  background: #193b38;
+  color: #fffaf0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#more-brezel .brezel-rotate-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid #abc8bdad;
+  border-radius: 50%;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+#more-brezel .brezel-rotate h3 { margin: .65rem 0 .25rem; }
+#more-brezel .brezel-rotate p { margin: 0; color: #ebf4f2; }
+#more-brezel .brezel-workspace { display: none; }
+@media (orientation: landscape) {
+  body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) {
+    max-width: 1080px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+  #more-brezel .brezel-rotate { display: none; }
+  #more-brezel .brezel-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    gap: clamp(10px, 2vw, 20px);
+    align-items: start;
+  }
+  #more-brezel :is(.brezel-sidebar, .brezel-play) { min-width: 0; }
+  #more-brezel :is(.brezel-sidebar, .brezel-play) > :first-child { margin-top: 0; }
+  #more-brezel .portal-more-back { margin-bottom: .45rem; }
+  #more-brezel #brezel-settings :is(form, #brezel-names li) {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  #more-brezel :is(#brezel-round, #brezel-match, #brezel-order, #brezel-plan-order) {
+    text-overflow: ellipsis;
+    padding-inline: .35rem;
+  }
+}
