@@ -12,8 +12,15 @@
  let saved;try{saved=JSON.parse(sessionStore.getItem(stateKey)||'null');}catch{}
  const state=saved||{balance:450,credit:0,replies:{},entries:{},commands:{},deleted:false};
  function persist(){sessionStore.setItem(stateKey,JSON.stringify(state));}
- const memory=new Map();
- const storage={getItem:k=>memory.get(String(k))??null,setItem:(k,v)=>memory.set(String(k),String(v)),removeItem:k=>memory.delete(String(k)),clear:()=>memory.clear(),key:i=>[...memory.keys()][i]??null,get length(){return memory.size;}};
+ const memory=new Map(),brezelKey='h2o-brezel-sheet-v1';
+ const storage={
+  getItem:k=>memory.get(String(k))??null,
+  setItem(k,v){memory.set(String(k),String(v));if(k===brezelKey){state.brezel=String(v);persist();}},
+  removeItem(k){memory.delete(String(k));if(k===brezelKey){delete state.brezel;persist();}},
+  clear(){memory.clear();delete state.brezel;persist();},
+  key:i=>[...memory.keys()][i]??null,get length(){return memory.size;}
+ };
+ if(typeof state.brezel==='string')memory.set(brezelKey,state.brezel);
  Object.defineProperty(g,'localStorage',{value:storage});
  if(!state.deleted){storage.setItem('h2o-portal-identity-v1',JSON.stringify(session));storage.setItem('h2o-portal-identity-mode','1');storage.setItem('h2o_onboarding_complete','1');storage.setItem('h2o-first-options-v1:native:'+alias,'done');}
  const colors={general:'#326A9B',special:'#82559C',lesson:'#39765A',committee:'#96652E',other:'#566773',info:'#66717A',birthday:'#AF526F'};

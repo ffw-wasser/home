@@ -151,7 +151,7 @@ test('Mehr-Kacheln öffnen eigene Rubriken und Rückkehr hält Mehr im Menü aus
 function layoutFixture(storage=new Map()){
  const dom=nodes(),main=dom['deckel-main'],nav=dom['deckel-nav'],grid=dom['portal-more-grid'];
  nav.id='deckel-nav';grid.id='portal-more-grid';
- const mainIds=['portal-section','portal-evidence','account','more-training'],moreIds=['more-year-plan','more-hydrants','more-regulations','more-water','theater-phone-section','more-security','more-breathing','more-bundesliga','more-contacts','more-help'];
+ const mainIds=['portal-section','portal-evidence','account','more-training'],moreIds=['more-year-plan','more-hydrants','more-regulations','more-water','theater-phone-section','more-security','more-breathing','more-bundesliga','more-contacts','more-help','more-brezel'];
  for(const [ids,parent] of [[mainIds,nav],[moreIds,grid]])for(const id of ids){const tile=new Node('button');tile.dataset.portalTile=id;tile.dataset.portalTitle=id;tile.dataset.deckelTarget=mainIds.includes(id)?id:'';if(moreIds.includes(id)&&id!=='theater-phone-section')tile.dataset.moreTarget=id;parent.append(tile);}
  const pinned=new Node('button');pinned.dataset.portalPinned='more';pinned.dataset.deckelTarget='deckel-more';nav.append(pinned);main.append(grid);
  const timers=new Map();let timerId=0,under=null;const ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},history:{state:{},replaceState(s){this.state=s;},pushState(s){this.state=s;}},innerWidth:390,innerHeight:844,localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},setTimeout:(fn,delay)=>{const id=++timerId;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],createElement:tag=>new Node(tag),addEventListener(){},elementFromPoint:()=>under}});
@@ -176,7 +176,7 @@ test('Portal-Kacheln lassen sich verschieben, sortieren, kompakt anzeigen und zu
  assert.ok(JSON.parse(storage.get('h2o_portal_layout_v1')).more.includes('more-water'));
  const restored=layoutFixture(storage),restoredNav=restored.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
  assert.deepEqual(restoredNav,['portal-section','account']);
- assert.equal(restored.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').at(-1).dataset.portalTile,'more-bundesliga');
+ assert.equal(restored.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').at(-1).dataset.portalTile,'more-brezel');
  assert.equal(restored.dom['deckel-nav'].querySelector('[data-portal-pinned="more"]')!==null,true,'Mehr bleibt als Rückweg angeheftet');
 });
 test('Langes Drücken verschiebt Kacheln ohne Scrollen und Wischnavigation',()=>{
@@ -268,7 +268,7 @@ test('Hauptnavigation hat höchstens vier freie Kacheln plus Mehr, auch mit alte
  assert.deepEqual(navIds(),['portal-section','account','more-water','portal-evidence']);
  assert.ok(JSON.parse(storage.get('h2o_portal_layout_v1')).more.includes('more-help'));
  const all=[...navIds(),...dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile)];
- assert.equal(all.length,14);assert.equal(new Set(all).size,14);
+ assert.equal(all.length,15);assert.equal(new Set(all).size,15);
 });
 
 test('Rückweg zu Mehr folgt der Kachelposition sofort und nach Wiederherstellung',()=>{
@@ -299,7 +299,7 @@ test('Standardmenü wird auf den Alltag gekürzt und persönliche Reihenfolgen b
  const main=['portal-section','account'];
  const previousMain=['portal-section','portal-evidence','account','more-training'];
  const previousMore=['more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga'];
- const expected=['portal-evidence','more-training',...previousMore];
+ const expected=['portal-evidence','more-training',...previousMore,'more-brezel'];
  const oldMain=['portal-section','portal-evidence','account','portal-points'];
  const oldMore=['more-training','more-year-plan','more-breathing','more-hydrants','more-regulations','more-water','more-contacts','more-help','theater-phone-section','more-bundesliga','more-security'];
  const key='h2o_portal_layout_v1';
@@ -315,7 +315,7 @@ test('Standardmenü wird auf den Alltag gekürzt und persönliche Reihenfolgen b
  const custom={main:['account','portal-section','more-training'],more:['more-bundesliga','portal-evidence',...previousMore.filter(id=>id!=='more-bundesliga')]};
  const saved=new Map([[key,JSON.stringify(custom)]]),personal=layoutFixture(saved);
  assert.deepEqual(order(personal,'deckel-nav'),custom.main);
- assert.deepEqual(order(personal,'portal-more-grid'),custom.more);
+ assert.deepEqual(order(personal,'portal-more-grid'),[...custom.more,'more-brezel']);
  personal.dom['portal-layout-reset'].click();
  assert.deepEqual(order(personal,'portal-more-grid'),expected);
 });

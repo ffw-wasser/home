@@ -1029,3 +1029,46 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 
 /* Until the calendar confirms the role, only pages shared by members and guests are offered. */
 [data-portal-tile][data-audience-pending]{display:none!important}
+
+/* Score sheet for real dice: one round per screen, even on a narrow phone. */
+#more-brezel { min-width: 0; }
+#more-brezel .brezel-panel {
+  margin-block: .8rem;
+  padding: 12px;
+  border: 1px solid var(--agenda-border, #d2dbe3);
+  border-radius: .9rem;
+  background: var(--card, #fff);
+}
+#brezel-settings summary { cursor: pointer; min-height: 44px; align-content: center; }
+#more-brezel :is(form, #brezel-names li),
+#more-brezel .brezel-round-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .5rem;
+  margin-block: .5rem;
+}
+#more-brezel .brezel-round-nav { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+#more-brezel :is(input, select, button) { min-width: 0; min-height: 44px; margin: 0; box-sizing: border-box; }
+#more-brezel :is(input, select) { width: 100%; font-size: 1rem; }
+#more-brezel :is(label, output) { overflow-wrap: anywhere; }
+#more-brezel :is(#brezel-players, #brezel-names) { list-style: none; padding: 0; margin: 0; }
+#brezel-players li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(62px, 1fr) minmax(0, 1fr);
+  gap: .5rem;
+  align-items: center;
+  padding-block: .6rem;
+  border-top: 1px solid var(--agenda-border, #d2dbe3);
+}
+#brezel-players input { padding-inline: .35rem; }
+#more-brezel .brezel-total { display: grid; text-align: end; font-variant-numeric: tabular-nums; }
+#more-brezel .brezel-total span { font-size: .75rem; }
+#more-brezel .brezel-total output { font-weight: 700; }
+#brezel-status:empty { display: none; }
+#more-brezel button { padding-inline: 8px; overflow-wrap: anywhere; }
+#more-brezel .brezel-round-nav button { width: 44px; }
+#more-brezel [hidden], [data-brezel-members][hidden] { display: none !important; }
+@media (max-width: 360px) {
+  #more-brezel :is(form, #brezel-names li) { grid-template-columns: minmax(0, 1fr); }
+}
