@@ -1338,7 +1338,7 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
   border: 1px solid #d5dad8; border-radius: .35rem; padding: .25rem .3rem;
   color: #465761; font-size: .79em; overflow-wrap: anywhere;
 }
-#more-brezel .brezel-steps li[aria-current="step"] { border-color: #9c6170; background: #f5ebe9; color: #713343; font-weight: 750; }
+#more-brezel .brezel-steps li[aria-current="step"] { border-color: #789eb8; background: #e6f1f8; color: #254c66; font-weight: 750; }
 #more-brezel .brezel-steps span { font-variant-numeric: tabular-nums; }
 #more-brezel .brezel-plan-scroll { isolation: isolate; }
 #more-brezel #brezel-paper-overview thead th { position: sticky; inset-block-start: 0; z-index: 2; }
@@ -1375,7 +1375,7 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 }
 #more-brezel .brezel-keypad-actions button:disabled { opacity: .48; }
 #more-brezel #brezel-paper-overview .brezel-score-active {
-  outline: 2px solid #16639c; outline-offset: -2px; background: #eaf5ff;
+  outline: 2px solid #16639c; outline-offset: -2px; background: #dcedff;
 }
 
 #more-brezel .brezel-cell-open {
@@ -1589,3 +1589,16 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #more-brezel .brezel-rank-row { grid-template-columns: auto minmax(0,1fr); align-items: center; }
   #more-brezel .brezel-rank-row > strong:last-child { grid-column: 2; text-align: start; }
 }
+
+/* Warm accents for results; cool blue and spruce green communicate game state. */
+#more-brezel #brezel-paper-overview tbody .brezel-plan-complete:not(.brezel-plan-current) th:first-child {
+  background: #e6f2e7; color: #235a41;
+}
+#more-brezel #brezel-paper-overview tbody .brezel-plan-current th:first-child {
+  background: #dbeaf3; color: #284c65;
+}
+#more-brezel #brezel-ranking > li:not(.brezel-first-place),
+#more-brezel .brezel-overall-tiles > li:not(.brezel-first-place) { background: #f2f7fa; }
+#more-brezel #brezel-history-content > .brezel-party-tile { background: #eef6ee; border-color: #bbd2c3; }
+#more-brezel .brezel-party-heading { color: #24543d; }
+#more-brezel .brezel-records .brezel-single-record { background: #edf3fa; border-color: #bdcfe0; }

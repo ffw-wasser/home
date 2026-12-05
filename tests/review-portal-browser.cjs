@@ -140,6 +140,7 @@ assert.equal(await ben.evaluate(n=>n===document.activeElement),true);
 await digit(0);assert.equal(await ben.inputValue(),'0');
 assert.equal(await brezel.getByRole('button',{name:'Zu Runde 2'}).isVisible(),true);
 assert.equal(await planTable.locator('tbody tr').first().locator('.brezel-plan-check').isVisible(),true);
+assert.equal(await planTable.locator('tbody tr').first().evaluate(n=>n.classList.contains('brezel-plan-complete')),true);
 assert.equal(await planTable.locator('tbody tr').last().locator('.brezel-plan-check').isVisible(),false);
 assert.equal(await planTable.locator('thead th').first().evaluate(n=>getComputedStyle(n).position),'sticky');
 await captureBrezel('h2o-brezel');
@@ -148,6 +149,9 @@ assert.equal(await planTable.isVisible(),true);
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 2 von 2');
 assert.equal(await anna.evaluate(n=>n===document.activeElement),true,'jumping to a round focuses its first empty score');
 assert.deepEqual(await planTable.locator('tbody tr').first().locator('td').allInnerTexts(),['20','0']);
+const roundTint=round=>planTable.locator('tbody tr').nth(round).locator('th').evaluate(n=>getComputedStyle(n).backgroundColor);
+assert.notEqual(await roundTint(0),await roundTint(1),'finished and active rounds have distinct accents');
+
 await brezel.getByRole('button',{name:'Vorherige Spielrunde'}).click();
 await brezel.getByRole('button',{name:'Zu Runde 2'}).click();
 assert.equal(await anna.evaluate(n=>n===document.activeElement),true,'next focuses an input, not a picker');
