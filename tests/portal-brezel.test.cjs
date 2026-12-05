@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot}=require('../js/features/portal/portal-brezel.js');
+const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Die Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
@@ -124,4 +124,20 @@ test('Live-Zwischenstand enthält nur bestätigte Zahlen und keine Platzhalter o
  assert.deepEqual(liveSetSnapshot(game,{playerIndex:0,round:1,before:3,missed:false}),{setIndex:1,rounds:2,order:'highest',rows:[{name:'Anna',points:10,entered:2},{name:'Ben',points:5,entered:1}]});
  assert.deepEqual(liveSetSnapshot(game,{playerIndex:0,round:1,before:null,missed:false}).rows[0],{name:'Anna',points:7,entered:1});
  assert.equal(liveSetSnapshot(make()),null);
+});
+
+test('Der Spielzettel wird erst nach gespeichertem Endstand der ganzen Partie geleert',()=>{
+ const first=make({setCount:2,setIndex:1}),final=make({setCount:2,setIndex:2,active:1}),history=[];
+ const firstId=recordResult(history,first,null,null,'2026-12-05'),finalId=recordResult(history,final,null,null,'2026-12-05');
+ assert.equal(lastArchivedSet(history,first,firstId),null);
+ assert.equal(lastArchivedSet(history,final,firstId),null);
+ assert.equal(clearFinalSheet(final,null),false);
+ const archived=lastArchivedSet(history,final,finalId);
+ assert.equal(clearFinalSheet(final,archived),true);
+ assert.equal(final.active,0);
+ assert.equal(final.finished,true);
+ assert.equal(final.sheetCleared,true);
+ assert.deepEqual(final.players.map(player=>[player.name,player.scores]),[['Anna',[null,null]],['Ben',[null,null]],['Clara',[null,null]]]);
+ assert.deepEqual(ranking(archived),ranking(first));
+ assert.equal(history.length,2);
 });
