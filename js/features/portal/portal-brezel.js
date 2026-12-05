@@ -118,11 +118,11 @@
   let place=0;
   return sorted.map((p,i)=>{if(!i||p.wins!==sorted[i-1].wins)place=i+1;return {...p,place};});
  }
- function singleRecords(history){
+ function singleRecords(history,forcedOrder){
   const best=new Map();
   for(const entry of history){
    if(!entry.finished||!complete(entry))continue;
-   const order=orderOf(entry.order);
+   const order=forcedOrder??orderOf(entry.order);
    for(const player of entry.players){
     player.scores.forEach((value,i)=>{
      let record=best.get(order);
@@ -150,8 +150,11 @@
   const selection=groupOf(group);if(!selection)return null;
   const entries=history.filter(entry=>entry.groupId===selection.id&&entry.finished&&complete(entry));
   if(!entries.length)return null;
+  const bestRounds=singleRecords(entries).map(({order,value,players})=>({order,points:value,names:players.map(player=>player.name)}));
+  const top=entries.some(entry=>orderOf(entry.order)==='lowest')?singleRecords(entries,'highest')[0]:null;
+  const highest=top?{points:top.value,names:top.players.map(player=>player.name)}:bestRounds.find(record=>record.order==='highest');
   return {...selection,ranking:overallResults(entries).map(({place,name,wins})=>({place,name,pretzels:wins})),
-   bestRounds:singleRecords(entries).map(({order,value,players})=>({order,points:value,names:players.map(player=>player.name)}))};
+   bestRounds,highestRound:{points:highest.points,names:highest.names}};
  }
  if(typeof module!=='undefined'&&module.exports)module.exports={restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary};
  if(!g.document)return;
@@ -479,7 +482,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(shareBusy)return;
   const summary=houseSummary(history,group),message=$('brezel-house-share-status'),button=$('brezel-house-share');
   if(!summary)return;
-  if(!g.confirm('Rangliste, Brezelanzahl und beste Einzelrunde von „'+summary.name+'“ für die Gerätehaus-Verwaltung freigeben?'))return;
+  if(!g.confirm('Rangliste, Brezelanzahl und Einzelrekorde von „'+summary.name+'“ für die Gerätehaus-Verwaltung freigeben?'))return;
   shareBusy=true;button.disabled=true;message.textContent='Wird übertragen …';
   try{
    const result=await g.H2OPortal.api('brezel/publish',{summary});
