@@ -95,6 +95,12 @@
  const players=$('brezel-players'), names=$('brezel-names'), settings=$('brezel-settings'), roundCount=$('brezel-rounds'), roundSelect=$('brezel-round'), nameInput=$('brezel-name'), status=$('brezel-status');
  const matchSelect=$('brezel-match'), orderSelect=$('brezel-order');
  const roster=$('brezel-roster'), plan=$('brezel-plan'), planGames=$('brezel-plan-games'), planRounds=$('brezel-plan-rounds'), planOrder=$('brezel-plan-order');
+ const compactToggle=$('brezel-compact-toggle'), extraControls=$('brezel-extra-controls');
+ function setCompactOptions(open){
+  extraControls.dataset.open=String(open);
+  compactToggle.setAttribute('aria-expanded',String(open));
+ }
+ compactToggle.addEventListener('click',()=>setCompactOptions(compactToggle.getAttribute('aria-expanded')!=='true'));
  let game=emptyGame();
  try{game=restoreGame(g.localStorage.getItem(key));}catch{status.textContent='Der Spielzettel kann auf diesem Gerät nicht dauerhaft gespeichert werden.';}
  let sheet=game.matches[game.active];
@@ -259,8 +265,8 @@
   save();renderNames();renderStage();nameInput.focus();
  });
  const setupLabels=[
-  ['Matchplan einstellen','Wie viele Spielrunden sind geplant? Lege links die Zahl der Einzelrunden und die Wertung fest.'],
-  ['Spieler eintragen','Trage die Namen links in der Reihenfolge ein, in der ihr zuerst würfelt.'],
+  ['Matchplan einstellen','Wie viele Spielrunden sind geplant? Lege die Zahl der Einzelrunden und die Wertung fest.'],
+  ['Spieler eintragen','Trage die Namen in der Reihenfolge ein, in der ihr zuerst würfelt.'],
   ['Alles bereit?','Prüfe den Matchplan und die Startreihenfolge. Nach dem Start bleibt die Spielerliste für alle Runden fest.']
  ];
  function renderSetup(){
@@ -273,6 +279,7 @@
   $('brezel-add-match').hidden=!game.started;
   roster.hidden=game.started||step!==1;
   $('brezel-before-start').hidden=game.started;
+  $('brezel-setup-actions').hidden=game.started;
   $('brezel-new-game').hidden=!game.started;
   if(game.started)return;
   plan.open=step===0;
@@ -300,7 +307,7 @@
  $('brezel-setup-next').addEventListener('click',()=>{if(sheet.players.length)setSetupStep(2);});
  $('brezel-ready').addEventListener('click',()=>{
   if(game.started||game.setupStep!==2||!sheet.players.length)return;
-  game.started=true;plan.open=false;
+  game.started=true;plan.open=false;setCompactOptions(false);
   game.matches.forEach((match,i)=>{match.turnIndex=i;});
   selectMatch(0);roundSelect.focus();
  });

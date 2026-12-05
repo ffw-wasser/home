@@ -34,13 +34,10 @@ await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click()
 const brezel=page.locator('#more-brezel');
 await brezel.waitFor({state:'visible'});
 const portrait={width:390,height:844},landscape={width:844,height:390};
-const rotateHint=brezel.getByRole('heading',{name:'Bitte Handy drehen'});
 const workspace=brezel.locator('.brezel-workspace');
-assert.equal(await rotateHint.isVisible(),true);
-assert.equal(await workspace.isVisible(),false);
-assert.equal(await brezel.getByRole('button',{name:'Zurück zu Mehr'}).isVisible(),true);
+assert.equal(await workspace.isVisible(),true);
+assert.equal(await brezel.getByRole('heading',{name:'Matchplan einstellen'}).isVisible(),true);
 await page.setViewportSize(landscape);
-assert.equal(await rotateHint.isVisible(),false);
 assert.equal(await workspace.isVisible(),true);
 const sidebar=await brezel.locator('.brezel-sidebar').boundingBox();
 const play=await brezel.locator('.brezel-play').boundingBox();
@@ -117,10 +114,34 @@ async function captureBrezel(name){
 }
 await captureBrezel('h2o-brezel');
 await page.setViewportSize(portrait);
-assert.equal(await rotateHint.isVisible(),true);
-assert.equal(await brezel.getByRole('spinbutton',{name:'Ergebnis für Anna Beispiel'}).isVisible(),false);
+assert.equal(await firstScore.isVisible(),true);
+assert.equal(await firstScore.inputValue(),'23');
+const compactToggle=brezel.getByRole('button',{name:'Einstellungen',exact:true});
+assert.equal(await compactToggle.isVisible(),true);
+assert.equal(await compactToggle.getAttribute('aria-expanded'),'false');
+assert.equal(await brezel.locator('#brezel-plan').isVisible(),false);
+const portraitNav=await brezel.locator('.brezel-sidebar').boundingBox();
+const portraitPlay=await brezel.locator('.brezel-play').boundingBox();
+assert.ok(portraitNav.y+portraitNav.height<=portraitPlay.y,'controls and score area are stacked in portrait');
+await compactToggle.click();
+assert.equal(await brezel.locator('#brezel-plan').isVisible(),true);
+await compactToggle.click();
+assert.equal(await brezel.locator('#brezel-plan').isVisible(),false);
+await page.setViewportSize({width:320,height:640});
+await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+assert.equal(await brezel.evaluate(n=>n.scrollWidth>n.clientWidth+1),false);
+await page.evaluate(()=>document.documentElement.style.fontSize='');
+await page.setViewportSize(portrait);
+await firstScore.fill('24');await firstScore.fill('23');
+if(process.env.QA_BREZEL_PORTRAIT){
+ await page.locator('#brezel-round').scrollIntoViewIfNeeded();
+ await page.evaluate(()=>{document.activeElement?.blur();document.getElementById('review-banner').hidden=true;});
+ await page.screenshot({path:process.env.QA_BREZEL_PORTRAIT,animations:'disabled'});
+ await page.evaluate(()=>{document.getElementById('review-banner').hidden=false;});
+}
 await page.setViewportSize(landscape);
-assert.equal(await brezel.getByRole('spinbutton',{name:'Ergebnis für Anna Beispiel'}).inputValue(),'23');
+assert.equal(await compactToggle.isVisible(),false);
+assert.equal(await firstScore.inputValue(),'23');
 await page.setViewportSize({width:568,height:320});
 await page.evaluate(()=>document.documentElement.style.fontSize='200%');
 assert.equal(await brezel.evaluate(n=>n.scrollWidth>n.clientWidth+1),false);
@@ -223,7 +244,6 @@ await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
 assert.equal(await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').isVisible(),true);
 await page.setViewportSize(portrait);
 await page.evaluate(()=>DeckelMobile.jump('account'));
-assert.equal(await rotateHint.isVisible(),false);
 const menu=page.locator('#phone-menu');
 await menu.waitFor({state:'visible'});
 const drinksFirst=await menu.evaluate(form=>['account','deckel-recent'].every(id=>

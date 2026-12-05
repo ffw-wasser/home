@@ -1187,36 +1187,14 @@ body #deckel-main > #portal-page-more-brezel {
   #portal-page-more-brezel::before, #portal-page-more-brezel::after { display: none; }
 }
 
-/* Only the game is landscape-only; other portal pages keep their existing layout. */
-#more-brezel .brezel-rotate {
-  margin-block: .4rem;
-  padding: clamp(1rem, 5vw, 1.65rem);
-  border: 1px solid #90b4ad7a;
-  border-radius: 1rem;
-  background: #193b38;
-  color: #fffaf0;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-#more-brezel .brezel-rotate-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid #abc8bdad;
-  border-radius: 50%;
-  font-size: 1.7rem;
-  line-height: 1;
-}
-#more-brezel .brezel-rotate h3 { margin: .65rem 0 .25rem; }
-#more-brezel .brezel-rotate p { margin: 0; color: #ebf4f2; }
-#more-brezel .brezel-workspace { display: none; }
+/* Portrait has a compact score sheet; landscape keeps the side-by-side layout. */
+#more-brezel .brezel-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+#more-brezel .brezel-compact-toggle { display: none; }
 @media (orientation: landscape) {
   body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) {
     max-width: 1080px;
     padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
-  #more-brezel .brezel-rotate { display: none; }
   #more-brezel .brezel-workspace {
     display: grid;
     grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
@@ -1237,18 +1215,18 @@ body #deckel-main > #portal-page-more-brezel {
 }
 
 @media (orientation: landscape) {
-  #more-brezel .brezel-controls > details {
+  #more-brezel .brezel-extra-controls > details {
     border-top: 1px solid var(--line);
     margin-top: .35rem;
   }
-  #more-brezel .brezel-controls > details > summary {
+  #more-brezel .brezel-extra-controls > details > summary {
     cursor: pointer;
     min-height: 44px;
     align-content: center;
     font-weight: 650;
     overflow-wrap: anywhere;
   }
-  #more-brezel .brezel-controls #brezel-reset-menu > summary { color: var(--muted); }
+  #more-brezel .brezel-extra-controls #brezel-reset-menu > summary { color: var(--muted); }
   #more-brezel .brezel-intro {
     padding: .5rem .65rem;
     gap: .55rem;
@@ -1290,6 +1268,7 @@ body #deckel-main > #portal-page-more-brezel {
 #more-brezel #brezel-next-open { width: 100%; margin-top: .5rem; }
 #brezel-players input[aria-invalid="true"] { border-color: #9c292d; outline: 2px solid #9c292d; outline-offset: -2px; }
 @media (orientation: landscape) {
+  #more-brezel .brezel-setup-actions { grid-column: 2; }
   #more-brezel .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; }
 }
 
@@ -1318,4 +1297,48 @@ body #deckel-main > #portal-page-more-brezel {
 }
 @media (orientation: landscape) and (max-width: 610px) {
   #more-brezel #brezel-plan-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+#more-brezel .brezel-setup-actions:not([hidden]) {
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  background: var(--card, #fff);
+}
+#more-brezel.is-setup .brezel-storage-note { display: none; }
+@media (orientation: portrait) {
+  #more-brezel .portal-more-back { margin-bottom: .35rem; }
+  #more-brezel .brezel-intro { display: none; }
+  #more-brezel .brezel-workspace :is(.brezel-sidebar, .brezel-play) { min-width: 0; }
+  #more-brezel .brezel-panel { margin-block: 0 .45rem; }
+  #more-brezel:not(.is-setup) .brezel-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .7fr);
+    gap: .5rem;
+    align-items: end;
+    margin-bottom: 0;
+  }
+  #more-brezel:not(.is-setup) .brezel-compact-toggle {
+    display: block;
+    width: auto;
+    max-width: 9.5em;
+    font-size: .88em;
+  }
+  #more-brezel .brezel-match-nav label { font-size: .85em; }
+  #more-brezel .brezel-extra-controls { grid-column: 1 / -1; min-width: 0; }
+  #more-brezel:not(.is-setup) .brezel-extra-controls[data-open="false"] { display: none; }
+  #more-brezel .brezel-extra-controls > details {
+    border-top: 1px solid var(--line);
+    padding-block: .15rem;
+    overflow-wrap: anywhere;
+  }
+  #more-brezel .brezel-extra-controls > details > summary {
+    cursor: pointer;
+    min-height: 44px;
+    align-content: center;
+    font-weight: 650;
+  }
+  #more-brezel.is-setup .brezel-play { order: -1; }
+  #more-brezel.is-setup .brezel-sidebar:has(> #brezel-controls[hidden]) { display: none; }
+  #more-brezel .brezel-setup-actions > button { width: auto; flex: 1 1 8rem; }
 }
