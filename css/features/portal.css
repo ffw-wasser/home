@@ -1118,3 +1118,69 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #brezel-ranking-title { margin: .15rem 0 .45rem; }
 #brezel-ranking details p { margin: .3rem 0; font-weight: 700; }
 #more-brezel .brezel-storage-note { margin: .75rem 0 .45rem; }
+
+#more-brezel .brezel-match-nav label,
+#more-brezel .brezel-order-label { display: block; font-weight: 700; margin-bottom: .2rem; }
+#brezel-add-match, #brezel-remove-match { margin-top: .5rem !important; }
+#brezel-entry-order { margin-bottom: 0; font-weight: 650; }
+#brezel-progress { margin-top: .15rem; }
+
+#brezel-plan > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
+#more-brezel #brezel-plan-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+#brezel-plan-form > :nth-child(n+3) { grid-column: 1 / -1; }
+#brezel-plan-form label { display: grid; gap: .15rem; }
+#brezel-plan-form p { margin: 0; }
+@media (max-width: 360px) {
+  #more-brezel #brezel-plan-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Festive backdrop scoped to the Brezelwürfeln page. Controls stay on solid cards. */
+body #deckel-main > #portal-page-more-brezel {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-color: #30524d;
+  background: radial-gradient(ellipse at 85% 4%, #315c50, transparent 56%),
+    linear-gradient(155deg, #1d433b, #142d3c 75%);
+}
+#portal-page-more-brezel::before,
+#portal-page-more-brezel::after {
+  content: "";
+  position: absolute;
+  inset: -176px 0 0;
+  pointer-events: none;
+  z-index: -1;
+}
+#portal-page-more-brezel::before {
+  background-image: radial-gradient(circle at 14px 21px, #fff 0 1px, transparent 2px),
+    radial-gradient(circle at 87px 68px, #dceef2 0 1px, transparent 2px),
+    radial-gradient(circle at 44px 95px, #fff 0 .75px, transparent 1.65px);
+  background-size: 112px 112px;
+  opacity: .44;
+}
+#portal-page-more-brezel::after {
+  background-image: radial-gradient(circle at 47px 31px, #fff 0 1.5px, transparent 3px),
+    radial-gradient(circle at 129px 121px, #e0edf3 0 1.25px, transparent 2.8px);
+  background-size: 176px 176px;
+  opacity: .33;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #portal-page-more-brezel::before { animation: brezel-snow-far 18s linear infinite; }
+  #portal-page-more-brezel::after { animation: brezel-snow-near 13s linear infinite; }
+}
+@keyframes brezel-snow-far { to { transform: translateY(112px); } }
+@keyframes brezel-snow-near { to { transform: translateY(176px); } }
+#more-brezel .brezel-intro {
+  border-color: #94aba33d;
+  background: linear-gradient(125deg, #183530c9, #102735ba);
+  color: #fffaf0;
+}
+#more-brezel .brezel-mark { border-radius: 50%; background: #d7b57526; }
+#more-brezel :is(.brezel-intro p, .brezel-storage-note, #brezel-status) { color: #f0f6f7; }
+#more-brezel #brezel-status:not(:empty) { padding: .5rem; border-radius: .55rem; background: #263d4c; }
+@media (forced-colors: active) {
+  #portal-page-more-brezel::before, #portal-page-more-brezel::after { display: none; }
+}

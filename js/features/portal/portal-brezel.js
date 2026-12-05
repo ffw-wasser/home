@@ -1,47 +1,141 @@
 /* Local score sheet. All throws and game rules stay at the table. */
 (function(g){
  'use strict';
- const key='h2o-brezel-sheet-v1', maxRounds=99, maxPlayers=30;
- const empty=()=>({rounds:3,round:0,players:[],finished:false});
+ const key='h2o-brezel-sheet-v1', maxRounds=99, maxPlayers=30, maxMatches=30;
+ const empty=()=>({rounds:3,round:0,players:[],finished:false,order:'highest'});
  const isScore=n=>Number.isSafeInteger(n)&&Math.abs(n)<=999999;
  const validName=name=>typeof name==='string'&&name.trim()&&name.length<=40;
- function restore(raw){
-  try{
-   const data=JSON.parse(raw);
-   if(!Number.isInteger(data?.rounds)||data.rounds<1||data.rounds>maxRounds||!Array.isArray(data.players))return empty();
-   const round=Number.isInteger(data.round)?Math.max(0,Math.min(data.round,data.rounds-1)):0;
-   const sheet={rounds:data.rounds,round,players:data.players.filter(p=>validName(p?.name)&&Array.isArray(p.scores)).slice(0,maxPlayers)
+ function restoreMatch(data){
+  if(!Number.isInteger(data?.rounds)||data.rounds<1||data.rounds>maxRounds||!Array.isArray(data.players))return empty();
+  const round=Number.isInteger(data.round)?Math.max(0,Math.min(data.round,data.rounds-1)):0;
+  const sheet={rounds:data.rounds,round,order:data.order==='lowest'?'lowest':'highest',
+   players:data.players.filter(p=>validName(p?.name)&&Array.isArray(p.scores)).slice(0,maxPlayers)
     .map(p=>({name:p.name.trim(),scores:Array.from({length:data.rounds},(_,i)=>isScore(p.scores[i])?p.scores[i]:null)}))};
-   sheet.finished=data.finished===true&&complete(sheet);
-   return sheet;
-  }catch{return empty();}
+  sheet.finished=data.finished===true&&complete(sheet);
+  return sheet;
  }
+ function parse(raw){try{return JSON.parse(raw);}catch{return null;}}
+ function restore(raw){return restoreMatch(parse(raw));}
+ const emptyGame=()=>({active:0,matches:[empty()]});
+ function restoreGame(raw){
+  const data=parse(raw);
+  if(!Array.isArray(data?.matches)||!data.matches.length)return {active:0,matches:[restoreMatch(data)]};
+  const matches=data.matches.slice(0,maxMatches).map(restoreMatch);
+  const active=Number.isInteger(data.active)?Math.max(0,Math.min(data.active,matches.length-1)):0;
+  return {active,matches};
+ }
+ function newMatch(previous){
+  return {...empty(),rounds:previous.rounds,order:previous.order,
+   players:previous.players.map(player=>({name:player.name,scores:Array(previous.rounds).fill(null)}))};
+ }
+
+ const hasScores=match=>match.players.some(p=>p.scores.some(n=>n!==null));
+ function changeRoundCount(match,count){
+  if(match.rounds===count)return;
+  match.rounds=count;match.round=Math.min(match.round,count-1);match.finished=false;
+  for(const player of match.players)player.scores=Array.from({length:count},(_,i)=>player.scores[i]??null);
+ }
+ function planWarnings(game,count,rounds,order){
+  const existing=game.matches.slice(0,count);
+  const removes=game.matches.slice(count).some(hasScores)||existing.some(m=>m.players.some(p=>p.scores.slice(rounds).some(n=>n!==null)));
+  const reopens=existing.some(m=>m.finished&&m.rounds!==rounds);
+  const reranks=Boolean(order)&&existing.some(m=>m.finished&&m.rounds===rounds&&m.order!==order);
+  return [removes?'Ergebnisse aus entfernten Spiel- oder Einzelrunden gehen verloren.':'',
+   reopens?'Abgeschlossene Spielrunden mit geänderter Anzahl werden wieder geöffnet.':'',
+   reranks?'Fertige Ranglisten werden nach der neuen Wertung sortiert.':''].filter(Boolean);
+ }
+ function applyPlan(game,count,rounds,order){
+  const template={...game.matches[game.active],rounds};
+  if(order)template.order=order;
+  game.matches=game.matches.slice(0,count);
+  while(game.matches.length<count)game.matches.push(newMatch(template));
+  for(const match of game.matches){
+   changeRoundCount(match,rounds);
+   if(order)match.order=order;
+  }
+  game.active=Math.min(game.active,count-1);
+ }
+
  const complete=sheet=>sheet.players.length>0&&sheet.players.every(p=>p.scores.length===sheet.rounds&&p.scores.every(isScore));
  const total=player=>player.scores.reduce((sum,n)=>sum+(n??0),0);
  const number=new Intl.NumberFormat('de-DE');
  const calculation=player=>player.scores.map(n=>n<0?'('+number.format(n)+')':number.format(n)).join(' + ')+' = '+number.format(total(player))+' Punkte';
  function ranking(sheet){
   if(!sheet.finished||!complete(sheet))return [];
-  const sorted=sheet.players.map(player=>({player,sum:total(player)})).sort((a,b)=>b.sum-a.sum);
+  const sorted=sheet.players.map(player=>({player,sum:total(player)})).sort((a,b)=>sheet.order==='lowest'?a.sum-b.sum:b.sum-a.sum);
   let place=0;
   return sorted.map((entry,i)=>{if(i===0||entry.sum!==sorted[i-1].sum)place=i+1;return {...entry,place};});
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={restore,complete,total,ranking,calculation,isScore};
+ if(typeof module!=='undefined'&&module.exports)module.exports={restore,restoreGame,newMatch,planWarnings,applyPlan,complete,total,ranking,calculation,isScore};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id);
  const root=$('more-brezel');if(!root)return;
  const players=$('brezel-players'), names=$('brezel-names'), settings=$('brezel-settings'), roundCount=$('brezel-rounds'), roundSelect=$('brezel-round'), nameInput=$('brezel-name'), status=$('brezel-status');
- let sheet=empty();
- try{sheet=restore(g.localStorage.getItem(key));}catch{status.textContent='Der Spielzettel kann auf diesem Gerät nicht dauerhaft gespeichert werden.';}
+ const matchSelect=$('brezel-match'), orderSelect=$('brezel-order');
+ const plan=$('brezel-plan'), planGames=$('brezel-plan-games'), planRounds=$('brezel-plan-rounds'), planOrder=$('brezel-plan-order');
+ let game=emptyGame();
+ try{game=restoreGame(g.localStorage.getItem(key));}catch{status.textContent='Der Spielzettel kann auf diesem Gerät nicht dauerhaft gespeichert werden.';}
+ let sheet=game.matches[game.active];
  function save(){
-  try{g.localStorage.setItem(key,JSON.stringify(sheet));status.textContent='';}
+  try{g.localStorage.setItem(key,JSON.stringify(game));status.textContent='';}
   catch{status.textContent='Der Spielstand bleibt nur bis zum Schließen oder Neuladen der App erhalten.';}
  }
  function node(tag,text){const item=g.document.createElement(tag);if(text!==undefined)item.textContent=text;return item;}
+ function renderMatches(){
+  matchSelect.replaceChildren();
+  game.matches.forEach((match,i)=>{
+   const option=node('option','Spielrunde '+(i+1)+(match.finished?' · fertig':''));
+   option.value=String(i);matchSelect.append(option);
+  });
+  matchSelect.value=String(game.active);
+  $('brezel-add-match').disabled=game.matches.length>=maxMatches;
+  $('brezel-remove-match').hidden=game.matches.length<=1;
+  $('brezel-plan-title').textContent='Matchplan · '+game.matches.length+(game.matches.length===1?' Spielrunde':' Spielrunden');
+  planGames.value=String(game.matches.length);
+  const allSame=game.matches.every(match=>match.rounds===sheet.rounds);
+  planRounds.value=allSame?String(sheet.rounds):'';
+  planRounds.placeholder=allSame?'':'Unterschiedlich';
+  planOrder.value='';
+ }
+ function selectMatch(index,openSettings=false){
+  if(!game.matches[index])return;
+  game.active=index;sheet=game.matches[index];nameInput.value='';
+  settings.open=openSettings||sheet.players.length===0;
+  orderSelect.value=sheet.order;
+  save();renderMatches();renderNames();renderRounds();renderStage();
+ }
+ matchSelect.addEventListener('change',()=>selectMatch(Number(matchSelect.value)));
+ $('brezel-add-match').addEventListener('click',()=>{
+  if(game.matches.length>=maxMatches)return;
+  game.matches.push(newMatch(sheet));
+  selectMatch(game.matches.length-1,true);roundCount.focus();
+ });
+ $('brezel-remove-match').addEventListener('click',()=>{
+  if(game.matches.length<=1||!g.confirm('Spielrunde '+(game.active+1)+' mitsamt ihren Ergebnissen entfernen?'))return;
+  game.matches.splice(game.active,1);
+  selectMatch(Math.min(game.active,game.matches.length-1));matchSelect.focus();
+ });
+ $('brezel-plan-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const games=planGames.valueAsNumber, rounds=planRounds.valueAsNumber, order=planOrder.value;
+  if(!Number.isInteger(games)||games<1||games>maxMatches||!Number.isInteger(rounds)||rounds<1||rounds>maxRounds)return;
+  const warnings=planWarnings(game,games,rounds,order);
+  if(warnings.length&&!g.confirm(warnings.join(' ')+' Matchplan trotzdem übernehmen?'))return;
+  applyPlan(game,games,rounds,order);
+  selectMatch(game.active);
+  plan.open=false;matchSelect.focus();
+ });
+ orderSelect.addEventListener('change',()=>{
+  sheet.order=orderSelect.value==='lowest'?'lowest':'highest';
+  save();renderStage();
+ });
+ function orderLabel(){
+  return (sheet.order==='lowest'?'Kleinste':'Höchste')+' Summe gewinnt.';
+ }
  function progress(){
   const filled=sheet.players.filter(p=>p.scores[sheet.round]!==null).length;
   $('brezel-progress').textContent=sheet.players.length?filled+' von '+sheet.players.length+' Ergebnissen eingetragen':'Noch keine Spieler hinzugefügt.';
-  $('brezel-reset').hidden=!sheet.players.some(p=>p.scores.some(n=>n!==null));
+  $('brezel-reset').hidden=!hasScores(sheet);
   $('brezel-finish').disabled=!complete(sheet)||Boolean(players.querySelector('[aria-invalid="true"]'));
   const all=sheet.players.length*sheet.rounds;
   const completed=sheet.players.reduce((sum,p)=>sum+p.scores.filter(n=>n!==null).length,0);
@@ -70,6 +164,10 @@
   });
   progress();
  }
+ function rosterTargets(){
+  return game.matches.filter(match=>match===sheet||!hasScores(match)&&match.players.length===sheet.players.length
+   &&match.players.every((player,i)=>player.name===sheet.players[i].name));
+ }
  function renderNames(){
   names.replaceChildren();
   sheet.players.forEach((player,index)=>{
@@ -78,12 +176,12 @@
    input.addEventListener('change',()=>{
     const value=input.value.trim();
     if(!validName(value)){input.value=player.name;return;}
-    player.name=value;input.value=value;remove.setAttribute('aria-label','Spieler '+value+' entfernen');save();renderRound();
+    for(const match of rosterTargets())match.players[index].name=value;input.value=value;remove.setAttribute('aria-label','Spieler '+value+' entfernen');save();renderRound();
    });
    remove.type='button';remove.className='secondary';remove.setAttribute('aria-label','Spieler '+player.name+' entfernen');
    remove.addEventListener('click',()=>{
     if(player.scores.some(n=>n!==null)&&!g.confirm(player.name+' mitsamt Ergebnissen entfernen?'))return;
-    sheet.players.splice(index,1);save();renderNames();renderStage();nameInput.focus();
+    for(const match of rosterTargets())match.players.splice(index,1);save();renderNames();renderStage();nameInput.focus();
    });
    row.append(input,remove);names.append(row);
   });
@@ -92,23 +190,21 @@
  }
  function renderRounds(){
   roundCount.value=String(sheet.rounds);roundSelect.replaceChildren();
-  for(let i=0;i<sheet.rounds;i++){const option=node('option','Runde '+(i+1)+' von '+sheet.rounds);option.value=String(i);roundSelect.append(option);}
+  for(let i=0;i<sheet.rounds;i++){const option=node('option','Einzelrunde '+(i+1)+' von '+sheet.rounds);option.value=String(i);roundSelect.append(option);}
   renderRound();
  }
  $('brezel-round-form').addEventListener('submit',event=>{
   event.preventDefault();
   const next=roundCount.valueAsNumber;
   if(!Number.isInteger(next)||next<1||next>maxRounds||next===sheet.rounds)return;
-  if(sheet.players.some(p=>p.scores.slice(next).some(n=>n!==null))&&!g.confirm('Die Ergebnisse aus den entfernten Runden löschen?')){roundCount.value=String(sheet.rounds);return;}
-  sheet.rounds=next;sheet.round=Math.min(sheet.round,next-1);
-  for(const player of sheet.players)player.scores=Array.from({length:next},(_,i)=>player.scores[i]??null);
-  save();renderRounds();
+  if(sheet.players.some(p=>p.scores.slice(next).some(n=>n!==null))&&!g.confirm('Die Ergebnisse aus den entfernten Einzelrunden löschen?')){roundCount.value=String(sheet.rounds);return;}
+  changeRoundCount(sheet,next);save();renderMatches();renderRounds();
  });
  $('brezel-add-form').addEventListener('submit',event=>{
   event.preventDefault();
   const name=nameInput.value.trim();
   if(!validName(name)||sheet.players.length>=maxPlayers)return;
-  sheet.players.push({name,scores:Array(sheet.rounds).fill(null)});nameInput.value='';
+  for(const match of rosterTargets())match.players.push({name,scores:Array(match.rounds).fill(null)});nameInput.value='';
   save();renderNames();renderStage();nameInput.focus();
  });
  $('brezel-ready').addEventListener('click',()=>{settings.open=false;roundSelect.focus();});
@@ -119,10 +215,12 @@
  function renderStage(){
   settings.hidden=sheet.finished;
   $('brezel-entry').hidden=sheet.finished||sheet.players.length===0;
-  $('brezel-stage-title').textContent=sheet.finished?'Spiel abgeschlossen':'Euer Spielzettel';
+  $('brezel-stage-title').textContent='Spielrunde '+(game.active+1)+(sheet.finished?' abgeschlossen':'');
   $('brezel-stage-note').textContent=sheet.finished
-   ?sheet.players.length+' Spieler'+' · '+sheet.rounds+(sheet.rounds===1?' Runde':' Runden')
-   :'Am Tisch würfeln, hier das fertige Ergebnis eintragen.';
+   ?sheet.players.length+' Spieler · '+sheet.rounds+(sheet.rounds===1?' Einzelrunde':' Einzelrunden')
+   :'Am Tisch würfeln, nur das fertige Ergebnis eintragen.';
+  $('brezel-entry-order').textContent=orderLabel();
+  $('brezel-rank-order').textContent=orderLabel()+' Bei Gleichstand teilen sich die Spieler den Platz.';
   $('brezel-final').hidden=!sheet.finished;
   const list=$('brezel-ranking');
   list.replaceChildren();
@@ -134,7 +232,7 @@
    header.append(node('strong',place+'.'),node('span',player.name),node('strong',number.format(sum)+' Punkte'));
    summary.setAttribute('aria-label','Rechenweg für '+player.name);
    const rounds=node('ol');
-   player.scores.forEach((score,i)=>rounds.append(node('li','Runde '+(i+1)+': '+number.format(score))));
+   player.scores.forEach((score,i)=>rounds.append(node('li','Einzelrunde '+(i+1)+': '+number.format(score))));
    details.append(summary,rounds,node('p',calculation(player)));
    row.append(header,details);list.append(row);
   }
@@ -142,15 +240,15 @@
  }
  $('brezel-finish').addEventListener('click',()=>{
   if(!complete(sheet)||players.querySelector('[aria-invalid="true"]'))return;
-  sheet.finished=true;save();renderStage();$('brezel-ranking-title').focus();
+  sheet.finished=true;save();renderMatches();renderStage();$('brezel-ranking-title').focus();
  });
  $('brezel-correct').addEventListener('click',()=>{
-  sheet.finished=false;save();renderStage();roundSelect.focus();
+  sheet.finished=false;save();renderMatches();renderStage();roundSelect.focus();
  });
  $('brezel-reset').addEventListener('click',()=>{
-  if(!g.confirm('Alle Ergebnisse löschen und mit denselben Spielern neu starten?'))return;
+  if(!g.confirm('Nur die Ergebnisse dieser Spielrunde löschen und mit denselben Spielern neu starten?'))return;
   sheet.finished=false;sheet.players.forEach(p=>p.scores.fill(null));
-  selectRound(0);renderStage();roundSelect.focus();
+  selectRound(0);renderMatches();renderStage();roundSelect.focus();
  });
- settings.open=sheet.players.length===0;renderNames();renderRounds();renderStage();
+ settings.open=sheet.players.length===0;orderSelect.value=sheet.order;renderMatches();renderNames();renderRounds();renderStage();
 })(typeof window==='undefined'?globalThis:window);
