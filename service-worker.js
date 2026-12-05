@@ -317,7 +317,7 @@ self.addEventListener("fetch",event=>{
   const path=url.pathname.slice(scope.pathname.length);
   const navigation=request.mode==="navigate"&&(path===""||path==="index.html"||path==="deckel.html");
   const publicFile=PUBLIC_FILES.some(file=>new URL(file,scope).pathname===url.pathname);
-  const asset=path==='assets/help/iphone-home.svg'||path==='assets/portal/terminkarte-flammen.webp'||/^(?:js\/.*\.m?js|assets\/training\/[a-z0-9-]+\.(?:pdf|webp)|css\/.*\.css|assets\/help\/guide\/[a-z0-9-]+\.jpg|assets\/templates\/[^/]+\.(?:docx|jpg)|assets\/drinks\/[^/]+\.(?:webp|png|svg)|assets\/branding\/(?:ffw-home-\d+|ffw-crest-transparent)\.png|icon-(?:192|512)\.png|taktik-[^/]+\.(?:webp|svg)|(?:manifest|deckel|deckel-android)\.webmanifest)$/.test(path);
+  const asset=path==='assets/help/iphone-home.svg'||/^(?:js\/.*\.m?js|assets\/training\/[a-z0-9-]+\.(?:pdf|webp)|css\/.*\.css|assets\/help\/guide\/[a-z0-9-]+\.jpg|assets\/templates\/[^/]+\.(?:docx|jpg)|assets\/drinks\/[^/]+\.(?:webp|png|svg)|assets\/branding\/(?:ffw-home-\d+|ffw-crest-transparent)\.png|icon-(?:192|512)\.png|taktik-[^/]+\.(?:webp|svg)|(?:manifest|deckel|deckel-android)\.webmanifest)$/.test(path);
   if(!navigation&&!asset&&!publicFile)return;
   // OAuth-Codes in der Rücksprung-URL niemals als Cache-Schlüssel speichern.
   const cacheKey=navigation?new URL(path==="deckel.html"?"deckel.html":"index.html",scope).href:request;
