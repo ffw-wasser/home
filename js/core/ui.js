@@ -22,18 +22,24 @@ function requireAdmin(target="settingsView",{allowDisconnected=false}={}) {
   showToast("Zum Ändern bitte die Verwaltung entsperren.","error");
   return false;
 }
-function lockAdministration(){
+function eventDeviceReady({notice=false}={}){
+  const ready=typeof oneDriveAdministrationReady==="function"&&oneDriveAdministrationReady();
+  if(!ready&&notice){showToast("Bitte dieses Gerätehaus-Gerät mit Cloudflare verbinden und synchronisieren.","error");window.WorkflowUX?.connectionNotice();}
+  return ready;
+}
+function lockAdministration({keepEvents=false}={}){
   window.ReportDownload?.clear();
   window.MemberRecordsPrint?.clear();
   if(typeof clearFitnessStatistics==='function')clearFitnessStatistics();
   const theaterReturn=window.TheaterAdmin?.route?.();
   if(byId('pushAdminToken'))byId('pushAdminToken').value='';
   if(byId('deckel-token'))byId('deckel-token').value='';
-  window.TheaterAdmin?.lock();window.BrezelHouse?.clear();window.PortalAdmin?.lock();window.PortalEvidenceAdmin?.clear();window.DrinksAdminBookings?.lock();
+  if(!keepEvents){window.TheaterAdmin?.lock();window.BrezelHouse?.clear();}window.PortalAdmin?.lock();window.PortalEvidenceAdmin?.clear();window.DrinksAdminBookings?.lock();
   window.DrinksQuizQuestions?.lock();window.DrinksChallengeSettings?.lock();window.DrinksBirthdaySettings?.lock();
   adminUnlocked=false;if(typeof adminUnlockUntil!=='undefined')adminUnlockUntil=0;window.oneDriveCancelAdminReturn?.();clearTimeout(adminTimeoutId);adminTimeoutId=null;
   window.SmartWorkflow?.settings();
   for(const id of ['settingsView','settingsBacklogView','settingsOptionsView','theaterView','brezelHouseView','settingsQuizQuestionsView','settingsBookingsView','settingsPushView','settingsDrinksView','settingsMembersView','settingsGoalsView','settingsSecurityView','settingsFilesView','settingsRemindersView','settingsRewardsView','settingsBackupView','settingsPortalView','settingsCalendarView']){
+    if(keepEvents&&['theaterView','brezelHouseView'].includes(id))continue;
     if(byId(id)?.hidden===false){byId(id).hidden=true;pendingSettingsTarget=id==='theaterView'?(theaterReturn||'theaterMenuView'):id;showView('adminLoginView');break;}
   }
   for(const id of ['reminderDraftDialog','adminPaypalDialog','cloudSyncDialog'])byId(id)?.close();
@@ -46,7 +52,8 @@ function showView(viewId) {
   const theaterMode=({theaterCashView:"cash",theaterStatsView:"stats",theaterManageView:"manage"})[viewId];
   if(theaterMode)viewId="theaterView";
   if(["settingsView","settingsOptionsView","settingsBacklogView"].includes(viewId)&&!requireAdmin(requestedView,{allowDisconnected:true}))return false;
-  if(["theaterView","brezelHouseView","settingsQuizQuestionsView","settingsBookingsView","settingsPushView","settingsDrinksView","settingsMembersView","settingsGoalsView","settingsSecurityView","settingsFilesView","settingsRemindersView","settingsRewardsView","settingsBackupView","settingsPortalView","settingsCalendarView"].includes(viewId)&&!requireAdmin(requestedView))return false;
+  if(["theaterView","brezelHouseView"].includes(viewId)&&!eventDeviceReady({notice:true}))return false;
+  if(["settingsQuizQuestionsView","settingsBookingsView","settingsPushView","settingsDrinksView","settingsMembersView","settingsGoalsView","settingsSecurityView","settingsFilesView","settingsRemindersView","settingsRewardsView","settingsBackupView","settingsPortalView","settingsCalendarView"].includes(viewId)&&!requireAdmin(requestedView))return false;
   if(window.PortalEvidenceAdmin?.beforeView(viewId)===false)return false;
   if(window.PortalAdmin?.beforeView(viewId)===false)return false;
   if(window.TheaterAdmin?.beforeView(viewId)===false)return false;

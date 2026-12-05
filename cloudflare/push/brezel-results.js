@@ -71,6 +71,14 @@
  async function purgeCelebrations(env){
   await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();
  }
- g.PortalBrezelResults={schema,publish,list,celebrate,celebrations,purgeCelebrations};
+ async function reset(env,source,confirmed){
+  if(confirmed!==true)fail('Bitte das Zurücksetzen bestätigen.');
+  await env.DB.batch([
+   env.DB.prepare('DELETE FROM portal_brezel_results WHERE source=?').bind(source),
+   env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE source=?').bind(source)
+  ]);
+  return {reset:true};
+ }
+ g.PortalBrezelResults={schema,publish,list,celebrate,celebrations,purgeCelebrations,reset};
  if(typeof module!=='undefined'&&module.exports)module.exports={validate,publish,list};
 })(globalThis);
