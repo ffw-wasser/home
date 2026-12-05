@@ -267,15 +267,34 @@
 .theater-mode .theater-phone-footer{max-height:60svh;overflow-y:auto}
 .theater-phone .theater-selection #theater-phone-discard{width:auto;margin:6px 12px 10px;min-height:40px;font-size:.85rem;background:#edf4fb;color:#143e65}
 
-#brezelHouseView #brezel-house-groups {
-  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr));
-  gap: .75rem; align-items: start;
-}
-#brezelHouseView #brezel-house-groups article {
-  min-width: 0; padding: .8rem 1rem; margin: 0;
-  background: #f0f7f0; border: 1px solid #bfd4c2; border-radius: .75rem; overflow-wrap: anywhere;
-}
-#brezelHouseView #brezel-house-groups h3 { margin: 0; color: #234a3a; }
-#brezelHouseView #brezel-house-groups ul { padding-inline-start: .1rem; list-style: none; }
-#brezelHouseView #brezel-house-groups li { padding: .25rem 0; border-bottom: 1px solid #d6e5d7; }
-#brezelHouseView #brezel-house-groups p { margin: .45rem 0 0; }
+/* Gerätehaus: groups stay separate, with more cards visible on landscape tablets. */
+.brezel-house{max-width:1480px;margin-inline:auto;--pretzel-ink:#193450;--pretzel-border:#d4dfeb}
+.brezel-house-header{display:flex;align-items:center;gap:clamp(10px,2vw,24px);flex-wrap:wrap;margin-block-end:16px;padding:clamp(12px,2vw,22px);border:1px solid var(--pretzel-border);border-radius:16px;background:#f4f8fc;color:var(--pretzel-ink)}
+.brezel-house-header button{min-height:44px}
+.brezel-house-heading{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.brezel-house-heading h2{margin:0;color:var(--pretzel-ink);font-size:clamp(1.25rem,2.4vw,1.8rem);line-height:1.15;overflow-wrap:anywhere}
+.brezel-house-heading p{margin:5px 0 0;min-block-size:1.35em;color:#3f596d;overflow-wrap:anywhere}
+.brezel-house-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:#ffedce;font-size:1.35rem}
+.brezel-house-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));align-items:start;gap:14px}
+.brezel-house-card{min-width:0;border:1px solid var(--pretzel-border);border-radius:16px;overflow:hidden;background:#fff;color:var(--pretzel-ink);box-shadow:0 3px 12px #14325112}
+.brezel-house-card-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:13px 15px;border-block-end:1px solid var(--pretzel-border);background:#eaf2fa}
+.brezel-house-card-title h3{margin:0;font-size:1.16rem;color:inherit;overflow-wrap:anywhere;min-width:0}
+.brezel-house-card-title span{font-size:.82rem;color:#3f596d}
+.brezel-house-ranking{width:100%;margin:0;border-collapse:collapse;line-height:1.35}
+.brezel-house-ranking th,.brezel-house-ranking td{padding:7px 10px;border:0;border-block-end:1px solid #e4ecf3;text-align:start;color:var(--pretzel-ink);background:transparent;overflow-wrap:anywhere}
+.brezel-house-ranking thead th{color:#405a6e;font-size:.81rem;background:#fff}
+.brezel-house-ranking tbody th{font-weight:600;background:transparent}
+.brezel-house-ranking :is(th,td):last-child{text-align:end}
+.brezel-house-ranking :is(th,td):first-child{width:1%;text-align:center;white-space:nowrap}
+.brezel-house-ranking tbody tr{background:#fff}
+.brezel-house-ranking tbody tr:nth-child(even){background:#f7faff}
+.brezel-house-ranking tbody tr.brezel-house-winner{background:#fff5e0}
+.brezel-house-place{display:inline-grid;place-items:center;min-width:1.65em;min-height:1.65em;border-radius:8px;background:#eaf2fa;font-variant-numeric:tabular-nums}
+.brezel-house-winner .brezel-house-place{background:#f5d894;color:#583800;font-weight:800}
+.brezel-house-score{font-variant-numeric:tabular-nums;font-weight:750}
+.brezel-house-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:7px;padding:10px;background:#f4f8fc}
+.brezel-house-record{display:grid;gap:2px;min-width:0;padding:8px;border-radius:9px;background:#fff;overflow-wrap:anywhere;font-size:.83rem;color:#405a6e}
+.brezel-house-record strong{color:var(--pretzel-ink);font-size:1rem}
+@media(min-width:700px){.brezel-house-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1160px){.brezel-house-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.brezel-house-heading{flex-basis:100%;order:-1}}
