@@ -82,6 +82,20 @@ test('300-Punkte-Meldung ist verschlüsselt, einmalig, zeitlich begrenzt und nur
  assert.equal((await f.call('brezel/celebrate',data,f.people[1])).status,403);
 });
 
+test('Eine 6 feiert nur Niedrigstwertung und erscheint korrekt auf aktuellen Gerätehaus-Seiten',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const low={id:id+'.0.0',name:'Testname',points:6,order:'lowest',day:berlinDay()};
+ assert.equal((await f.call('brezel/celebrate',{...low,order:'highest'})).status,400);
+ assert.equal((await f.call('brezel/celebrate',{...low,points:300})).status,400);
+ assert.equal((await f.call('brezel/celebrate',{...low,order:undefined})).status,400);
+ assert.equal((await f.call('brezel/celebrate',low)).status,200);
+ assert.equal((await f.call('brezel/celebrate',low)).status,200);
+ assert.equal((await f.call('brezel/celebrate',{...low,id:id+'.0.1',points:300,order:'highest'})).status,200);
+ assert.deepEqual((await f.call('brezel/celebrations',{after:0},null,true)).value.events,[{id:3,name:low.name}]);
+ assert.deepEqual((await f.call('brezel/celebrations',{after:0,withPoints:true},null,true)).value.events,[{id:1,name:low.name,points:6},{id:3,name:low.name,points:300}]);
+});
+
 test('Gerätehaus-Reset ist bestätigt, atomar, serverseitig geschützt und auf diese Brezel-Anzeige begrenzt',async()=>{
  const {fixture:portal}=require('./helpers/portal-fixture.cjs');
  const f=await portal();

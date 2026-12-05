@@ -9,7 +9,7 @@
  }
  const root=$('brezelHouseView'),groups=$('brezel-house-groups'),leaders=$('brezel-house-leaders'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
  if(!root)return;
- const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),sparks=celebration.querySelector('.brezel-house-fireworks');
+ const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),cheerPoints=$('brezel-house-celebration-points'),sparks=celebration.querySelector('.brezel-house-fireworks');
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
  const day=()=>dayFormat.format(Date.now());
@@ -24,7 +24,7 @@
   if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
-  cheerName.textContent=event.name;sparks.replaceChildren();
+  cheerName.textContent=event.name;cheerPoints.textContent=event.points+' Punkte!';sparks.replaceChildren();
   for(let i=0;i<24;i++){
    const spark=node('i');
    spark.style.setProperty('--angle',i*137.5+'deg');
@@ -46,11 +46,11 @@
    if(viewDay!==day()){reloadDay();return;}
    try{
     if(!document.hidden){
-     const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after});
+     const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after,withPoints:true});
      if(epoch!==watchEpoch||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
      for(const event of result?.events??[]){
       if(!Number.isSafeInteger(event.id)||event.id<=after||typeof event.name!=='string')continue;
-      after=event.id;queue.push({name:event.name,until:Date.now()+15000});
+      after=event.id;queue.push({name:event.name,points:event.points===6?6:300,until:Date.now()+15000});
      }
      if(queue.length>12)queue.splice(0,queue.length-12);
      if(after>0)try{g.sessionStorage.setItem(key,String(after));}catch{}

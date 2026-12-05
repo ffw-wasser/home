@@ -774,7 +774,7 @@
   }
   if(path==='/admin/portal/brezel/list')return g.PortalBrezelResults.list(env,m.source);
   if(path==='/admin/portal/brezel/reset')return g.PortalBrezelResults.reset(env,m.source,data.confirmReset);
-  if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after);
+  if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after,data.withPoints);
   if(path==='/admin/portal/reminder-policy'){
    const policy=await reminderPolicy(env);
    if(data.enabled===undefined)return policy;

@@ -1116,6 +1116,11 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #more-brezel .brezel-storage-note { margin: .75rem 0 .45rem; }
 
 #more-brezel .brezel-order-label { display: block; font-weight: 700; margin-bottom: .2rem; }
+#more-brezel #brezel-set-order-details { margin-top: .65rem; }
+#more-brezel :is(#brezel-set-order-details, #brezel-set-order-review) > summary { cursor: pointer; padding: .4rem 0; }
+#more-brezel #brezel-set-order-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem; }
+#more-brezel #brezel-set-order-fields label { min-width: 0; }
+#more-brezel #brezel-set-order-fields select { width: 100%; }
 #brezel-progress { margin-top: .15rem; }
 
 

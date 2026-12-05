@@ -284,10 +284,13 @@ await page.evaluate(()=>{
  H2OPortal.api=(path,data,options)=>{if(path!=='brezel/celebrate')return original(path,data,options);brezelCheers.push(data);return Promise.resolve({accepted:true});};
 });
 await digit(3);await digit(0);await digit(0);
+await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+assert.deepEqual(await page.evaluate(()=>brezelCheers),[],'300 is not celebrated in a low-scoring set');
+await ben.click();await digit(6);
 assert.deepEqual(await page.evaluate(()=>brezelCheers),[],'no live message before the score is confirmed');
 await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 await page.waitForFunction(()=>brezelCheers.length===1);
-const [cheer]=await page.evaluate(()=>brezelCheers);assert.deepEqual(Object.keys(cheer).sort(),['day','id','name','points']);assert.equal(cheer.name,'Ben Muster');assert.equal(cheer.points,300);
+const [cheer]=await page.evaluate(()=>brezelCheers);assert.deepEqual(Object.keys(cheer).sort(),['day','id','name','order','points']);assert.equal(cheer.name,'Ben Muster');assert.equal(cheer.points,6);assert.equal(cheer.order,'lowest');
 await ben.click();await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 assert.equal(await page.evaluate(()=>brezelCheers.length),1,'same confirmed cell does not send twice');
 await ben.click();await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(1);
@@ -423,9 +426,15 @@ await history.getByText('Heute noch keine abgeschlossenen Sätze.').waitFor();
 await setupAdvance.click();
 await brezel.locator('#brezel-set-count').fill('2');await setupAdvance.click();
 await brezel.locator('#brezel-round-count').fill('2');await setupAdvance.click();
+await brezel.getByText('Wertung je Satz anpassen',{exact:true}).click();
+await brezel.getByRole('combobox',{name:'Satz 2',exact:true}).selectOption('lowest');
+await captureBrezel('h2o-brezel-einrichtung',setup,portrait);
 await setupAdvance.click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Finn Muster');
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
+assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/Unterschiedliche Wertung je Satz/);
+await brezel.getByText('Wertungen ansehen',{exact:true}).click();
+assert.deepEqual(await brezel.locator('#brezel-set-order-review-list li').allTextContents(),['Satz 1: Höchste Gesamtsumme gewinnt.','Satz 2: Kleinste Gesamtsumme gewinnt.']);
 await brezel.getByRole('button',{name:'Spiel starten'}).click();
 assert.equal(await brezel.locator('#brezel-set-progress').innerText(),'Satz 1 von 2');
 await page.evaluate(()=>{
@@ -437,6 +446,7 @@ await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).click();
 await page.waitForFunction(()=>setTransfers.length===1);
 assert.deepEqual(await page.evaluate(()=>[setTransfers[0].progress,setTransfers[0].ranking]),[{setCount:2,setsRemaining:2},[]]);
 for(let set=1;set<=2;set++){
+ assert.equal(await brezel.locator('#brezel-stage-note').innerText(),(set===1?'Höchste':'Kleinste')+' Gesamtsumme gewinnt.');
  for(let round=1;round<=2;round++){
   if(set===1&&round===2){
    await brezel.getByText('Spieler hinzufügen',{exact:true}).filter({visible:true}).click();
@@ -449,15 +459,17 @@ for(let set=1;set<=2;set++){
   assert.equal(names[0],'Ergebnis für Finn Muster');
   for(let i=0;i<names.length;i++){
    await brezel.getByRole('textbox',{name:names[i],exact:true}).click();
-   await digit(i===0?9:1);
+   await digit(i===0?9:set===2&&names[i]==='Ergebnis für Gast Beispiel'?0:1);
   }
   if(round===1)await brezel.getByRole('button',{name:'Zu Runde 2'}).click();
  }
  await brezel.getByRole('button',{name:'Satz auswerten'}).click();
  await page.waitForFunction(length=>setTransfers.length===length,set+1);
  const latest=await page.evaluate(()=>setTransfers.at(-1));
- assert.equal(latest.ranking[0].name,'Finn Muster');
- assert.equal(latest.ranking[0].pretzels,set);
+ assert.equal(latest.ranking.find(player=>player.name==='Finn Muster').pretzels,1);
+ assert.equal(latest.ranking.find(player=>player.name==='Gast Beispiel').pretzels,set-1);
+ assert.match(await brezel.locator('#brezel-rank-order').innerText(),set===1?/Höchste Gesamtsumme/:/Kleinste Gesamtsumme/);
+ assert.deepEqual(latest.bestRounds.map(({order,points})=>[order,points]),set===1?[['highest',9]]:[['highest',9],['lowest',0]]);
  assert.equal(latest.progress.setsRemaining,2-set);
  if(set===1)await brezel.getByRole('button',{name:'Nächster Satz'}).click();
 }
