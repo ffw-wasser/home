@@ -81,3 +81,30 @@ test('300-Punkte-Meldung ist verschlüsselt, einmalig, zeitlich begrenzt und nur
  assert.equal((await f.call('roster',{members:f.people.map((p,i)=>({id:p.memberId,name:'Testperson '+i,leader:false,fitnessTrainer:i===1}))},null,true)).status,200);
  assert.equal((await f.call('brezel/celebrate',data,f.people[1])).status,403);
 });
+
+test('Gerätehaus-Reset ist bestätigt, atomar, serverseitig geschützt und auf diese Brezel-Anzeige begrenzt',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const data={id:id+'.0.0',name:'Testname',points:300};
+ assert.equal((await f.call('brezel/publish',{summary:fixture})).status,200);
+ assert.equal((await f.call('brezel/celebrate',data)).status,200);
+ await f.c.PortalBrezelResults.publish(f.env,'other-source','member-1',fixture);
+ await f.c.PortalBrezelResults.celebrate(f.env,'other-source','member-1',data);
+ const req=await f.c.worker.fetch(new Request('https://test.example/admin/portal/brezel/reset',{method:'POST',
+  headers:{Origin:'https://ffw-wasser.github.io','Content-Type':'application/json'},
+  body:JSON.stringify({source:'test-source',confirmReset:true})}),f.env);
+ assert.equal(req.status,401);
+ assert.equal((await f.call('brezel/reset',{confirmReset:true})).status,404);
+ assert.equal((await f.call('brezel/reset',{confirmReset:true,source:'other-source'},null,true)).status,409);
+ assert.equal((await f.call('brezel/reset',{},null,true)).status,400);
+ f.failBatch();
+ assert.equal((await f.call('brezel/reset',{confirmReset:true},null,true)).status,503);
+ assert.equal((await f.call('brezel/list',{},null,true)).value.groups.length,1);
+ assert.equal((await f.call('brezel/celebrations',{after:0},null,true)).value.events.length,1);
+ assert.deepEqual((await f.call('brezel/reset',{confirmReset:true},null,true)).value,{reset:true});
+ assert.deepEqual((await f.call('brezel/list',{},null,true)).value,{groups:[]});
+ assert.deepEqual((await f.call('brezel/celebrations',{after:0},null,true)).value,{events:[]});
+ assert.equal((await f.c.PortalBrezelResults.list(f.env,'other-source')).groups.length,1);
+ assert.equal((await f.c.PortalBrezelResults.celebrations(f.env,'other-source',0)).events.length,1);
+ assert.equal((await f.call('brezel/publish',{summary:fixture})).status,200,'Neue Übertragung nach dem Reset möglich');
+});

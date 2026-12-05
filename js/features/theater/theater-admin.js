@@ -48,7 +48,7 @@
  function paintLaunch(){const status=$('launch-status');if(status)status.textContent=current?(current.title+' · '+(current.open?'Bestellannahme aktiv':'Bestellannahme geschlossen')):'';}
  function message(text){$('status').textContent=text;if($('manage-status'))$('manage-status').textContent=text;if($('cash-status'))$('cash-status').textContent=text;updateUnsaved();}
  function liveState(ok){const el=$('cash-connection');if(!el)return;if(ok)lastLiveAt=Date.now();el.dataset.state=ok?'live':'offline';el.textContent=(ok?'● Live verbunden':'⚠ Verbindung unterbrochen')+(lastLiveAt?' · letzter Stand '+new Date(lastLiveAt).toLocaleTimeString('de-DE'):' · noch kein bestätigter Stand');}
- function guard(){if(!g.requireAdmin(route()))throw Error('Bitte Verwaltung entsperren.');}
+ function guard(){if(!g.eventDeviceReady())throw Error('Bitte dieses Gerätehaus-Gerät mit Cloudflare verbinden und synchronisieren.');}
  async function api(action,data={}){guard();const c=connection||await g.DrinksCentral.connection();if(!c)throw Error('Bitte zuerst den Kontodienst unter Getränkeverwaltung verbinden.');guard();connection=c;try{return await g.DrinksPush.request(c,'/admin/portal/theater/'+action,{source:c.source,...data});}catch(e){if(!Number.isInteger(e.status)||e.status>=500)liveState(false);throw e;}}
  function button(label,fn){const b=node('button',label);b.type='button';b.onclick=fn;return b;}
  function schedule(){clearTimeout(timer);if(!document.getElementById('theaterView').hidden&&!document.hidden&&mode!=='manage')timer=setTimeout(()=>load(false),5000);}

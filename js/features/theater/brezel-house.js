@@ -10,14 +10,16 @@
  const root=$('brezelHouseView'),groups=$('brezel-house-groups'),leaders=$('brezel-house-leaders'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
  if(!root)return;
  const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),sparks=celebration.querySelector('.brezel-house-fireworks');
+ const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const queue=[];
+ let resetting=false,loadedSource=null;
  let generation=0,watchEpoch=0,watching=false,pollTimer,showTimer;
  function stopCelebrations(){
   watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);
   queue.length=0;celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();
  }
  function showCelebration(){
-  if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.checkAdminSession())return;
+  if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.eventDeviceReady())return;
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
   cheerName.textContent=event.name;sparks.replaceChildren();
@@ -38,11 +40,11 @@
   let after=0;
   try{const saved=Number(g.sessionStorage.getItem(key));if(Number.isSafeInteger(saved)&&saved>0)after=saved;}catch{}
   const poll=async()=>{
-   if(epoch!==watchEpoch||root.hidden||!g.checkAdminSession())return;
+   if(epoch!==watchEpoch||root.hidden||!g.eventDeviceReady())return;
    try{
     if(!document.hidden){
      const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/celebrations',{source:connection.source,after});
-     if(epoch!==watchEpoch||root.hidden||document.hidden||!g.checkAdminSession())return;
+     if(epoch!==watchEpoch||root.hidden||document.hidden||!g.eventDeviceReady())return;
      for(const event of result?.events??[]){
       if(!Number.isSafeInteger(event.id)||event.id<=after||typeof event.name!=='string')continue;
       after=event.id;queue.push({name:event.name,until:Date.now()+15000});
@@ -56,7 +58,7 @@
   };
   poll();
  }
- function clear(){generation++;stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;}
+ function clear(){generation++;loadedSource=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
  function groupCard(entry,index){
   const card=node('article',undefined,'brezel-house-card');
   const title=node('h3',entry.name);
@@ -133,20 +135,50 @@
  function render(values){
   renderLeaders(values);
   groups.replaceChildren(...values.map(groupCard));
+  reset.disabled=resetting||!values.length;
   status.textContent=values.length===1?'1 Spielgruppe':values.length?values.length+' Spielgruppen':'Noch keine Rangliste übertragen.';
  }
  async function load(){
-  if(root.hidden||!g.requireAdmin('brezelHouseView'))return;
-  const token=++generation;button.disabled=true;status.textContent='Ranglisten werden geladen …';
+  if(root.hidden||resetting||!g.eventDeviceReady({notice:true}))return;
+  const token=++generation;stopCelebrations();loadedSource=null;button.disabled=true;reset.disabled=true;status.textContent='Ranglisten werden geladen …';
   try{
    const connection=await g.DrinksCentral.connection();if(token!==generation||root.hidden)return;
    if(!connection)throw new Error('Zuerst den Kontodienst in der Verwaltung verbinden.');
    startCelebrations(connection);
    const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/list',{source:connection.source});
-   if(token===generation&&!root.hidden)render(result.groups??[]);
+   if(token===generation&&!root.hidden&&g.eventDeviceReady()){loadedSource=connection.source;render(result.groups??[]);}
   }catch(error){if(token===generation&&!root.hidden)status.textContent=error.message||'Ranglisten derzeit nicht erreichbar.';}
   finally{if(token===generation)button.disabled=false;}
  }
+ reset.addEventListener('click',()=>{
+  if(root.hidden||resetting||!g.eventDeviceReady({notice:true}))return;
+  dialog.returnValue='cancel';
+  dialog.showModal();
+ });
+ dialog.addEventListener('close',async()=>{
+  if(dialog.returnValue!=='reset'||root.hidden||resetting||reset.disabled||!loadedSource||!g.eventDeviceReady({notice:true}))return;
+  const token=++generation,source=loadedSource;
+  loadedSource=null;
+  resetting=true;reset.disabled=button.disabled=true;
+  status.textContent='Brezel-Ergebnisse werden zurückgesetzt …';
+  try{
+   const connection=await g.DrinksCentral.connection();
+   if(token!==generation||root.hidden||!g.eventDeviceReady())return;
+   if(!connection||connection.source!==source)throw new Error('Die Verbindung wurde geändert.');
+   stopCelebrations();
+   const result=await g.DrinksPush.request(connection,'/admin/portal/brezel/reset',{source:connection.source,confirmReset:true});
+   if(result?.reset!==true)throw new Error('Zurücksetzen nicht bestätigt. Bitte zuerst aktualisieren.');
+   if(token!==generation||root.hidden||!g.eventDeviceReady())return;
+   render([]);status.textContent='Brezel-Ergebnisse zurückgesetzt.';
+   startCelebrations(connection);
+  }catch{
+   if(token===generation&&!root.hidden)status.textContent='Zurücksetzen nicht bestätigt. Bitte zuerst aktualisieren.';
+  }finally{
+   resetting=false;
+   if(token===generation)button.disabled=false;
+   else if(!root.hidden)load();
+  }
+ });
  button.addEventListener('click',load);
  g.BrezelHouse={clear,load};
 })(globalThis);

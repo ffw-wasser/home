@@ -22525,7 +22525,15 @@ g.PortalHydrants={schema,route};
  async function purgeCelebrations(env){
   await env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE created_at<?').bind(Date.now()-60000).run();
  }
- g.PortalBrezelResults={schema,publish,list,celebrate,celebrations,purgeCelebrations};
+ async function reset(env,source,confirmed){
+  if(confirmed!==true)fail('Bitte das Zurücksetzen bestätigen.');
+  await env.DB.batch([
+   env.DB.prepare('DELETE FROM portal_brezel_results WHERE source=?').bind(source),
+   env.DB.prepare('DELETE FROM portal_brezel_celebrations WHERE source=?').bind(source)
+  ]);
+  return {reset:true};
+ }
+ g.PortalBrezelResults={schema,publish,list,celebrate,celebrations,purgeCelebrations,reset};
  if(typeof module!=='undefined'&&module.exports)module.exports={validate,publish,list};
 })(globalThis);
 
@@ -23304,6 +23312,7 @@ g.PortalHydrants={schema,route};
     g.PortalBrezelResults.celebrate(env,m.source,record.memberId,data);
   }
   if(path==='/admin/portal/brezel/list')return g.PortalBrezelResults.list(env,m.source);
+  if(path==='/admin/portal/brezel/reset')return g.PortalBrezelResults.reset(env,m.source,data.confirmReset);
   if(path==='/admin/portal/brezel/celebrations')return g.PortalBrezelResults.celebrations(env,m.source,data.after);
   if(path==='/admin/portal/reminder-policy'){
    const policy=await reminderPolicy(env);
@@ -24230,7 +24239,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"d5bd698e7ebec6c9897491af011c404463233bf48bf5d2b576143740ca831227",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"eadcfa8e440993c16f37967bf4655cca8fc6cc840c7630e67da6f7dc5d19b70f",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

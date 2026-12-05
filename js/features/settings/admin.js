@@ -1,5 +1,7 @@
 function logoutAdmin(showMessage = false) {
-  lockAdministration();
+  const keepEvents=showMessage&&eventDeviceReady()&&["eventsView","theaterMenuView","theaterView","brezelHouseView"].some(id=>byId(id)?.hidden===false);
+  lockAdministration({keepEvents});
+  if(keepEvents)return;
   showView("attendanceView");
   if (showMessage) showToast("Administration wurde nach 15 Minuten Inaktivität automatisch gesperrt.", "error");
 }

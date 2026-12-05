@@ -270,7 +270,13 @@
 /* Gerätehaus: groups stay separate, with more cards visible on landscape tablets. */
 .brezel-house{max-width:1480px;margin-inline:auto;--pretzel-ink:#193450;--pretzel-border:#d4dfeb}
 .brezel-house-header{display:flex;align-items:center;gap:clamp(10px,2vw,24px);flex-wrap:wrap;margin-block-end:16px;padding:clamp(12px,2vw,22px);border:1px solid var(--pretzel-border);border-radius:16px;background:#f4f8fc;color:var(--pretzel-ink)}
-.brezel-house-header button{min-height:44px}
+.brezel-house-header button,.brezel-house-actions button{min-height:44px}
+.brezel-house-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.brezel-house-reset-dialog{width:min(30rem,calc(100% - 32px));box-sizing:border-box;padding:20px;border:1px solid var(--pretzel-border);border-radius:16px;background:#fff;color:var(--pretzel-ink)}
+.brezel-house-reset-dialog::backdrop{background:#10263e80}
+.brezel-house-reset-dialog h3{margin:0}
+.brezel-house-reset-dialog .brezel-house-actions{justify-content:flex-end}
+.brezel-house .brezel-house-danger{background:#8a1720;color:#fff;border-color:#8a1720;font-weight:700}
 .brezel-house-heading{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
 .brezel-house-heading h2{margin:0;color:var(--pretzel-ink);font-size:clamp(1.25rem,2.4vw,1.8rem);line-height:1.15;overflow-wrap:anywhere}
 .brezel-house-heading p{margin:5px 0 0;min-block-size:1.35em;color:#3f596d;overflow-wrap:anywhere}

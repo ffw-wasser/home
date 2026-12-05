@@ -19,21 +19,17 @@ if(process.env.CAPTURE_THEATER_HELP){
  sizes['geraetehaus-veranstaltungen']={width:Math.round(box.width),height:Math.round(box.height)};
  fs.writeFileSync(sizesFile,JSON.stringify(sizes,null,2)+'\n');
 }
-await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;});
+await page.evaluate(()=>{oneDriveAdministrationReady=()=>false;});
 await page.locator('#events-brezel').click();
-assert.equal(await page.locator('#adminLoginView').isVisible(),true);
+assert.equal(await page.locator('#adminLoginView').isVisible(),false);
 assert.equal(await page.locator('#brezelHouseView').isVisible(),false);
-await page.evaluate(()=>cancelAdminLogin());
-assert.equal(await page.locator('#eventsView').isVisible(),true);
 await page.locator('#events-theater').click();
 assert.equal(await page.locator('#theaterMenuView').isVisible(),true);
-assert.equal(await page.locator('#brezelHouseView').isVisible(),false);
 assert.equal(await page.locator('#eventsTab').getAttribute('aria-current'),'page');
 await page.locator('#theaterMenuView .theater-launch-main').click();
 assert.equal(await page.locator('#theaterView').isVisible(),false);
-await page.evaluate(()=>cancelAdminLogin());
 assert.equal(await page.locator('#theaterMenuView').isVisible(),true);
-await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=true;resetAdminTimeout();window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/celebrations')return {events:d.after===0?[{id:1,name:'Lina Beispiel'}]:[]};if(p==='/admin/portal/brezel/list')return {groups:[
+await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=false;window.qaBrezelResets=0;window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/celebrations')return {events:d.after===0?[{id:1,name:'Lina Beispiel'}]:[]};if(p==='/admin/portal/brezel/reset'){if(d.confirmReset!==true)throw Error('Missing confirmation');qaBrezelResets++;return {reset:true};}if(p==='/admin/portal/brezel/list')return {groups:qaBrezelResets?[]:[
  {name:'Tisch 1',ranking:[{place:1,name:'Anna Beispiel',pretzels:3},{place:2,name:'Mia Muster',pretzels:1},{place:3,name:'Leo Test',pretzels:0}],bestRounds:[{order:'highest',points:28,names:['Anna Beispiel']}],highestRound:{points:28,names:['Anna Beispiel']}},
  {name:'Tisch 2',ranking:[{place:1,name:'Max Muster',pretzels:2},{place:1,name:'Lina Beispiel',pretzels:2},{place:3,name:'Emil Test',pretzels:0}],bestRounds:[{order:'highest',points:22,names:['Max Muster']},{order:'lowest',points:4,names:['Max Muster','Lina Beispiel']}],highestRound:{points:30,names:['Lina Beispiel']}},
  {name:'Tisch 3',ranking:[{place:1,name:'Noah Beispiel',pretzels:4},{place:2,name:'Ella Muster',pretzels:1}],bestRounds:[{order:'lowest',points:3,names:['Noah Beispiel']}],highestRound:{points:30,names:['Ella Muster']}}
@@ -83,7 +79,23 @@ if(process.env.CAPTURE_BREZEL_DASHBOARD_HELP){
 }
 await page.setViewportSize({width:1024,height:900});
 assert.equal(await page.locator('#theaterMenuView').isVisible(),false);
-await dashboard.locator('.brezel-house-header .outline-button').click();
+assert.equal(await page.locator('#adminLoginView').isVisible(),false);
+const reset=dashboard.locator('#brezel-house-reset'),resetDialog=dashboard.locator('#brezel-house-reset-dialog');
+await reset.click();
+assert.equal(await resetDialog.locator('[autofocus]').evaluate(x=>document.activeElement===x),true);
+await resetDialog.getByRole('button',{name:'Abbrechen'}).click();
+await resetDialog.waitFor({state:'hidden'});
+assert.equal(await page.evaluate(()=>qaBrezelResets),0);
+assert.equal(await groupCards.count(),3);
+await reset.click();
+await resetDialog.getByRole('button',{name:'Ergebnisse löschen'}).click();
+await dashboard.getByText('Brezel-Ergebnisse zurückgesetzt.',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>qaBrezelResets),1);
+assert.equal(await page.evaluate(()=>qaOrders.length),2,'Theater bleibt unverändert');
+assert.equal(await reset.isDisabled(),true);
+await dashboard.locator('#brezel-house-refresh').click();
+await dashboard.getByText('Noch keine Rangliste übertragen.',{exact:true}).waitFor();
+await dashboard.locator('.brezel-house-header > .outline-button').click();
 assert.equal(await groupCards.count(),0);
 assert.equal(await dashboard.locator('#brezel-house-leaders .brezel-house-summary').count(),0);
 await page.locator('#events-theater').click();
