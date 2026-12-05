@@ -19,7 +19,7 @@
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
  function validate(data){
-  if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||!data.ranking.length||data.ranking.length>100||
+  if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
   let place=0,previous=Infinity;
   const rank=data.ranking.map((r,i)=>{
@@ -35,6 +35,12 @@
    return {order:r.order,...cleanRecord(r)};
   });
   const result={id:data.id,name:data.name.trim(),ranking:rank,bestRounds};
+  if(data.progress!==undefined){
+   const p=data.progress;
+   if(!integer(p?.setCount,1,20)||!integer(p.setsRemaining,0,p.setCount)||p.cancelled!==undefined&&(p.cancelled!==true||p.setsRemaining!==0))fail('Ungültiger Satzstand.');
+   result.progress={setCount:p.setCount,setsRemaining:p.setsRemaining,...(p.cancelled?{cancelled:true}:{})};
+  }
+  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
   return result;
  }

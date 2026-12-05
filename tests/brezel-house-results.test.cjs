@@ -145,3 +145,25 @@ test('Worker blendet alte Übersichten nach Berliner Mitternacht aus und lehnt v
  assert.deepEqual((await f.call('brezel/list',{},null,true)).value.groups.map(x=>x.name),['Heute']);
  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM portal_brezel_results').get().n,2,'Ältere Ergebnisse bleiben gespeichert.');
 });
+
+test('Satzfortschritt ist gruppenbezogen, validiert und vor dem ersten Ergebnis ohne Spielernamen möglich',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const group={id,name:'Spielgruppe A'};
+ const pending=houseSummary([],group,fixture.day,{setCount:3,setsRemaining:3});
+ assert.deepEqual(pending.ranking,[]);
+ assert.equal((await f.call('brezel/publish',{summary:pending})).status,200);
+ assert.deepEqual((await f.call('brezel/list',{},null,true)).value.groups[0].progress,{setCount:3,setsRemaining:3});
+ assert.equal((await f.call('brezel/publish',{summary:{...pending,progress:{setCount:3,setsRemaining:2}}})).status,400);
+ assert.equal((await f.call('brezel/publish',{summary:{...fixture,progress:{setCount:3,setsRemaining:4}}})).status,400);
+ const history=[],game={finished:true,rounds:1,order:'highest',players:[{name:'Ada',scores:[10]},{name:'Ben',scores:[3]}],setCount:3};
+ recordResult(history,{...game,setIndex:1},null,id);
+ recordResult(history,{...game,setIndex:2},null,id);
+ const next=houseSummary(history,group,fixture.day,{setCount:3,setsRemaining:1});
+ assert.deepEqual(next.ranking,[{place:1,name:'Ada',pretzels:2},{place:2,name:'Ben',pretzels:0}]);
+ assert.equal((await f.call('brezel/publish',{summary:next})).status,200);
+ const listed=(await f.call('brezel/list',{},null,true)).value.groups;
+ assert.equal(listed.length,1);
+ assert.deepEqual(listed[0].progress,{setCount:3,setsRemaining:1});
+ assert.deepEqual(listed[0].ranking,next.ranking);
+});
