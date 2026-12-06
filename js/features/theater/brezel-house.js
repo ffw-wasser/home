@@ -12,7 +12,6 @@
  const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),cheerPoints=$('brezel-house-celebration-points'),sparks=celebration.querySelector('.brezel-house-fireworks');
  const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const leaderBanner=$('brezel-house-lead'),leaderText=$('brezel-house-lead-text');
- const snow=$('brezel-house-snow'),snowToggle=$('brezel-house-snow-toggle');
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
  const day=()=>dayFormat.format(Date.now());
@@ -293,10 +292,6 @@
    if(token===generation)button.disabled=false;
    else if(!root.hidden)load();
   }
- });
- snowToggle.addEventListener('click',()=>{
-  snow.hidden=!snow.hidden;
-  snowToggle.setAttribute('aria-pressed',String(!snow.hidden));
  });
  button.addEventListener('click',load);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reloadDay();});
