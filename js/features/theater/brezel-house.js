@@ -26,20 +26,36 @@
   soundToggle.title=soundEnabled?'Feuerwerkston ausschalten':'Feuerwerkston einschalten und kurz testen';
  }
  function fireworkBuffer(context){
-  const rate=context.sampleRate,buffer=context.createBuffer(1,Math.floor(rate*.96),rate),samples=buffer.getChannelData(0);
-  let seed=8129,low=0,last=0;
-  const crackles=[.145,.219,.246,.338,.432,.481,.571,.639,.755];
+  const rate=context.sampleRate,duration=.96;
+  const buffer=context.createBuffer(1,Math.floor(rate*duration),rate),samples=buffer.getChannelData(0);
+  const wet=new Float32Array(samples.length);
+  const pops=[[.122,.19],[.156,.12],[.177,.15],[.237,.15],[.254,.13],[.274,.095],[.326,.115],[.352,.068],[.416,.09],[.439,.064],[.501,.063],[.544,.047],[.618,.048],[.679,.026]];
+  const reflections=[[.037,.23],[.082,-.15],[.139,.11],[.211,.074],[.293,-.042]].map(([time,gain])=>[Math.round(time*rate),gain]);
+  const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate);
+  const slow=filter(105),fast=filter(1150),air=filter(4700),damp=filter(850);
+  let seed=8129,bass=0,body=0,edge=0,blur=0,peak=0;
+  // A noise impulse and irregular secondary reports, not a pitched or musical tone.
   for(let i=0;i<samples.length;i++){
    const t=i/rate;
    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
    const noise=seed/2147483648-1;
-   low+=.032*(noise-low);
-   const transient=noise-last;last=noise;
-   const boom=(low*.94+Math.sin(2*Math.PI*(58*t+1.12*(1-Math.exp(-t*30))))*.14)*Math.exp(-t*19);
-   const snap=noise*.23*Math.exp(-t*71);
-   const crackle=crackles.reduce((sum,time,k)=>t>=time?sum+(.076-k*.005)*Math.exp(-(t-time)*172):sum,0);
-   samples[i]=(boom+snap+transient*crackle)*Math.min(1,t/.004)*Math.min(1,(.96-t)/.06);
+   bass+=slow*(noise-bass);body+=fast*(noise-body);edge+=air*(noise-edge);
+   const report=.63*(edge-body)*Math.exp(-t*142)+.91*body*Math.exp(-t*52)+2.05*bass*Math.exp(-t*16);
+   let sparks=0;
+   for(const [time,level] of pops){
+    const age=t-time;
+    if(age>=0&&age<.045)sparks+=level*Math.min(1,age/.0009)*Math.exp(-age*185);
+   }
+   const grain=(edge-.74*body)*sparks;
+   const dry=(report+grain+.12*(body-bass)*Math.exp(-t*6.8))*Math.min(1,t/.0018);
+   blur+=damp*(dry-blur);
+   wet[i]=blur;
+   let mixed=dry;
+   for(const [offset,gain] of reflections)if(i>=offset)mixed+=wet[i-offset]*gain;
+   samples[i]=mixed*Math.min(1,(duration-t)/.10);
+   peak=Math.max(peak,Math.abs(samples[i]));
   }
+  if(peak)for(let i=0;i<samples.length;i++)samples[i]*=.38/peak;
   return buffer;
  }
  function playSound(){
