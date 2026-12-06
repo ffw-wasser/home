@@ -13,11 +13,67 @@
  const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const leaderBanner=$('brezel-house-lead'),leaderText=$('brezel-house-lead-text');
  const projector=$('brezel-projector-tiles'),projectorLead=$('brezel-projector-lead'),projectorToggle=$('brezel-projector-toggle');
+ const soundToggle=$('brezel-firework-sound'),Audio=g.AudioContext||g.webkitAudioContext;
+ let soundContext=null,soundBuffer=null,soundSource=null,soundEnabled=false,soundPending=false;
+ function stopSound(){
+  if(!soundSource)return;
+  const source=soundSource;soundSource=null;
+  try{source.stop();}catch{}
+ }
+ function renderSoundToggle(){
+  soundToggle.setAttribute('aria-pressed',String(soundEnabled));
+  soundToggle.firstElementChild.textContent=soundEnabled?'🔊':'🔇';
+  soundToggle.title=soundEnabled?'Feuerwerkston ausschalten':'Feuerwerkston einschalten und kurz testen';
+ }
+ function fireworkBuffer(context){
+  const rate=context.sampleRate,buffer=context.createBuffer(1,Math.floor(rate*.96),rate),samples=buffer.getChannelData(0);
+  let seed=8129,low=0,last=0;
+  const crackles=[.145,.219,.246,.338,.432,.481,.571,.639,.755];
+  for(let i=0;i<samples.length;i++){
+   const t=i/rate;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1;
+   low+=.032*(noise-low);
+   const transient=noise-last;last=noise;
+   const boom=(low*.94+Math.sin(2*Math.PI*(58*t+1.12*(1-Math.exp(-t*30))))*.14)*Math.exp(-t*19);
+   const snap=noise*.23*Math.exp(-t*71);
+   const crackle=crackles.reduce((sum,time,k)=>t>=time?sum+(.076-k*.005)*Math.exp(-(t-time)*172):sum,0);
+   samples[i]=(boom+snap+transient*crackle)*Math.min(1,t/.004)*Math.min(1,(.96-t)/.06);
+  }
+  return buffer;
+ }
+ function playSound(){
+  if(!soundEnabled||soundContext?.state!=='running'||root.hidden||document.hidden||!root.classList.contains('brezel-projected'))return;
+  try{
+   stopSound();
+   const source=soundContext.createBufferSource();
+   source.buffer=soundBuffer;
+   source.connect(soundContext.destination);
+   source.onended=()=>{source.disconnect();if(soundSource===source)soundSource=null;};
+   soundSource=source;source.start();
+  }catch{stopSound();}
+ }
+ if(!Audio)soundToggle.hidden=true;
+ soundToggle.addEventListener('click',async()=>{
+  if(soundPending||!Audio||root.hidden)return;
+  if(soundEnabled){soundEnabled=false;stopSound();renderSoundToggle();return;}
+  soundPending=true;
+  try{
+   soundContext ||= new Audio();
+   if(soundContext.state!=='running')await soundContext.resume();
+   if(soundContext.state!=='running'||root.hidden||!root.classList.contains('brezel-projected'))return;
+   soundBuffer ||= fireworkBuffer(soundContext);
+   soundEnabled=true;renderSoundToggle();
+   if(celebration.hidden)playSound(); // A short speaker check on the enabling tap.
+  }catch{/* The silent view remains available if playback is not permitted. */}
+  finally{soundPending=false;}
+ });
  const wide=g.matchMedia('(min-width:1000px) and (min-height:540px) and (min-aspect-ratio: 8/5)');
  let projectorChoice=null;
  function syncProjector(){
   const active=wide.matches&&projectorChoice!==false;
   root.classList.toggle('brezel-projected',active);
+  if(!active)stopSound();
   projectorToggle.setAttribute('aria-pressed',String(active));
   projectorToggle.textContent=active?'Details':'Leinwand';
  }
@@ -32,7 +88,7 @@
  let resetting=false,loadedSource=null,viewDay=null,renderedSnapshot=null;
  let generation=0,watchEpoch=0,watching=false,pollTimer,showTimer;
  function stopCelebrations(){
-  watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);
+  watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);stopSound();
   queue.length=0;celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();
  }
  function showCelebration(){
@@ -49,6 +105,7 @@
    sparks.append(spark);
   }
   celebration.hidden=false;
+  playSound();
   showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},2800);
  }
  function startCelebrations(connection){
@@ -393,7 +450,7 @@
   }
  });
  button.addEventListener('click',load);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)reloadDay();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound();else reloadDay();});
  g.setInterval(()=>{if(!document.hidden)reloadDay();},15000);
  g.BrezelHouse={clear,load};
 })(globalThis);

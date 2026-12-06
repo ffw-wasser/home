@@ -402,11 +402,12 @@
 .brezel-house-live .brezel-house-caption{margin:.15rem 0 .35rem}
 
 /* Wide live projection: eight fixed slots, including the day summary. */
-.brezel-projector,#brezel-projector-toggle,#brezel-projector-lead{display:none}
+.brezel-projector,#brezel-projector-toggle,#brezel-projector-lead,#brezel-firework-sound{display:none}
 @media(min-width:1000px) and (min-height:540px) and (min-aspect-ratio:8/5){
  body:has(.brezel-house.brezel-projected:not([hidden])){overflow:hidden}
  #brezel-projector-toggle{display:grid;font-size:.86rem;padding-inline:.6rem}
- .brezel-house-header{grid-template-columns:auto minmax(0,1fr) auto auto}
+ .brezel-house-header{grid-template-columns:auto minmax(0,1fr) repeat(3,auto)}
+ .brezel-projected #brezel-firework-sound:not([hidden]){display:grid}
  .brezel-house.brezel-projected:not([hidden]){
   position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:auto minmax(0,1fr);
   width:100%;height:100dvh;max-width:none;box-sizing:border-box;margin:0;

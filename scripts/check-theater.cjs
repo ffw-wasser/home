@@ -1,6 +1,18 @@
 // Local browser verification with synthetic people and requests; no production writes.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');const root=path.resolve(__dirname,'..');
-(async()=>{const browser=await chromium.launch({...(process.env.QA_BROWSER?{channel:process.env.QA_BROWSER}:{}),headless:true});let reviewPage;try{const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1024,height:900}}),errors=[];reviewPage=page;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',dialog=>dialog.accept(dialog.type()==='prompt'?'ZURÜCKSETZEN':undefined));await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname!=='localhost')return route.abort();const file=path.resolve(root,'.'+u.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:'Missing'});const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};return route.fulfill({path:file,contentType:types[path.extname(file)]||'application/octet-stream'});});await page.goto('http://localhost/index.html');await page.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});await page.locator('#appStartup').waitFor({state:'hidden'});await page.locator('#menuToggleButton').click();await page.locator('#eventsTab').click();
+(async()=>{const browser=await chromium.launch({...(process.env.QA_BROWSER?{channel:process.env.QA_BROWSER}:{}),headless:true});let reviewPage;try{const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1024,height:900}}),errors=[];reviewPage=page;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',dialog=>dialog.accept(dialog.type()==='prompt'?'ZURÜCKSETZEN':undefined));await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname!=='localhost')return route.abort();const file=path.resolve(root,'.'+u.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:'Missing'});const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};return route.fulfill({path:file,contentType:types[path.extname(file)]||'application/octet-stream'});});await page.addInitScript(()=>{
+ window.qaCheerAudioStarts=[];
+ const start=AudioBufferSourceNode.prototype.start;
+ AudioBufferSourceNode.prototype.start=function(...args){
+  if(this.buffer?.duration<1&&this.buffer?.duration>.9){
+   const data=this.buffer.getChannelData(0);
+   let peak=0;for(const value of data)peak=Math.max(peak,Math.abs(value));
+   qaCheerAudioStarts.push({seconds:this.buffer.duration,peak});
+  }
+  return start.apply(this,args);
+ };
+});
+await page.goto('http://localhost/index.html');await page.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});await page.locator('#appStartup').waitFor({state:'hidden'});await page.locator('#menuToggleButton').click();await page.locator('#eventsTab').click();
 const choices=page.locator('#eventsView .theater-launch-card');
 assert.deepEqual(await choices.locator('.theater-launch-title').allTextContents(),['Theaternachmittag','Brezelwürfeln']);
 for(const width of [320,1024]){
@@ -55,6 +67,7 @@ assert.match(await cheer.textContent(),/300 Punkte/);
 assert.match(await cheer.locator('.brezel-house-cheer-title').textContent(),/Volltreffer!/);
 assert.equal(await cheer.locator('.brezel-house-fireworks i').count(),36);
 assert.equal(await cheer.locator('audio,video').count(),0);
+assert.deepEqual(await page.evaluate(()=>qaCheerAudioStarts),[]);
 assert.equal(await cheer.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
 await page.emulateMedia({reducedMotion:'reduce'});
 assert.equal(await snow.evaluate(el=>getComputedStyle(el,'::before').animationName),'none');
@@ -63,9 +76,17 @@ assert.equal(await cheer.locator('.brezel-house-cheer').evaluate(el=>getComputed
 assert.equal(await cheer.locator('#brezel-house-celebration-name').isVisible(),true);
 await cheer.waitFor({state:'hidden',timeout:7000});
 await page.emulateMedia({reducedMotion:'no-preference'});
+await page.setViewportSize({width:1280,height:720});
+const fireworkSound=dashboard.getByRole('button',{name:'Feuerwerkston'});
+assert.equal(await fireworkSound.getAttribute('aria-pressed'),'false');
+await fireworkSound.click();
+await page.waitForFunction(()=>qaCheerAudioStarts.length===1);
+assert.equal(await fireworkSound.getAttribute('aria-pressed'),'true');
+assert.ok(await page.evaluate(()=>qaCheerAudioStarts[0].peak>.04&&qaCheerAudioStarts[0].peak<.5));
 await page.evaluate(()=>{window.qaBrezelLowCheer=true;});
 await cheer.getByText('6 Punkte!',{exact:true}).waitFor();
 assert.equal(await cheer.locator('strong').textContent(),'Mia Muster');
+assert.equal(await page.evaluate(()=>qaCheerAudioStarts.length),2);
 if(process.env.CAPTURE_BREZEL_FIREWORKS_HELP){
  const size=page.viewportSize(),preview={width:1280,height:720};
  await page.setViewportSize(preview);
@@ -79,6 +100,9 @@ if(process.env.CAPTURE_BREZEL_FIREWORKS_HELP){
  await page.setViewportSize(size);
 }
 await cheer.waitFor({state:'hidden',timeout:7000});
+await fireworkSound.click();
+assert.equal(await fireworkSound.getAttribute('aria-pressed'),'false');
+await page.setViewportSize({width:1024,height:900});
 assert.equal(await dashboard.locator('#brezel-house-status').textContent(),'3 Spielgruppen');
 assert.equal(await groupCards.count(),3);
 const overview=dashboard.getByRole('region',{name:'Gesamtauswertung'});
