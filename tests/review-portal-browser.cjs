@@ -81,6 +81,25 @@ assert.equal(await setup.locator('#brezel-setup-rule-next').isVisible(),true);
 assert.equal(await setup.getByRole('textbox',{name:'Spielername'}).isVisible(),false);
 assert.equal(await setup.locator('#brezel-steps').innerText(),'Schritt 1 von 6');
 const setupAdvance=brezel.locator('#brezel-setup-rule-next');
+async function stubBrezel(){
+ await page.evaluate(()=>{
+  if(window.brezelPublishes)return;
+  const original=H2OPortal.api;window.brezelPublishes=[];
+  H2OPortal.api=(path,payload,...rest)=>{
+   if(path!=='brezel/publish')return original(path,payload,...rest);
+   if(window.rejectBrezelStart)return Promise.resolve({saved:false});
+   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true});
+  };
+ });
+}
+async function startBrezel(){
+ await stubBrezel();
+ await brezel.getByRole('button',{name:'Spiel starten'}).click();
+ await brezel.locator('#brezel-entry').waitFor({state:'visible'});
+}
+await setupAdvance.click();
+assert.equal(await setup.locator('#brezel-steps').innerText(),'Schritt 1 von 6','a group name is required');
+
 await brezel.locator('#brezel-group-name').fill('Tisch 1');
 assert.equal(await brezel.locator('#brezel-set-count').isVisible(),false);
 await setupAdvance.click();
@@ -121,7 +140,14 @@ await setup.getByRole('button',{name:'Zurück',exact:true}).click();
 assert.equal(await setup.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Anna Beispiel');
 await setup.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 await captureBrezel('h2o-brezel-einrichtung',setup,portrait);
+await stubBrezel();
+await page.evaluate(()=>{window.rejectBrezelStart=true;});
 await brezel.getByRole('button',{name:'Spiel starten'}).click();
+await brezel.getByText('Gerätehaus-Anzeige nicht erreichbar. Bitte Verbindung prüfen und erneut starten.').waitFor();
+assert.equal(await brezel.locator('#brezel-entry').isVisible(),false,'a failed transfer must not start a party');
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).started),false);
+await page.evaluate(()=>{window.rejectBrezelStart=false;});
+await startBrezel();
 const restart=brezel.locator('#brezel-new-game');
 assert.equal(await restart.isVisible(),true);
 assert.equal(await rule.inputValue(),'lowest');
@@ -194,21 +220,14 @@ await digit(8);
 assert.equal(await anna.inputValue(),'8','the first digit replaces the earlier result');
 await anna.click();await digit(2);await digit(0);
 await brezel.locator('#brezel-next').click();
-await page.evaluate(()=>{
- const original=H2OPortal.api;window.brezelFinishTransfers=[];
- H2OPortal.api=(path,data,options)=>{if(path!=='brezel/publish')return original(path,data,options);brezelFinishTransfers.push(data.summary);return Promise.resolve({saved:true});};
-});
-page.once('dialog',d=>d.accept());
-await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).click();
-await page.waitForFunction(()=>brezelFinishTransfers.length===1);
 await brezel.getByRole('button',{name:'Auswerten'}).click();
 assert.equal(await planTable.isVisible(),false,'the ranking replaces the sheet only on finish');
 const summary=()=>brezel.locator('.brezel-rank-row').allTextContents();
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
 assert.equal(await brezel.locator('#brezel-ranking > li').count(),2);
 assert.equal(await brezel.locator('#brezel-ranking > .brezel-first-place').count(),1);
-await page.waitForFunction(()=>brezelFinishTransfers.at(-1)?.progress?.setsRemaining===0);
-const exported=await page.evaluate(()=>brezelFinishTransfers.at(-1));
+await page.waitForFunction(()=>brezelPublishes.at(-1)?.progress?.setsRemaining===0);
+const exported=await page.evaluate(()=>brezelPublishes.at(-1));
 assert.equal(exported.name,'Tisch 1');
 assert.match(exported.day,/^\d{4}-\d{2}-\d{2}$/);
 assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
@@ -242,8 +261,8 @@ assert.equal(await brezel.getByRole('button',{name:'Noch eine Partie'}).count(),
 assert.equal(await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).count(),0);
 assert.equal(await brezel.getByRole('button',{name:'Ans Gerätehaus übertragen'}).count(),0);
 assert.equal(await brezel.locator('#brezel-house-share-active').isDisabled(),true);
-assert.equal(await brezel.locator('#brezel-replay').isDisabled(),true);
-await brezel.locator('#brezel-replay').dispatchEvent('click');
+assert.equal(await brezel.locator('#brezel-next-set-actions button').first().isDisabled(),true);
+await brezel.locator('#brezel-next-set-actions button').first().dispatchEvent('click');
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte'],'a late event cannot reopen a finished party');
 assert.equal(await brezel.locator('#brezel-house-share-final-status').textContent(),'Im Gerätehaus gespeichert.');
 await history.locator('summary').first().click();
@@ -265,7 +284,7 @@ await restart.click();
 assert.equal(await planTable.isVisible(),false,'a new party goes through setup');
 for(let step=0;step<4;step++)await setupAdvance.click();
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
-await brezel.getByRole('button',{name:'Spiel starten'}).click();
+await startBrezel();
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 1 von 2');
 assert.equal(await rule.inputValue(),'lowest');
 assert.deepEqual(await planTable.locator('thead th').allTextContents(),['Runde','Ben Muster','Anna Beispiel']);
@@ -325,7 +344,7 @@ for(const name of ['Clara Beispiel vom langen Eichwald','David Muster','Eva Beis
  await add.press('Enter');
 }
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
-await brezel.getByRole('button',{name:'Spiel starten'}).click();
+await startBrezel();
 assert.equal(await brezel.locator('#brezel-starter').innerText(),'Ben Muster beginnt.');
 assert.equal(await ben.inputValue(),'');
 assert.equal(await ben.evaluate(n=>n===document.activeElement),true);
@@ -395,10 +414,10 @@ await captureBrezel('h2o-brezel-reset',resetDialog,portrait);
 await resetDialog.getByRole('button',{name:'Abbrechen'}).click();
 assert.equal(await history.locator('#brezel-history-content > details').count(),2);
 await reset.click();
-await resetDialog.getByRole('button',{name:'Neues Spiel starten'}).click();
-assert.equal(await planTable.isVisible(),true);
-assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 1 von 2');
-assert.equal(await brezel.locator('#brezel-starter').innerText(),'Finn Muster beginnt.');
+await resetDialog.getByRole('button',{name:'Neues Spiel einrichten'}).click();
+assert.equal(await planTable.isVisible(),false,'reset cannot bypass the required Gerätehaus start');
+assert.equal(await setup.locator('#brezel-steps').innerText(),'Schritt 1 von 6');
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).players[0].name),'Finn Muster');
 assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).history.length),4,'a fresh game preserves prior results, including hidden older entries');
 await history.locator('summary').first().click();
 await page.evaluate(()=>localStorage.setItem('h2o-brezel-sheet-v1',JSON.stringify({rounds:1,players:[{name:'Alte Probe',scores:[7]}]})));
@@ -419,23 +438,19 @@ await history.getByText('Heute noch keine abgeschlossenen Sätze.').waitFor();
 await setupAdvance.click();
 await brezel.locator('#brezel-set-count').fill('2');await setupAdvance.click();
 await brezel.locator('#brezel-round-count').fill('2');await setupAdvance.click();
-await brezel.getByText('Wertung je Satz anpassen',{exact:true}).click();
-await brezel.getByRole('combobox',{name:'Satz 2',exact:true}).selectOption('lowest');
 await captureBrezel('h2o-brezel-einrichtung',setup,portrait);
 await setupAdvance.click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Finn Muster');
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
-assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/Unterschiedliche Wertung je Satz/);
-await brezel.getByText('Wertungen ansehen',{exact:true}).click();
-assert.deepEqual(await brezel.locator('#brezel-set-order-review-list li').allTextContents(),['Satz 1: Höchste Gesamtsumme gewinnt.','Satz 2: Kleinste Gesamtsumme gewinnt.']);
-await brezel.getByRole('button',{name:'Spiel starten'}).click();
-assert.equal(await brezel.locator('#brezel-set-progress').innerText(),'Satz 1 von 2');
+assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/Satz 1: Höchste Gesamtsumme gewinnt/);
+await stubBrezel();
 await page.evaluate(()=>{
  const original=H2OPortal.api;window.setTransfers=[];
  H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true});};
 });
-page.once('dialog',d=>d.accept());
-await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).click();
+await startBrezel();
+assert.equal(await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).isVisible(),false,'the start activates the dashboard without a second click');
+assert.equal(await brezel.locator('#brezel-set-progress').innerText(),'Satz 1 von 2');
 await page.waitForFunction(()=>setTransfers.length===1);
 assert.deepEqual(await page.evaluate(()=>[setTransfers[0].progress,setTransfers[0].ranking]),[{setCount:2,setsRemaining:2},[]]);
 assert.deepEqual(await page.evaluate(()=>setTransfers[0].liveSet.rows),[]);
@@ -477,14 +492,16 @@ for(let set=1;set<=2;set++){
  assert.deepEqual(latest.bestRounds.map(({order,points})=>[order,points]),set===1?[['highest',9]]:[['highest',9],['lowest',0]]);
  assert.equal(latest.progress.setsRemaining,2-set);
  assert.equal(await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).count(),0);
- assert.equal(await brezel.locator('#brezel-replay').isVisible(),set===1);
+ assert.equal(await brezel.locator('#brezel-next-set-actions').isVisible(),set===1);
  const sheet=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')));
  assert.equal(sheet.sheetCleared===true,set===2,'intermediate set only: keep sheet; final set: clear sheet');
  assert.equal(sheet.players.every(({scores})=>scores.every(v=>v===null)),set===2);
 
 
  if(set===1){
-  await brezel.getByRole('button',{name:'Nächster Satz'}).click();
+  await brezel.getByRole('heading',{name:'Satz 2: Welche Summe gewinnt?'}).waitFor();
+  assert.equal(await planTable.isVisible(),false,'a new set waits for an explicit rule choice');
+  await brezel.getByRole('button',{name:'Kleinste Summe gewinnt',exact:true}).click();
   await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.setIndex===2);
   assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows),[]);
  }
