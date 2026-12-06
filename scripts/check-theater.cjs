@@ -4,15 +4,16 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  window.qaCheerAudioStarts=[];
  const start=AudioBufferSourceNode.prototype.start;
  AudioBufferSourceNode.prototype.start=function(...args){
-  if(this.buffer?.duration<1.7&&this.buffer?.duration>1.5){
+  if(this.buffer?.duration<3.2&&this.buffer?.duration>3.1){
    const data=this.buffer.getChannelData(0);
    let peak=0;for(const value of data)peak=Math.max(peak,Math.abs(value));
-   const salvos=[0,.29,.66].map(start=>{
+   const salvos=[.9,1.55,2.22].map(start=>{
     let hit=0;const rate=this.buffer.sampleRate;
     for(let i=Math.ceil(start*rate);i<Math.floor((start+.06)*rate);i++)hit=Math.max(hit,Math.abs(data[i]));
     return hit;
    });
-   qaCheerAudioStarts.push({seconds:this.buffer.duration,peak,salvos});
+   let fuse=0;for(let i=0;i<Math.floor(.88*this.buffer.sampleRate);i++)fuse=Math.max(fuse,Math.abs(data[i]));
+   qaCheerAudioStarts.push({seconds:this.buffer.duration,peak,salvos,fuse});
   }
   return start.apply(this,args);
  };
@@ -71,6 +72,7 @@ assert.equal(await cheer.locator('strong').textContent(),'Lina Beispiel');
 assert.match(await cheer.textContent(),/300 Punkte/);
 assert.match(await cheer.locator('.brezel-house-cheer-title').textContent(),/Volltreffer!/);
 assert.equal(await cheer.locator('.brezel-house-fireworks i').count(),36);
+assert.deepEqual(await cheer.locator('.brezel-house-fireworks i').evaluateAll(nodes=>[...new Set(nodes.map(el=>el.style.getPropertyValue('--offset')))]),['900ms','1550ms','2220ms']);
 assert.equal(await cheer.locator('audio,video').count(),0);
 assert.deepEqual(await page.evaluate(()=>qaCheerAudioStarts),[]);
 assert.equal(await cheer.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
@@ -87,7 +89,7 @@ assert.equal(await fireworkSound.getAttribute('aria-pressed'),'false');
 await fireworkSound.click();
 await page.waitForFunction(()=>qaCheerAudioStarts.length===1);
 assert.equal(await fireworkSound.getAttribute('aria-pressed'),'true');
-assert.ok(await page.evaluate(()=>qaCheerAudioStarts[0].peak<.5&&qaCheerAudioStarts[0].salvos.every(peak=>peak>.10)));
+assert.ok(await page.evaluate(()=>{const clip=qaCheerAudioStarts[0];return clip.peak<.5&&clip.fuse>.02&&clip.salvos.every(peak=>peak>1.55*clip.fuse);}));
 await page.evaluate(()=>{window.qaBrezelLowCheer=true;});
 await cheer.getByText('6 Punkte!',{exact:true}).waitFor();
 assert.equal(await cheer.locator('strong').textContent(),'Mia Muster');
@@ -194,12 +196,20 @@ for(const [width,height] of [[1024,576],[1280,720],[1920,1080]]){
  assert.equal(await projection.locator('article').count(),8);
  assert.equal(await dashboard.locator('#brezel-house-boards').isVisible(),false);
  assert.match(await dashboard.locator('#brezel-projector-lead').innerText(),/Spitzenreiter: Tisch 3/);
+ const summary=projection.getByRole('article').filter({has:page.getByRole('heading',{name:'Gesamtauswertung',exact:true})});
+ assert.equal(await summary.locator('.brezel-projector-places li').count(),7);
+ assert.match(await summary.locator('.brezel-projector-first').innerText(),/Tisch 3[\s\S]*5/);
+ assert.equal(await summary.locator('.brezel-projector-fact').count(),6);
+ assert.deepEqual(await summary.locator('.brezel-projector-fact-score').allTextContents(),['300 P.','6 P.','3×','900 P.','2×','12 P.']);
  const fits=await projection.locator('article').evaluateAll(cards=>cards.map(card=>{
   const r=card.getBoundingClientRect();
   return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,scroll:card.scrollHeight-card.clientHeight};
  }));
  assert.equal(new Set(fits.map(x=>x.x)).size,4);
  assert.equal(new Set(fits.map(x=>x.y)).size,2);
+ const highlight=await summary.boundingBox();
+ assert.equal(highlight.y,fits[0].y);
+ assert.equal(highlight.x,Math.max(...fits.map(x=>x.x)));
  assert.ok(fits.every(x=>x.right<=width&&x.bottom<=height&&x.scroll<=1),JSON.stringify({width,fits}));
  const board=await dashboard.evaluate(el=>({scroll:el.scrollHeight-el.clientHeight,top:el.scrollTop}));
  assert.deepEqual(board,{scroll:0,top:0});
