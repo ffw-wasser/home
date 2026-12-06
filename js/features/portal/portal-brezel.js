@@ -566,22 +566,6 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    detail.append(summary,breakdown);row.append(detail);list.append(row);
   }
  }
- function appendSingleRecords(target,entries,showGame){
-  for(const record of singleRecords(entries)){
-   const tile=nodes('div'),heading=nodes(showGame?'h4':'p'),names=nodes('ul');
-   tile.className='brezel-single-record';
-   const label=record.order==='lowest'?'Niedrigster Einzelwert':'Höchster Einzelwert';
-   heading.append(nodes('strong',label),nodes('span',number.format(record.value)+' Punkte'));
-   for(const player of record.players){
-    const row=nodes('li');row.append(nodes('strong',player.name));
-    const places=player.games.map(game=>
-     (showGame?'Partie '+game.id+', ':'')+(game.rounds.length===1?'Runde ':'Runden ')+game.rounds.join(', ')
-    ).join(' · ');
-    row.append(nodes('span',places));names.append(row);
-   }
-   tile.append(heading,names);target.append(tile);
-  }
- }
  function renderHistory(){
   const view=$('brezel-history'),content=$('brezel-history-content'),entries=dailyEntries(history,today),count=entries.length;
   $('brezel-history-count').textContent=count?'('+count+')':'';
@@ -591,22 +575,6 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!view.open)return;
   content.replaceChildren();
   if(!count){content.append(nodes('p','Heute noch keine abgeschlossenen Sätze.'));return;}
-  content.append(nodes('h3','Gewonnene Brezeln'),nodes('p','Pro gewonnenem Satz gibt es eine Brezel. Bei Gleichstand auf Platz 1 bekommt jeder eine.'));
-  const ranks=nodes('ol');ranks.className='brezel-overall-tiles';
-  for(const p of overallResults(entries)){
-   const row=nodes('li');row.className='brezel-overall-row';
-   const tally=nodes('span'),badge=nodes('span','🥨 × '+number.format(p.wins));
-   badge.className='brezel-win-badge';badge.setAttribute('role','img');
-   badge.setAttribute('aria-label',number.format(p.wins)+(p.wins===1?' gewonnene Brezel':' gewonnene Brezeln'));
-   tally.append(badge,nodes('span',' · '+p.games+(p.games===1?' Satz':' Sätze')));
-   if(p.place===1)row.classList.add('brezel-first-place');
-   row.append(nodes('strong',p.place+'. '+p.name),tally);
-   ranks.append(row);
-  }
-  content.append(ranks,nodes('h3','Beste Einzelwerte'));
-  const records=nodes('div');records.className='brezel-records';
-  appendSingleRecords(records,entries,true);
-  content.append(records,nodes('h3','Abgeschlossene Sätze'));
   for(const entry of [...entries].reverse()){
    const detail=nodes('details'),caption=nodes('summary'),resultsOfGame=ranking(entry);
    const winners=resultsOfGame.filter(result=>result.place===1);
@@ -627,7 +595,6 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
      results.append(row);
     }
     detail.append(nodes('p',entry.order==='lowest'?'Kleinste Summe gewinnt.':'Höchste Summe gewinnt.'),results);
-    appendSingleRecords(detail,[entry],false);
    });
   }
  }
