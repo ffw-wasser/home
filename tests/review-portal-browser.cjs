@@ -177,7 +177,7 @@ const nameBox=await planTable.locator('thead th').nth(1).boundingBox(),scoreBox=
 assert.ok(nameBox.y+nameBox.height<=scoreBox.y&&scoreBox.x>=nameBox.x,'each score field is below its player');
 const digitPad=brezel.locator('.brezel-digits'),keypad=brezel.locator('#brezel-keypad');
 const digit=n=>digitPad.getByRole('button',{name:String(n),exact:true}).click();
-assert.deepEqual(await digitPad.getByRole('button').allTextContents(),['0','1','2','3','4','5','6','7','8','9']);
+assert.deepEqual(await digitPad.getByRole('button').allTextContents(),['1','2','3','4','5','6','7','8','9','0']);
 assert.equal(await anna.evaluate(n=>n.readOnly&&n.inputMode==='none'),true,'native keypad is suppressed');
 await digit(2);await digit(0);
 assert.equal(await anna.inputValue(),'20');
@@ -369,6 +369,7 @@ await keypadNext.scrollIntoViewIfNeeded();
 const keypadTop=await keypadNext.evaluate(n=>n.getBoundingClientRect().top);
 const digitRects=()=>digitPad.getByRole('button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}));
 const initialDigits=await digitRects();
+assert.ok(initialDigits.every((box,i)=>!i||box[0]>initialDigits[i-1][0]),'the zero key is visibly rightmost');
 assert.ok(await keypad.evaluate(n=>n.getBoundingClientRect().top>=document.getElementById('brezel-sheet-scroll').getBoundingClientRect().bottom-1),'in portrait the keypad is below the sheet');
 const sheetPosition=()=>page.evaluate(()=>{
  const sheet=document.getElementById('brezel-sheet-scroll'),field=document.activeElement;
