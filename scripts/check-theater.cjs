@@ -313,8 +313,8 @@ await page.evaluate(()=>{
   {id:'coffee',name:'Kaffee · Tasse',category:'Getränke',cents:200,active:true},
   {id:'water-glass',name:'Mineralwasser · Glas · 0,2 l',category:'Getränke',cents:150,active:true},
   {id:'cake',name:'Kuchen',category:'Essen',cents:300,active:true},
-  {id:'white-set',name:'Gedeck Weissw + Sprudel SET · Flasche · 0,7 l',category:'Getränke Alkohol',cents:1550,active:true},
-  {id:'red-set',name:'Gedeck Rotw + Sprudel SET · Flasche · 0,7 l',category:'Getränke Alkohol',cents:1750,active:true}
+  {id:'white-set',name:'Gedeck Weisswein mit Sprudel im großen Set für zwei Personen · Flasche · 0,7 l',category:'Getränke Alkohol',cents:1550,active:true},
+  {id:'red-set',name:'Gedeck Rotwein · Flasche · 0,7 l',category:'Getränke Alkohol',cents:1750,active:true}
  ]};
  document.getElementById('theater-phone-refresh').onclick();
 });
