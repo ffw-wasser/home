@@ -316,7 +316,16 @@ await page.locator('#theater-phone-mode').click();assert.equal(await page.locato
 const categoryNav=page.locator('#theater-phone-categories');
 const categoryButtons=categoryNav.locator('button');
 assert.equal(await categoryButtons.first().getAttribute('aria-current'),'location');
+const categoryMarker=button=>button.evaluate(el=>{
+ const base=getComputedStyle(el),line=getComputedStyle(el,'::after');
+ return {shadow:base.boxShadow,decoration:base.textDecorationLine,width:line.width,bottom:line.bottom,color:line.backgroundColor,shown:line.content==='""'};
+});
+assert.deepEqual(await categoryMarker(categoryButtons.first()),{shadow:'none',decoration:'none',width:'28px',bottom:'-8px',color:'rgb(32, 61, 91)',shown:true});
+assert.equal((await categoryMarker(categoryButtons.last())).shown,false);
+
 await categoryButtons.last().click();
+assert.equal((await categoryMarker(categoryButtons.last())).shown,true);
+assert.equal((await categoryMarker(categoryButtons.first())).shown,false);
 await page.waitForFunction(()=>document.querySelector('#theater-phone-categories [aria-current=location]')?.textContent==='Essen');
 await page.locator('#deckel-main').evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
 await page.waitForFunction(()=>document.querySelector('#theater-phone-categories button')?.getAttribute('aria-current')==='location');

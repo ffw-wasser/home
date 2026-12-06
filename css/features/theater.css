@@ -110,7 +110,9 @@
 .theater-category-nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:10px 0;background:#f1f5f9;border-bottom:1px solid #c8d5e2;scrollbar-width:thin}
 .theater .theater-category-nav button{width:auto;flex:0 0 auto;border:1px solid #ccd7e1;border-top:5px solid var(--category-color);background:var(--category-color);color:#fff;min-height:48px;padding:8px 12px;font-size:.9rem}
 .theater-category-nav[hidden]{display:none}
-.theater .theater-category-nav button[aria-current=location]{box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #163650;text-decoration:underline;text-underline-offset:.2em}
+/* A short marker below the chip leaves the category color and label intact. */
+.theater .theater-category-nav button{position:relative}
+.theater .theater-category-nav button[aria-current=location]::after{content:"";position:absolute;inset-inline:0;margin-inline:auto;inset-block-end:-8px;width:28px;height:3px;border-radius:4px;background:#203d5b;pointer-events:none}
 .theater-product-group{scroll-margin-top:calc(var(--theater-category-height,70px) + 10px);margin:14px 0 22px}.theater .theater-product-group h3{margin:0 0 10px;background:#e4ebf3;color:#10263f;border-left:6px solid var(--category-color);font-size:1.1rem;padding:10px 12px}
 .theater-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.theater-product{position:relative;min-width:0;background:var(--category-color);box-shadow:0 3px 10px #10263f20;border:1px solid var(--category-color);border-top:5px solid var(--category-color);border-radius:14px;overflow:hidden}
 .theater .theater-product-add{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:152px;width:100%;height:100%;padding:14px 12px 54px;text-align:left;border:0;background:transparent;color:#fff;white-space:normal;border-radius:0;transform:none}
