@@ -18,6 +18,30 @@
      record.names.length>100||!record.names.every(name=>text(name,90)))fail('Ungültiger Einzelwert.');
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
+ function cleanMilestones(entries){
+  if(!Array.isArray(entries)||entries.length>2)fail('Ungültige Brezel-Bestenliste.');
+  const orders=new Set();
+  return entries.map(entry=>{
+   if(!['highest','lowest'].includes(entry?.order)||orders.has(entry.order)||!Array.isArray(entry.hits)||entry.hits.length>100)fail('Ungültige Brezel-Bestenliste.');
+   orders.add(entry.order);
+   const names=new Set();
+   const hits=entry.hits.map(row=>{
+    if(!text(row?.name,90)||!integer(row.count,1,999999))fail('Ungültige Trefferzahl.');
+    const name=row.name.trim(),key=name.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de');
+    if(names.has(key))fail('Ungültige Trefferzahl.');
+    names.add(key);
+    return {name,count:row.count};
+   });
+   const result={order:entry.order,hits};
+   if(entry.bestSet!==undefined){
+    const best=entry.bestSet;
+    if(!Array.isArray(best?.holders)||!best.holders.length||best.holders.length>100||
+       !best.holders.every(row=>text(row?.name,90)&&integer(row.rounds,1,99)&&integer(best.points,-999999*row.rounds,999999*row.rounds)))fail('Ungültiger Satzrekord.');
+    result.bestSet={points:best.points,holders:best.holders.map(row=>({name:row.name.trim(),rounds:row.rounds}))};
+   }
+   return result;
+  });
+ }
  function validate(data){
   if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
@@ -57,6 +81,7 @@
   }
   if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
+  if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones);
   return result;
  }
  const purpose=(source,owner,id)=>'brezel-summary:'+JSON.stringify([source,owner,id]);
@@ -69,7 +94,7 @@
   requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
    .bind(source,owner,storedId,updatedAt,payload).run();
-  return {saved:true,updatedAt};
+  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{})};
  }
  async function list(env,source){
   const day=berlinDay();

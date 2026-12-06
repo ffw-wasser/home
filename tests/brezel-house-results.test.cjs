@@ -11,7 +11,7 @@ test('Nur Ergebnisse der gewählten Spielgruppe exportieren, ohne Würfe oder Re
  recordResult(history,make([player('Ada',8),player('Ben',2)]),null,id);
  recordResult(history,make([player('Nur am anderen Tisch',99)]),null,'1b9de067-6c8c-4365-af84-9dff638356ab');
  const summary=houseSummary(history,{id,name:'Tisch 1'});
- assert.deepEqual(summary,{id,day:berlinDay(),name:'Tisch 1',ranking:[{place:1,name:'Ada',pretzels:1},{place:2,name:'Ben',pretzels:0}],bestRounds:[{order:'highest',points:8,names:['Ada']}],highestRound:{points:8,names:['Ada']}});
+ assert.deepEqual(summary,{id,day:berlinDay(),name:'Tisch 1',ranking:[{place:1,name:'Ada',pretzels:1},{place:2,name:'Ben',pretzels:0}],bestRounds:[{order:'highest',points:8,names:['Ada']}],highestRound:{points:8,names:['Ada']},milestones:[{order:'highest',hits:[],bestSet:{points:8,holders:[{name:'Ada',rounds:1}]}}]});
  assert.equal(houseSummary(history,{id:'6cab5c89-210f-4fe9-9b26-297d254598c9',name:'Tisch 2'}),null);
 });
 test('Absoluter Höchstwert mit Gleichstand zählt auch aus Niedrigstwert-Partien',()=>{
@@ -199,4 +199,18 @@ test('Der Worker speichert nur freigegebene Summen und ersetzt laufende Zwischen
  assert.equal((await f.call('brezel/publish',{summary})).status,200);
  assert.equal((await read()).liveSet,undefined);
  assert.equal((await read()).ranking[0].pretzels,1);
+});
+
+test('Treffer und Satzrekord werden validiert und ohne Spielzettel gespeichert',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const summary={id,name:'Spielgruppe',day:berlinDay(),ranking:[{name:'Testname',pretzels:1}],bestRounds:[]};
+ const data={...summary,milestones:[{order:'highest',hits:[{name:'Testname',count:3,scores:[300]}],bestSet:{points:900,holders:[{name:'Testname',rounds:3}]}}]};
+ const saved=await f.call('brezel/publish',{summary:data});
+ assert.equal(saved.status,200);assert.equal(saved.value.milestones,true);
+ const result=(await f.call('brezel/list',{},null,true)).value.groups[0];
+ assert.deepEqual(result.milestones,[{order:'highest',hits:[{name:'Testname',count:3}],bestSet:{points:900,holders:[{name:'Testname',rounds:3}]}}]);
+ for(const milestone of [{order:'highest',hits:[{name:'Testname',count:0}]},{order:'highest',hits:[],bestSet:{points:1,holders:[{name:'Testname',rounds:0}]}},{order:'highest',hits:[{name:'Testname',count:2},{name:'testname',count:1}]}]){
+  assert.equal((await f.call('brezel/publish',{summary:{...summary,milestones:[milestone]}})).status,400);
+ }
 });

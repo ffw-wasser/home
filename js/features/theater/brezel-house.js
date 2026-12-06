@@ -10,6 +10,7 @@
  const root=$('brezelHouseView'),groups=$('brezel-house-groups'),leaders=$('brezel-house-leaders'),status=$('brezel-house-status'),button=$('brezel-house-refresh');
  if(!root)return;
  const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),cheerPoints=$('brezel-house-celebration-points'),sparks=celebration.querySelector('.brezel-house-fireworks');
+ const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
  const day=()=>dayFormat.format(Date.now());
@@ -66,10 +67,10 @@
   };
   poll();
  }
- function clear(){renderedSnapshot=null;generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaders.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
+ function clear(){renderedSnapshot=null;generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();boards.hidden=dayBoards.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
  function groupCard(entry,index){
   const card=node('article',undefined,'brezel-house-card');
-  const title=node('h3',entry.name);
+  const title=node('h4',entry.name);
   title.id='brezel-house-group-'+(index+1);
   card.setAttribute('aria-labelledby',title.id);
   const titleBar=node('header',undefined,'brezel-house-card-title');
@@ -77,10 +78,11 @@
   const remaining=entry.progress?.setsRemaining;
   if(Number.isInteger(remaining))titleBar.append(node('span',entry.progress.cancelled?'Partie vorzeitig beendet':remaining===0?'Partie beendet':remaining===1?'Noch 1 Satz zu spielen':'Noch '+remaining+' Sätze zu spielen','brezel-house-set-progress'));
   else titleBar.append(node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
+  if(remaining===0)card.classList.add('brezel-house-closed');
   card.append(titleBar);
   if(entry.liveSet){
    const current=entry.liveSet,live=node('section',undefined,'brezel-house-live');
-   const label=node('h4','Live-Zwischenstand'),header=node('div',undefined,'brezel-house-section-title');
+   const label=node('h5','Live-Zwischenstand'),header=node('div',undefined,'brezel-house-section-title');
    label.id=title.id+'-live';
    header.append(label,node('span','Satz '+current.setIndex+' von '+entry.progress.setCount,'brezel-house-live-badge'));
    live.append(header,node('p',(current.order==='lowest'?'Kleinste':'Höchste')+' Summe gewinnt','brezel-house-caption'));
@@ -102,7 +104,7 @@
    card.append(live);
   }
   const table=node('table',undefined,'brezel-house-ranking');
-  const finishedTitle=node('h4','Brezelwertung', 'brezel-house-finished-title');
+  const finishedTitle=node('h5','Brezelwertung', 'brezel-house-finished-title');
   finishedTitle.id=title.id+'-finished';
   table.setAttribute('aria-labelledby',title.id+' '+finishedTitle.id);
   const header=table.createTHead().insertRow();
@@ -133,11 +135,61 @@
  }
  function summaryCard(title,description){
   const card=node('section',undefined,'brezel-house-summary');
-  card.append(node('h3',title),node('p',description,'brezel-house-caption'));
+  card.append(node('h4',title),node('p',description,'brezel-house-caption'));
+  return card;
+ }
+ function milestoneCard(values,order,expanded){
+  const low=order==='lowest',target=low?'6er':'300er';
+  const modes=values.flatMap(group=>(group.milestones??[]).filter(entry=>entry.order===order).map(entry=>({...entry,group:group.name})));
+  if(!modes.length)return null;
+  const card=summaryCard('Meiste '+target,low?'Sätze mit Niedrigstwertung':'Sätze mit Höchstwertung');
+  card.classList.add('brezel-house-milestones');
+  const hits=modes.flatMap(mode=>mode.hits.map(item=>({...item,group:mode.group})))
+   .sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'de')||a.group.localeCompare(b.group,'de',{numeric:true}));
+  const number=new Intl.NumberFormat('de-DE');
+  const listing=items=>{
+   const list=node('ol',undefined,'brezel-house-standings brezel-house-hit-list');
+   for(const hit of items){
+    const row=node('li'),player=node('span');
+    player.append(node('strong',hit.name),node('small',hit.group));
+    row.append(node('span',hit.place+'.','brezel-house-place'),player,node('strong',number.format(hit.count)+'×'));
+    list.append(row);
+   }
+   return list;
+  };
+  if(hits.length){
+   let place=0;
+   const ranked=hits.map((hit,index)=>{
+    if(!index||hit.count!==hits[index-1].count)place=index+1;
+    return {...hit,place};
+   });
+   card.append(listing(ranked.slice(0,5)));
+   if(ranked.length>5){
+    const details=node('details');details.dataset.hitOrder=order;details.open=expanded;
+    details.append(node('summary','Weitere Treffer ('+(ranked.length-5)+')'),listing(ranked.slice(5)));
+    card.append(details);
+   }
+  }else card.append(node('p','Noch kein '+target+' bestätigt.','brezel-house-caption'));
+  const sets=modes.filter(mode=>mode.bestSet);
+  if(sets.length){
+   const points=(low?Math.min:Math.max)(...sets.map(mode=>mode.bestSet.points));
+   const records=node('div',undefined,'brezel-house-set-record');
+   records.append(node('h5','Bester Satz'),node('strong',number.format(points)+' Punkte','brezel-house-record-score'));
+   const holders=node('ul',undefined,'brezel-house-holders');
+   for(const mode of sets.filter(entry=>entry.bestSet.points===points)){
+    for(const player of mode.bestSet.holders){
+     const row=node('li');
+     row.append(node('strong',player.name),node('span',mode.group+' · '+player.rounds+(player.rounds===1?' Runde':' Runden')));
+     holders.append(row);
+    }
+   }
+   records.append(holders);card.append(records);
+  }
   return card;
  }
  function renderLeaders(values){
-  leaders.replaceChildren();leaders.hidden=!values.length;
+  const expanded=new Set([...leaders.querySelectorAll('details[open][data-hit-order]')].map(entry=>entry.dataset.hitOrder));
+  leaders.replaceChildren();dayBoards.hidden=!values.length;
   if(!values.length)return;
   const groupsCard=summaryCard('Gruppenvergleich','Gewonnene Brezeln je Gruppe');
   const ranked=values.map(entry=>({name:entry.name,total:entry.ranking.reduce((sum,row)=>sum+row.pretzels,0)}))
@@ -151,7 +203,7 @@
    list.append(row);
   });
   groupsCard.append(list);
-  const individual=summaryCard('Einzelrekord','Meiste Punkte in einer Einzelrunde');
+  const individual=summaryCard('Einzelrekord','Einzelwert aus abgeschlossenen Sätzen');
   const records=values.flatMap(group=>{
    const record=group.highestRound??group.bestRounds.find(item=>item.order==='highest');
    return record?[{group:group.name,points:record.points,names:record.names}]:[];
@@ -169,17 +221,19 @@
   }else individual.append(node('p','Noch kein Höchstwert übertragen.'));
   if(values.some(group=>group.ranking.length&&!group.highestRound))individual.append(node('p','Für einen vollständigen Vergleich ältere Ergebnisse erneut übertragen.','brezel-house-caption'));
   leaders.append(groupsCard,individual);
+  for(const order of ['highest','lowest']){const card=milestoneCard(values,order,expanded.has(order));if(card)leaders.append(card);}
  }
  function reloadDay(){
   if(root.hidden||resetting||viewDay===day())return;
   clear();load();
  }
  function render(values){
-  values=values.slice().sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true})||String(a.id).localeCompare(String(b.id)));
+  values=values.slice().sort((a,b)=>Number(b.progress?.setsRemaining>0)-Number(a.progress?.setsRemaining>0)||a.name.localeCompare(b.name,'de',{numeric:true})||String(a.id).localeCompare(String(b.id)));
   const snapshot=JSON.stringify(values.map(({updatedAt,...entry})=>entry));
   if(snapshot===renderedSnapshot){reset.disabled=resetting||!values.length;return;}
   renderedSnapshot=snapshot;
   renderLeaders(values);
+  boards.hidden=!values.length;
   groups.replaceChildren(...values.map(groupCard));
   reset.disabled=resetting||!values.length;
   status.textContent=values.length===1?'1 Spielgruppe':values.length?values.length+' Spielgruppen':'Heute noch keine Rangliste übertragen.';

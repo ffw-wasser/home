@@ -22472,6 +22472,30 @@ g.PortalHydrants={schema,route};
      record.names.length>100||!record.names.every(name=>text(name,90)))fail('Ungültiger Einzelwert.');
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
+ function cleanMilestones(entries){
+  if(!Array.isArray(entries)||entries.length>2)fail('Ungültige Brezel-Bestenliste.');
+  const orders=new Set();
+  return entries.map(entry=>{
+   if(!['highest','lowest'].includes(entry?.order)||orders.has(entry.order)||!Array.isArray(entry.hits)||entry.hits.length>100)fail('Ungültige Brezel-Bestenliste.');
+   orders.add(entry.order);
+   const names=new Set();
+   const hits=entry.hits.map(row=>{
+    if(!text(row?.name,90)||!integer(row.count,1,999999))fail('Ungültige Trefferzahl.');
+    const name=row.name.trim(),key=name.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de');
+    if(names.has(key))fail('Ungültige Trefferzahl.');
+    names.add(key);
+    return {name,count:row.count};
+   });
+   const result={order:entry.order,hits};
+   if(entry.bestSet!==undefined){
+    const best=entry.bestSet;
+    if(!Array.isArray(best?.holders)||!best.holders.length||best.holders.length>100||
+       !best.holders.every(row=>text(row?.name,90)&&integer(row.rounds,1,99)&&integer(best.points,-999999*row.rounds,999999*row.rounds)))fail('Ungültiger Satzrekord.');
+    result.bestSet={points:best.points,holders:best.holders.map(row=>({name:row.name.trim(),rounds:row.rounds}))};
+   }
+   return result;
+  });
+ }
  function validate(data){
   if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
@@ -22511,6 +22535,7 @@ g.PortalHydrants={schema,route};
   }
   if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
+  if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones);
   return result;
  }
  const purpose=(source,owner,id)=>'brezel-summary:'+JSON.stringify([source,owner,id]);
@@ -22523,7 +22548,7 @@ g.PortalHydrants={schema,route};
   requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
    .bind(source,owner,storedId,updatedAt,payload).run();
-  return {saved:true,updatedAt};
+  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{})};
  }
  async function list(env,source){
   const day=berlinDay();
@@ -24273,7 +24298,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"9ecf1f2061f52da0e81d61371f8fc3d5b7f9f67c92c0f78c58f16ef8cfcf3c90",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"ed632af0fd362a7c46c3bf85fac63208c4482cbce62afc4a2ea7794b57a66636",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

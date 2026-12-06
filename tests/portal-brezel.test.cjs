@@ -141,3 +141,22 @@ test('Der Spielzettel wird erst nach gespeichertem Endstand der ganzen Partie ge
  assert.deepEqual(ranking(archived),ranking(first));
  assert.equal(history.length,2);
 });
+
+test('300er, 6er und beste Satzsummen verwenden nur die passende Wertung und Tagesdaten',()=>{
+ const group={id:'12345678-9999-4555-8999-123456789012',name:'Tisch 1'},day='2026-12-05',history=[];
+ const high=make({players:[{name:'Anna',scores:[300,300]},{name:'Ben',scores:[6,400]}]});
+ const low=make({order:'lowest',players:[{name:'Anna',scores:[6,6]},{name:'Ben',scores:[0,6],missed:[0]}]});
+ recordResult(history,high,null,group.id,day);
+ recordResult(history,low,null,group.id,day);
+ recordResult(history,make({players:[{name:'Gestern',scores:[300,777]}]}),null,group.id,'2026-12-04');
+ const live=make({order:'lowest',finished:false,players:[{name:'Anna',scores:[8,6]},{name:'Ben',scores:[null,6]}]});
+ const progress={setCount:1,setsRemaining:1};
+ const snapshot=liveSetSnapshot(live);
+ const draft={playerIndex:0,round:0,before:6,missed:false};
+ const result=houseSummary(history,group,day,progress,snapshot,live,draft);
+ assert.deepEqual(result.milestones,[
+  {order:'highest',hits:[{name:'Anna',count:2}],bestSet:{points:600,holders:[{name:'Anna',rounds:2}]}},
+  {order:'lowest',hits:[{name:'Anna',count:4},{name:'Ben',count:2}],bestSet:{points:12,holders:[{name:'Anna',rounds:2}]}}
+ ]);
+ assert.equal(houseSummary(history,group,day,progress,snapshot,live).milestones[1].hits[0].count,3);
+});

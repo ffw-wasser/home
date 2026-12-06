@@ -88,7 +88,7 @@ async function stubBrezel(){
   H2OPortal.api=(path,payload,...rest)=>{
    if(path!=='brezel/publish')return original(path,payload,...rest);
    if(window.rejectBrezelStart)return Promise.resolve({saved:false});
-   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true});
+   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true,milestones:true});
   };
  });
 }
@@ -296,10 +296,13 @@ await ben.click();await digit(6);
 assert.deepEqual(await page.evaluate(()=>brezelCheers),[],'no live message before the score is confirmed');
 await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 await page.waitForFunction(()=>brezelCheers.length===1);
+await page.waitForFunction(()=>brezelPublishes.at(-1)?.milestones?.find(mode=>mode.order==='lowest')?.hits.some(hit=>hit.name==='Ben Muster'&&hit.count===1));
 const [cheer]=await page.evaluate(()=>brezelCheers);assert.deepEqual(Object.keys(cheer).sort(),['day','id','name','order','points']);assert.equal(cheer.name,'Ben Muster');assert.equal(cheer.points,6);assert.equal(cheer.order,'lowest');
 await ben.click();await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 assert.equal(await page.evaluate(()=>brezelCheers.length),1,'same confirmed cell does not send twice');
-await ben.click();await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(1);
+await ben.click();await digit(8);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+await page.waitForFunction(()=>brezelPublishes.at(-1)?.milestones?.find(mode=>mode.order==='lowest')?.hits.length===0);
+await digit(1);
 await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 await digit(7);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(2);
 await keypad.getByRole('button',{name:'Auswerten',exact:true}).click();
@@ -442,7 +445,7 @@ assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/Sa
 await stubBrezel();
 await page.evaluate(()=>{
  const original=H2OPortal.api;window.setTransfers=[];
- H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true});};
+ H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true});};
 });
 await startBrezel();
 assert.equal(await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).isVisible(),false,'the start activates the dashboard without a second click');
