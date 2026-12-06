@@ -312,7 +312,9 @@ await page.evaluate(()=>{
   {id:'water-bottle',name:'Mineralwasser · Flasche · 0,5 l',category:'Getränke',cents:250,active:true},
   {id:'coffee',name:'Kaffee · Tasse',category:'Getränke',cents:200,active:true},
   {id:'water-glass',name:'Mineralwasser · Glas · 0,2 l',category:'Getränke',cents:150,active:true},
-  {id:'cake',name:'Kuchen',category:'Essen',cents:300,active:true}
+  {id:'cake',name:'Kuchen',category:'Essen',cents:300,active:true},
+  {id:'white-set',name:'Gedeck Weissw + Sprudel SET · Flasche · 0,7 l',category:'Getränke Alkohol',cents:1550,active:true},
+  {id:'red-set',name:'Gedeck Rotw + Sprudel SET · Flasche · 0,7 l',category:'Getränke Alkohol',cents:1750,active:true}
  ]};
  document.getElementById('theater-phone-refresh').onclick();
 });
@@ -321,10 +323,12 @@ const pair=page.locator('#theater-phone-items .theater-product-pair'),quick=page
 assert.equal(await pair.count(),1);
 assert.deepEqual(await pair.locator('.theater-product').evaluateAll(nodes=>nodes.map(el=>el.dataset.item)),['water-glass','water-bottle']);
 assert.deepEqual(await pair.locator('.theater-serving-tag').evaluateAll(nodes=>nodes.map(el=>el.dataset.vessel)),['glas','flasche']);
-assert.equal(await pair.locator('.theater-serving-tag svg[aria-hidden=true]').count(),2);
+assert.equal(await pair.locator('[data-vessel=glas] svg[aria-hidden=true]').count(),1);
+assert.equal(await pair.locator('[data-vessel=flasche] svg').count(),0);
 assert.deepEqual(await pair.locator('.theater-serving-volume').allTextContents(),['0,2 l','0,5 l']);
 assert.equal(await quick.locator('[data-vessel=glas] svg').count(),1);
-assert.equal(await quick.locator('[data-vessel=flasche] svg').count(),1);
+assert.equal(await quick.locator('[data-vessel=tasse] svg').count(),1);
+assert.equal(await quick.locator('[data-vessel=flasche] svg').count(),0);
 assert.deepEqual(await quick.locator('.theater-quick-pair .theater-serving-tag').evaluateAll(nodes=>nodes.map(el=>el.dataset.vessel)),['glas','flasche']);
 for(const width of [320,390,768]){
  await page.setViewportSize({width,height:844});
@@ -351,5 +355,20 @@ await page.waitForFunction(()=>document.querySelector('#theater-phone-status').t
 assert.deepEqual(await page.evaluate(()=>lastPhoneLines.map(x=>[x.id,x.quantity]).sort()),[['water-bottle',1],['water-glass',1]]);
 await page.locator('#theater-phone-search').fill('Flasche');
 assert.equal(await pair.count(),0,'a filtered serving stays orderable without an empty paired card');
-assert.equal(await page.locator('#theater-phone-items .theater-product').count(),1);
+assert.equal(await page.locator('#theater-phone-items .theater-product').count(),3);
+await page.locator('#theater-phone-search').fill('');
+const sets=page.locator('#theater-phone-items .theater-product-group').filter({has:page.getByRole('heading',{name:'Getränke Alkohol',exact:true})});
+assert.equal(await sets.locator('.theater-product').count(),2);
+const levels=await sets.locator('.theater-product-add').evaluateAll(cards=>cards.map(el=>{
+ const title=el.querySelector('strong').getBoundingClientRect();
+ const tag=el.querySelector('.theater-product-serving'),badge=tag.getBoundingClientRect(),price=el.querySelector('.theater-product-price').getBoundingClientRect();
+ return {titleHeight:title.height,badgeY:badge.y,priceY:price.y,ink:getComputedStyle(tag).color,fill:getComputedStyle(tag).backgroundColor};
+}));
+assert.ok(Math.abs(levels[0].titleHeight-levels[1].titleHeight)>8,'fixture uses different name wrapping');
+assert.ok(Math.abs(levels[0].badgeY-levels[1].badgeY)<1&&Math.abs(levels[0].priceY-levels[1].priceY)<1,'serving and price align despite name wrapping');
+assert.equal(levels[0].ink,'rgb(255, 255, 255)');
+const alpha=Number(levels[0].fill.split(',').at(-1)?.replace(')',''));
+assert.ok(alpha>0&&alpha<.15,'the bottle fill stays subtle');
+if(process.env.CAPTURE_THEATER_TEXT_PREVIEW)await sets.screenshot({path:process.env.CAPTURE_THEATER_TEXT_PREVIEW,animations:'disabled',style:'.theater-phone-footer,#theater-phone-categories{visibility:hidden!important}'});
+
 assert.deepEqual(errors,[]);console.log('Theater: iPad cards/reservation/statistics/import, phone +/-/retry, responsive layout and no runtime errors passed.');}catch(e){if(process.env.CAPTURE_THEATER_HELP&&reviewPage){fs.mkdirSync(path.join(root,'qa/theater-review'),{recursive:true});await reviewPage.screenshot({path:path.join(root,'qa/theater-review/failure.png'),fullPage:true}).catch(()=>{});}throw e;}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
