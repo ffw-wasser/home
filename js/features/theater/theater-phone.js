@@ -1,7 +1,45 @@
 (function(g){
  'use strict';const M=g.TheaterModel,$=id=>document.getElementById('theater-phone-'+id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};let event=null,counts={},pending=null,busy=false,key='',epoch=0,cancellation=false;let previous=null,usage={},lastOrder=null,refreshTimer=null,catalogLoading=false;
  // Keep each word intact; shrink only names whose longest word exceeds the card.
- let nameFrame=0;
+ let nameFrame=0,categoryFrame=0,visibleCategories=[],currentCategory=null,categoryJump=null,cartOpen=false,shownLastOrder=null;
+ function markCategory(current,follow=false){
+  if(current===currentCategory)return;
+  currentCategory=current;
+  for(const entry of visibleCategories){
+   if(entry===current)entry.tab.setAttribute('aria-current','location');
+   else entry.tab.removeAttribute('aria-current');
+  }
+  if(!current||!follow)return;
+  const nav=$('categories'),bar=nav.getBoundingClientRect(),tab=current.tab.getBoundingClientRect();
+  if(tab.left<bar.left)nav.scrollLeft+=tab.left-bar.left-4;
+  if(tab.right>bar.right)nav.scrollLeft+=tab.right-bar.right+4;
+ }
+ function syncCategory(){
+  if(!visibleCategories.length||document.getElementById('portal-page-theater').hidden)return;
+  const scroller=document.getElementById('deckel-main');
+  if(categoryJump&&Math.abs(categoryJump.top-scroller.scrollTop)<1){markCategory(categoryJump.entry,true);return;}
+  categoryJump=null;
+  const edge=$('categories').getBoundingClientRect().bottom+18;
+  let active=visibleCategories[0];
+  for(const entry of visibleCategories){if(entry.section.getBoundingClientRect().top<=edge)active=entry;else break;}
+  if(scroller.scrollTop>0&&scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop<=2)active=visibleCategories.at(-1);
+  markCategory(active,true);
+ }
+ function scheduleCategory(){
+  if(categoryFrame||!g.requestAnimationFrame)return;
+  categoryFrame=g.requestAnimationFrame(()=>{categoryFrame=0;syncCategory();});
+ }
+ function paintLastOrder(){
+  const last=$('last');
+  if(!last)return;
+  const order=lastOrder?.eventId===event?.id?lastOrder:null;
+  last.hidden=!order;
+  if(shownLastOrder===order)return;
+  shownLastOrder=order;last.open=false;
+  const lines=$('last-lines');lines.replaceChildren();
+  $('last-summary').textContent=order?'Zuletzt '+(order.cancellation?'storniert':'gesendet')+' · '+new Date(order.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' · '+M.money(M.total(order.lines)):'';
+  if(order)for(const p of order.lines)lines.append(node('li',Math.abs(p.quantity)+' × '+p.name));
+ }
  function fitNames(){
   const names=$('items')?.querySelectorAll?.('.theater-product-add strong');if(!names||!g.getComputedStyle)return;
   for(const name of names){
@@ -16,12 +54,12 @@
  function status(text){$('status').textContent=text;}
  function remember(){try{sessionStorage.setItem(key,JSON.stringify({event,counts,pending,cancellation,usage,lastOrder}));}catch{throw Error('Bestellung kann auf diesem Handy nicht zwischengespeichert werden. Bitte Speicherzugriff erlauben.');}}
  function connect(access){const next=access.origin+':'+access.alias+':'+access.revision;if(key==='theater:'+next)return;clear();key='theater:'+next;try{const old=JSON.parse(sessionStorage.getItem(key)||'null');if(old){event=old.event;counts=old.counts||{};pending=old.pending;usage=old.usage||{};lastOrder=old.lastOrder||null;cancellation=old.cancellation===true||Object.values(counts).some(n=>n<0);}}catch{}paint();if(!document.getElementById('portal-page-theater').hidden)load();}
- function clear(){catalogLoading=false;g.clearTimeout?.(refreshTimer);previous=null;usage={};lastOrder=null;epoch++;event=null;counts={};pending=null;busy=false;key='';cancellation=false;if($('search'))$('search').value='';if($('items'))paint();}
+ function clear(){catalogLoading=false;g.clearTimeout?.(refreshTimer);previous=null;usage={};lastOrder=null;cartOpen=false;$('options').open=false;epoch++;event=null;counts={};pending=null;busy=false;key='';cancellation=false;if($('search'))$('search').value='';if($('items'))paint();}
  function selection(){return Object.values(counts).some(n=>n!==0);}
  function summary(){
-  $('title').textContent=event?.title||'Theater';$('confirm').textContent=pending?'Übertragung erneut prüfen':cancellation?'Rückgabe / Storno senden':'Bestellung senden';
+  $('title').textContent=event?.title||'Theater';$('confirm').textContent=pending?'Übertragung erneut prüfen':cancellation?'Storno senden':'Senden';$('confirm').setAttribute('aria-label',pending?'Übertragung erneut prüfen':cancellation?'Storno senden':'Bestellung senden');
   $('confirm').disabled=busy||!event||(!pending&&!selection());$('refresh').disabled=busy||!!pending;
-  $('mode').disabled=busy||!!pending;$('mode').setAttribute('aria-pressed',String(cancellation));$('mode').textContent=cancellation?'Storno an':'Storno';
+  $('mode').disabled=busy||!!pending;$('mode').setAttribute('aria-pressed',String(cancellation));$('mode').textContent=cancellation?'Storno beenden':'Storno';
   $('mode-note').textContent=cancellation?'Storno aktiv: Artikel antippen, um eine Rückgabe vorzumerken. Minus nimmt sie wieder zurück.':'';
   $('mode-note').dataset.state=cancellation?'cancellation':'normal';
   const pieces=Object.values(counts).reduce((sum,q)=>sum+Math.abs(q),0);
@@ -29,17 +67,22 @@
   $('discard').hidden=!pieces||!!pending;$('discard').disabled=busy||!!pending;
   const undo=$('undo');if(undo){undo.hidden=!previous;undo.disabled=busy||!!pending;}
   const section=$('section');if(section)section.dataset.mode=cancellation?'cancellation':'normal';
-  const last=$('last');if(last){last.hidden=!lastOrder||lastOrder.eventId!==event?.id;last.textContent=last.hidden?'':'Zuletzt '+(lastOrder.cancellation?'storniert':'gesendet')+' · '+new Date(lastOrder.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+': '+lastOrder.lines.map(p=>Math.abs(p.quantity)+' × '+p.name).join(', ')+' · '+M.money(M.total(lastOrder.lines));}
+  paintLastOrder();
   paintSelection(pieces);paintQuick();
  }
  function paintSelection(pieces){
-  const details=$('selection'),root=$('selection-items'),count=$('selection-count');
-  if(!details||!root)return;
-  details.hidden=!pieces;
-  if(!pieces){details.open=false;root.replaceChildren();return;}
-  if(count)count.textContent=pieces+' Artikel';
+  const panel=$('selection'),root=$('selection-items'),cart=$('cart');
+  const available=!!pieces||!!previous;
+  if(!available)cartOpen=false;
+  cart.disabled=!available;
+  cart.setAttribute('aria-expanded',String(cartOpen));
+  cart.setAttribute('aria-label',$('total').textContent+(available?(cartOpen?' · Auswahl schließen':' · Auswahl prüfen'):''));
+  panel.hidden=!cartOpen;
+  root.hidden=!pieces;
+  const focused=document.activeElement,focusedId=root.contains?.(focused)?focused.dataset.item:null,focusedDelta=focusedId?focused.dataset.delta:null;
   const chosen=event?.items.filter(p=>counts[p.id])||[];
   root.replaceChildren();
+  let restoreFocus=null;
   for(const p of chosen){
    const q=counts[p.id],row=node('div'),name=node('div'),controls=node('div'),minus=node('button','−'),plus=node('button','+');
    row.className='theater-selection-row';name.className='theater-selection-name';controls.className='theater-selection-controls';
@@ -49,8 +92,11 @@
    plus.setAttribute('aria-label',p.name+': ein weiteres Stück vormerken');
    minus.disabled=busy||!!pending;plus.disabled=busy||!!pending||Math.abs(q)>=99;
    minus.onclick=()=>adjustSelection(p.id,-1);plus.onclick=()=>adjustSelection(p.id,1);
+   minus.dataset.item=plus.dataset.item=p.id;minus.dataset.delta='-1';plus.dataset.delta='1';
+   if(focusedId===p.id)restoreFocus=focusedDelta==='-1'?minus:plus;
    controls.append(minus,node('span',String(Math.abs(q))+' ×'),plus);row.append(name,controls);root.append(row);
   }
+  if(focusedId)(!restoreFocus||restoreFocus.disabled?cart:restoreFocus).focus?.({preventScroll:true});
  }
  function adjustSelection(id,delta){
   if(busy||pending)return;const q=counts[id]||0;
@@ -59,7 +105,7 @@
   if(next)counts[id]=next;else delete counts[id];
   paint();try{remember();}catch(e){status(e.message);}
  }
- function changeMode(){if(busy||pending)return;if(selection()){status('Bitte zuerst die aktuelle Auswahl senden oder mit Minus auf null setzen. Danach kannst du den Modus wechseln.');return;}previous=null;cancellation=!cancellation;paint();try{remember();}catch(e){status(e.message);}}
+ function changeMode(){if(busy||pending)return;$('options').open=false;$('options').querySelector?.('summary')?.focus({preventScroll:true});if(selection()){status('Bitte zuerst die aktuelle Auswahl senden oder mit Minus auf null setzen. Danach kannst du den Modus wechseln.');return;}previous=null;cancellation=!cancellation;paint();try{remember();}catch(e){status(e.message);}}
  function discard(){
   if(busy||pending||!selection())return;
   if(!confirm('Die gesamte noch nicht gesendete Auswahl leeren?'))return;
@@ -125,14 +171,16 @@
   card.animate([{filter:'brightness(1)'},{filter:'brightness(1.25)'},{filter:'brightness(1)'}],{duration:180});
  }
  function paint(){
-  const root=$('items'),nav=$('categories');if(!root)return;root.replaceChildren();nav.replaceChildren();summary();
+  const root=$('items'),nav=$('categories');if(!root)return;root.replaceChildren();nav.replaceChildren();visibleCategories=[];currentCategory=categoryJump=null;nav.hidden=true;summary();
   if(!event)return;const query=String($('search').value||'').trim().toLocaleLowerCase('de');
   const active=event.items.filter(p=>p.active),categories=[...new Set(active.map(p=>M.categoryName(p.category)))];let shown=0;
   for(const [index,category] of categories.entries()){
    const items=active.filter(p=>M.categoryName(p.category)===category&&(!query||(p.name+' '+category).toLocaleLowerCase('de').includes(query)));if(!items.length)continue;shown+=items.length;
    const color=M.categoryColor(category,event.items),section=node('section'),heading=node('h3',category),grid=node('div'),tab=node('button',category);
    section.className='theater-product-group';section.id='theater-product-group-'+index;section.style.setProperty('--category-color',color);grid.className='theater-product-grid';
-   tab.type='button';tab.style.setProperty('--category-color',color);tab.setAttribute('aria-controls',section.id);tab.onclick=()=>section.scrollIntoView({block:'start',behavior:'auto'});nav.append(tab);section.append(heading,grid);
+   tab.type='button';tab.style.setProperty('--category-color',color);tab.setAttribute('aria-controls',section.id);const entry={tab,section};visibleCategories.push(entry);
+   tab.onclick=()=>{section.scrollIntoView({block:'start',behavior:'instant'});categoryJump={entry,top:document.getElementById('deckel-main').scrollTop};markCategory(entry,true);};
+   nav.append(tab);section.append(heading,grid);
    for(const servings of pairServings(items)){
     const row=servings.length===2?node('div'):grid;
     if(row!==grid){row.className='theater-product-pair';grid.append(row);}
@@ -148,7 +196,9 @@
    }root.append(section);
   }
   if(!shown)root.append(node('p',query?'Keine passenden Artikel. Bitte Suche ändern.':'Keine aktiven Artikel vorhanden.'));
-  scheduleNames();
+  nav.hidden=!shown;
+  if(visibleCategories.length)markCategory(visibleCategories[0]);
+  scheduleNames();scheduleCategory();
  }
  async function refreshCatalog(){
   if(busy||pending||catalogLoading){scheduleRefresh();return;}
@@ -166,9 +216,27 @@
  async function load(){if(busy||pending){scheduleRefresh();return;}const generation=epoch;busy=true;$('refresh').hidden=true;paint();status('Preisliste wird geladen …');try{const result=await g.H2OPortal.api('theater/events');if(generation!==epoch)return;const next=result.events[0]||null;if(next?.id!==event?.id){counts={};usage={};lastOrder=null;previous=null;}else if(next&&event&&next.version!==event.version){counts=Object.fromEntries(Object.entries(counts).filter(([id])=>next.items.some(p=>p.id===id&&p.active)));}const changed=event&&next&&event.version!==next.version;previous=null;event=next;remember();status(event?(changed?'Preisliste geändert. Bitte Auswahl und Summe prüfen.':''):'Zurzeit ist keine Theater-Veranstaltung geöffnet.');}catch(e){if(generation===epoch){$('refresh').hidden=false;status(e.message+' Bitte erneut laden.');}}finally{if(generation===epoch){busy=false;paint();scheduleRefresh();}}}
  async function submit(){if(busy||!event)return;const generation=++epoch;catalogLoading=false;if(!pending){const lines=Object.entries(counts).filter(([,q])=>q!==0).map(([id,quantity])=>({id,quantity}));if(!lines.length)return;if(lines.some(p=>p.quantity<0)&&!confirm('Minusmengen als Storno senden?\n'+lines.filter(p=>p.quantity<0).map(p=>p.quantity+' × '+event.items.find(i=>i.id===p.id).name).join('\n')))return;pending={eventId:event.id,version:event.version,requestId:crypto.randomUUID(),lines};try{remember();}catch(e){pending=null;status(e.message);return;}}busy=true;paint();status('Bestellung wird übertragen …');try{const result=await g.H2OPortal.api('theater/order',pending);if(generation!==epoch)return;if(result.ok!==true||result.id!==pending.requestId)throw Error('Übertragung nicht eindeutig bestätigt.');lastOrder={eventId:event.id,at:Date.now(),cancellation,lines:pending.lines.map(line=>({...event.items.find(p=>p.id===line.id),quantity:line.quantity}))};
  for(const p of pending.lines)if(p.quantity>0)usage[p.id]=(usage[p.id]||0)+p.quantity;
- pending=null;counts={};previous=null;cancellation=false;$('search').value='';
+ pending=null;counts={};previous=null;cartOpen=false;cancellation=false;$('search').value='';
  try{remember();}catch(e){status('✓ Bestellung gespeichert · für die Kasse bereit. '+e.message);return;}
  status('✓ '+(lastOrder.cancellation?'Storno gespeichert':'Bestellung gespeichert')+' · für die Kasse bereit.');$('section')?.scrollIntoView({block:'start',behavior:'instant'});}catch(e){if(generation===epoch){$('refresh').hidden=!!pending;if([400,401,403,409].includes(e.status)){pending=null;$('refresh').hidden=false;try{remember();}catch{}}status(e.message+(pending?' Bitte „Übertragung erneut prüfen“ wählen.':' Bitte erneut laden.'));}}finally{if(generation===epoch){busy=false;paint();scheduleRefresh();}}}
- function init(){if(g.ResizeObserver){new g.ResizeObserver(entries=>{document.documentElement.style.setProperty('--theater-footer-space',Math.ceil(entries[0].target.getBoundingClientRect().height+24)+'px');}).observe(document.querySelector('.theater-phone-footer'));let lastWidth=-1;new g.ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width!==lastWidth){lastWidth=width;scheduleNames();}}).observe($('items'));}else g.addEventListener('resize',scheduleNames);document.fonts?.ready?.then(scheduleNames);if($('undo'))$('undo').onclick=undoTap;$('discard').onclick=discard;$('search').oninput=paint;$('mode').onclick=changeMode;$('refresh').onclick=()=>load();$('confirm').onclick=submit;$('open').onclick=()=>g.DeckelMobile.jump('theater-phone-section');$('close').onclick=()=>g.DeckelMobile.jump('deckel-more');g.addEventListener('portal-pagechange',e=>{if(e.detail.page==='theater-phone-section'){if(pending){paint();status('Eine Übertragung ist noch unbestätigt. Bitte erneut prüfen.');}else load();}else g.clearTimeout?.(refreshTimer);});document.addEventListener?.('visibilitychange',()=>{if(document.hidden)g.clearTimeout?.(refreshTimer);else if(!document.getElementById('portal-page-theater').hidden)load();});g.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue='';}});}
+ function init(){
+  const scroller=document.getElementById('deckel-main'),options=$('options'),footer=$('footer');
+  scroller.addEventListener?.('scroll',scheduleCategory,{passive:true});
+  g.addEventListener('resize',()=>{categoryJump=null;scheduleCategory();},{passive:true});
+  $('cart').onclick=()=>{if(!$('cart').disabled){cartOpen=!cartOpen;paintSelection(Object.values(counts).reduce((sum,q)=>sum+Math.abs(q),0));}};
+  document.addEventListener?.('click',e=>{if(options.open&&!options.contains(e.target))options.open=false;});
+  $('section').addEventListener?.('keydown',e=>{
+   if(e.key!=='Escape')return;
+   if(options.open){options.open=false;options.querySelector('summary').focus();e.preventDefault();}
+   else if(cartOpen){$('cart').click();$('cart').focus();e.preventDefault();}
+  });
+  if(g.ResizeObserver){
+   const observer=new g.ResizeObserver(()=>{
+    document.documentElement.style.setProperty('--theater-footer-space',Math.ceil(footer.getBoundingClientRect().height+24)+'px');
+    $('section').style.setProperty('--theater-header-height',Math.ceil($('header').getBoundingClientRect().height)+'px');
+    $('section').style.setProperty('--theater-category-height',Math.ceil($('categories').getBoundingClientRect().height)+'px');
+    scheduleCategory();
+   });
+   for(const el of [footer,$('header'),$('categories')])observer.observe(el);let lastWidth=-1;new g.ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width!==lastWidth){lastWidth=width;scheduleNames();}}).observe($('items'));}else g.addEventListener('resize',scheduleNames);document.fonts?.ready?.then(scheduleNames);if($('undo'))$('undo').onclick=undoTap;$('discard').onclick=discard;$('search').oninput=paint;$('mode').onclick=changeMode;$('refresh').onclick=()=>load();$('confirm').onclick=submit;$('open').onclick=()=>g.DeckelMobile.jump('theater-phone-section');$('close').onclick=()=>g.DeckelMobile.jump('deckel-more');g.addEventListener('portal-pagechange',e=>{if(e.detail.page==='theater-phone-section'){if(pending){paint();status('Eine Übertragung ist noch unbestätigt. Bitte erneut prüfen.');}else load();}else{g.clearTimeout?.(refreshTimer);options.open=false;cartOpen=false;}});document.addEventListener?.('visibilitychange',()=>{if(document.hidden)g.clearTimeout?.(refreshTimer);else if(!document.getElementById('portal-page-theater').hidden)load();});g.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue='';}});}
  g.TheaterPhone={connect,clear,beforeLeave:()=>confirm('Bestellansicht wirklich schließen? Deine aktuelle Auswahl und eine ausstehende Übertragung bleiben erhalten.'),hasUnsaved:()=>!!pending||Object.values(counts).some(n=>n!==0)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);
