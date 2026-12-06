@@ -1096,11 +1096,6 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #more-brezel .brezel-storage-note { margin: .75rem 0 .45rem; }
 
 #more-brezel .brezel-order-label { display: block; font-weight: 700; margin-bottom: .2rem; }
-#more-brezel #brezel-set-order-details { margin-top: .65rem; }
-#more-brezel :is(#brezel-set-order-details, #brezel-set-order-review) > summary { cursor: pointer; padding: .4rem 0; }
-#more-brezel #brezel-set-order-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem; }
-#more-brezel #brezel-set-order-fields label { min-width: 0; }
-#more-brezel #brezel-set-order-fields select { width: 100%; }
 #brezel-progress { margin-top: .15rem; }
 
 
@@ -1440,18 +1435,14 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #more-brezel #brezel-progress { margin: 0; }
 }
 
-#more-brezel #brezel-history > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 750; }
+#more-brezel #brezel-history > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
+#more-brezel #brezel-history:not([open]) { margin-block: 0; padding: 0 .45rem; background: transparent; color: #f0fff8; border: 0; box-shadow: none; }
+#more-brezel #brezel-history:not([open]) > summary { width: fit-content; max-width: 100%; color: inherit; text-decoration: underline; font-size: .9em; }
+#more-brezel #brezel-history:not([open]) > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #more-brezel #brezel-history-content :is(h3,p) { margin: .45rem 0; overflow-wrap: anywhere; }
 #more-brezel #brezel-history-content > details { padding: .3rem .5rem; border: 1px solid #d5dad8; border-radius: .45rem; margin-bottom: .35rem; }
 #more-brezel #brezel-history-content > details > summary { cursor: pointer; min-height: 44px; align-content: center; }
-#more-brezel .brezel-overall-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; overflow-wrap: anywhere; }
 #more-brezel #brezel-reset { min-height: 44px; color: #842735; margin-top: .55rem; }
-#more-brezel .brezel-win-badge { font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#more-brezel .brezel-records { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .45rem; }
-#more-brezel .brezel-single-record { border: 1px solid #d5dad8; border-radius: .45rem; padding: .4rem .55rem; background: #f7f5ed; }
-#more-brezel .brezel-single-record :is(h4,p,ul) { margin: .25rem 0; overflow-wrap: anywhere; }
-#more-brezel .brezel-single-record :is(h4,p) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .5rem; }
-#more-brezel .brezel-single-record li > span { display: block; font-size: .86em; color: #465761; }
 #more-brezel #brezel-reset-dialog {
   box-sizing: border-box; width: min(28rem, calc(100% - 24px));
   max-height: min(90dvh, 36rem); overflow: auto; padding: 1rem;
@@ -1531,18 +1522,16 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 }
 
 /* Score cards: one player or one finished party per tile. */
-#more-brezel :is(#brezel-ranking,.brezel-overall-tiles) {
+#more-brezel #brezel-ranking {
   display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr));
   align-items: start; gap: .65rem; list-style: none; padding: 0; margin: .55rem 0;
 }
 #more-brezel #brezel-ranking > li,
-#more-brezel .brezel-overall-tiles > li,
 #more-brezel #brezel-history-content > .brezel-party-tile {
   min-width: 0; padding: .6rem .7rem; border: 1px solid #cbd6db; border-radius: .75rem;
   background: #fffefa; box-shadow: 0 2px 0 #e4e6df;
 }
-#more-brezel #brezel-ranking > .brezel-first-place,
-#more-brezel .brezel-overall-tiles > .brezel-first-place { background: #fff4d9; border-color: #dfc384; }
+#more-brezel #brezel-ranking > .brezel-first-place { background: #fff4d9; border-color: #dfc384; }
 #more-brezel #brezel-ranking > li { padding: 0; }
 #more-brezel #brezel-ranking summary {
   display: grid; gap: .15rem; min-block-size: 44px; padding: .5rem .65rem;
@@ -1585,14 +1574,14 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #more-brezel #brezel-paper-overview tbody .brezel-plan-current th:first-child {
   background: #dbeaf3; color: #284c65;
 }
-#more-brezel #brezel-ranking > li:not(.brezel-first-place),
-#more-brezel .brezel-overall-tiles > li:not(.brezel-first-place) { background: #f2f7fa; }
+#more-brezel #brezel-ranking > li:not(.brezel-first-place) { background: #f2f7fa; }
 #more-brezel #brezel-history-content > .brezel-party-tile { background: #eef6ee; border-color: #bbd2c3; }
 #more-brezel .brezel-party-heading { color: #24543d; }
-#more-brezel .brezel-records .brezel-single-record { background: #edf3fa; border-color: #bdcfe0; }
 
 #brezel-group-field + p { margin: 0 0 .4rem; }
 #more-brezel #brezel-next-set-actions[hidden] { display: none; }
+#more-brezel #brezel-next-set-actions { margin-block-start: .7rem; border-top: 1px solid #cbd6db; padding-block-start: .65rem; }
+#more-brezel #brezel-next-set-title { margin: 0 0 .45rem; }
 #more-brezel .brezel-transfer-status:empty { display: none; }
 
 #more-brezel .brezel-valuation > [hidden]{display:none}
