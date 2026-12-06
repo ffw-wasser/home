@@ -66,13 +66,58 @@
   previous=null;counts={};status('Auswahl geleert.');paint();try{remember();}catch(e){status(e.message);}
  }
  function undoTap(){if(busy||pending||!previous)return;counts=previous;previous=null;paint();try{remember();}catch(e){status(e.message);}}
+ const vesselPaths={
+  Glas:'M4 3h16l-2.5 17h-11L4 3Zm2 7h12',
+  Flasche:'M9 3h6m-5 0v5l-3 4v7a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7l-3-4V3m-7 11h10',
+  Tasse:'M4 6h12v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6Zm12 2h2a2 2 0 0 1 0 4h-2M3 21h16'
+ };
+ function servingTag({container,size},product=false){
+  const tag=node('span');tag.className=product?'theater-serving-tag theater-product-serving':'theater-serving-tag';
+  const d=vesselPaths[container];
+  if(d){
+   tag.dataset.vessel=container.toLowerCase();
+   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+   path.setAttribute('d',d);svg.append(path);tag.append(svg);
+  }
+  tag.append(node('span',container||'Gefäß offen'));
+  if(size){const volume=node('span',size);volume.className='theater-serving-volume';tag.append(volume);}
+  return tag;
+ }
+ function pairServings(items){
+  const articleKey=p=>p.article.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('de');
+  const shown=items.map(item=>({item,presentation:M.itemPresentation(item)})),used=new Set();
+  return shown.flatMap((entry,index)=>{
+   if(used.has(index))return [];
+   used.add(index);
+   const p=entry.presentation,opposite=p.container==='Glas'?'Flasche':p.container==='Flasche'?'Glas':'';
+   const partner=opposite?shown.findIndex((other,j)=>!used.has(j)&&other.presentation.container===opposite&&M.categoryName(other.item.category)===M.categoryName(entry.item.category)&&articleKey(other.presentation)===articleKey(p)):-1;
+   if(partner<0)return [[entry]];
+   used.add(partner);
+   return [p.container==='Glas'?[entry,shown[partner]]:[shown[partner],entry]];
+  });
+ }
  function paintQuick(){
   const root=$('quick');if(!root)return;root.replaceChildren();
   const active=(event?.items||[]).filter(p=>p.active),query=String($('search').value||'').trim();root.hidden=!active.length||!!query;if(root.hidden)return;
   root.append(node('h3','Schnellzugriff'),node('p',Object.keys(usage).length?'Häufig bestellt · diese Sitzung':'Erste Artikel · passt sich deinen Bestellungen an'));
   const list=node('div');list.className='theater-quick-buttons';
   const popular=active.slice().sort((a,b)=>(usage[b.id]||0)-(usage[a.id]||0)).slice(0,4);
-  for(const p of popular){const b=node('button',p.name+' · '+M.money(p.cents)+(counts[p.id]?' · '+Math.abs(counts[p.id])+' ×':''));b.type='button';b.disabled=busy||!!pending||Math.abs(counts[p.id]||0)>=99;b.onclick=()=>{if(busy||pending||Math.abs(counts[p.id]||0)>=99)return;previous={...counts};counts[p.id]=(counts[p.id]||0)+(cancellation?-1:1);paint();try{remember();}catch(e){status(e.message);}};list.append(b);}root.append(list);
+  for(const servings of pairServings(popular)){
+   const row=servings.length===2?node('div'):list;
+   if(row!==list){row.className='theater-quick-pair';list.append(row);}
+   for(const {item:p,presentation} of servings){
+    const b=node('button'),amount=counts[p.id]?' · '+Math.abs(counts[p.id])+' ×':'';
+    b.type='button';b.disabled=busy||!!pending||Math.abs(counts[p.id]||0)>=99;
+    if(presentation.container){
+     const article=node('strong',presentation.article),detail=node('span'),price=node('span',M.money(p.cents)+amount);
+     article.className='theater-quick-article';detail.className='theater-quick-detail';
+     detail.append(servingTag(presentation),price);b.append(article,detail);
+    }else b.textContent=p.name+' · '+M.money(p.cents)+amount;
+    b.setAttribute('aria-label',p.name+' · '+M.money(p.cents)+amount);
+    b.onclick=()=>{if(busy||pending||Math.abs(counts[p.id]||0)>=99)return;previous={...counts};counts[p.id]=(counts[p.id]||0)+(cancellation?-1:1);paint();try{remember();}catch(e){status(e.message);}};row.append(b);
+   }
+  }root.append(list);
  }
  function scheduleRefresh(){g.clearTimeout?.(refreshTimer);if(g.setTimeout&&!document.hidden&&!document.getElementById('portal-page-theater').hidden)refreshTimer=g.setTimeout(refreshCatalog,15000);}
  function tapFeedback(card){
@@ -89,15 +134,18 @@
    const color=M.categoryColor(category,event.items),section=node('section'),heading=node('h3',category),grid=node('div'),tab=node('button',category);
    section.className='theater-product-group';section.id='theater-product-group-'+index;section.style.setProperty('--category-color',color);grid.className='theater-product-grid';
    tab.type='button';tab.style.setProperty('--category-color',color);tab.setAttribute('aria-controls',section.id);tab.onclick=()=>section.scrollIntoView({block:'start',behavior:'auto'});nav.append(tab);section.append(heading,grid);
-   for(const p of items){
-    const card=node('div'),add=node('button'),minus=node('button','−'),quantity=node('span'),price=node('span',M.money(p.cents)),name=node('strong');
-    const presentation=M.itemPresentation(p);
-    for(const word of presentation.article.trim().split(/\s+/)){const part=node('span',word);part.className='theater-product-word';name.append(part);}
-    card.className='theater-product';card.dataset.item=p.id;add.type=minus.type='button';add.className='theater-product-add';minus.className='theater-product-minus';price.className='theater-product-price';quantity.className='theater-product-quantity';quantity.setAttribute('aria-live','polite');
-    add.append(name,price,quantity);if(!presentation.food){const details=node('span',[presentation.container||'Gefäß offen',presentation.size||'Größe offen'].join(' · '));details.className='theater-product-serving';add.insertBefore(details,price);}card.append(add,minus);grid.append(card);
-    const update=()=>{const q=counts[p.id]||0;card.dataset.state=q<0?'cancellation':q>0?'selected':'empty';quantity.textContent=q<0?'Storno: '+Math.abs(q):q+' ×';quantity.hidden=q===0;minus.hidden=q===0;minus.disabled=busy||!!pending||q===0;add.disabled=busy||!!pending||Math.abs(q)>=99;add.setAttribute('aria-label',p.name+', '+M.money(p.cents)+(cancellation?', ein Stück stornieren':', ein Stück hinzufügen'));minus.setAttribute('aria-label',p.name+': ein vorgemerktes Stück zurücknehmen');};
-    const change=remove=>{if(busy||pending)return;const q=counts[p.id]||0,direction=q?Math.sign(q):(cancellation?-1:1);previous={...counts};counts[p.id]=remove?q-Math.sign(q):Math.max(-99,Math.min(99,q+direction));if(!counts[p.id])delete counts[p.id];update();summary();tapFeedback(card);try{remember();}catch(e){status(e.message);}};
-    add.onclick=()=>change(false);minus.onclick=()=>change(true);update();
+   for(const servings of pairServings(items)){
+    const row=servings.length===2?node('div'):grid;
+    if(row!==grid){row.className='theater-product-pair';grid.append(row);}
+    for(const {item:p,presentation} of servings){
+     const card=node('div'),add=node('button'),minus=node('button','−'),quantity=node('span'),price=node('span',M.money(p.cents)),name=node('strong');
+     for(const word of presentation.article.trim().split(/\s+/)){const part=node('span',word);part.className='theater-product-word';name.append(part);}
+     card.className='theater-product';card.dataset.item=p.id;add.type=minus.type='button';add.className='theater-product-add';minus.className='theater-product-minus';price.className='theater-product-price';quantity.className='theater-product-quantity';quantity.setAttribute('aria-live','polite');
+     add.append(name,price,quantity);if(!presentation.food)add.insertBefore(servingTag(presentation,true),price);card.append(add,minus);row.append(card);
+     const update=()=>{const q=counts[p.id]||0;card.dataset.state=q<0?'cancellation':q>0?'selected':'empty';quantity.textContent=q<0?'Storno: '+Math.abs(q):q+' ×';quantity.hidden=q===0;minus.hidden=q===0;minus.disabled=busy||!!pending||q===0;add.disabled=busy||!!pending||Math.abs(q)>=99;add.setAttribute('aria-label',p.name+', '+M.money(p.cents)+(cancellation?', ein Stück stornieren':', ein Stück hinzufügen'));minus.setAttribute('aria-label',p.name+': ein vorgemerktes Stück zurücknehmen');};
+     const change=remove=>{if(busy||pending)return;const q=counts[p.id]||0,direction=q?Math.sign(q):(cancellation?-1:1);previous={...counts};counts[p.id]=remove?q-Math.sign(q):Math.max(-99,Math.min(99,q+direction));if(!counts[p.id])delete counts[p.id];update();summary();tapFeedback(card);try{remember();}catch(e){status(e.message);}};
+     add.onclick=()=>change(false);minus.onclick=()=>change(true);update();
+    }
    }root.append(section);
   }
   if(!shown)root.append(node('p',query?'Keine passenden Artikel. Bitte Suche ändern.':'Keine aktiven Artikel vorhanden.'));

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function fixture(events=[],handler=null){
  const nodes=new Map();class Node{constructor(){this.children=[];this.dataset={};this.hidden=false;this.value='';this.attrs={};this.style={setProperty(){}};}replaceChildren(...n){this.children=n;}append(...n){this.children.push(...n);}insertBefore(n,b){this.children.splice(this.children.indexOf(b),0,n);}setAttribute(k,v){this.attrs[k]=v;}scrollIntoView(){this.scrolled=true;}}
  const get=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
- const timers=new Map();let timerId=0;const c=vm.createContext({setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),document:{readyState:'complete',getElementById:get,createElement:()=>new Node()},addEventListener(){},sessionStorage:{setItem(){},getItem(){return null;}},H2OPortal:{api:async(path,data)=>handler?handler(path,data):({events})},crypto:require('node:crypto').webcrypto,Intl,confirm:()=>true});
+ const timers=new Map();let timerId=0;const c=vm.createContext({setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),document:{readyState:'complete',getElementById:get,createElement:()=>new Node(),createElementNS:()=>new Node()},addEventListener(){},sessionStorage:{setItem(){},getItem(){return null;}},H2OPortal:{api:async(path,data)=>handler?handler(path,data):({events})},crypto:require('node:crypto').webcrypto,Intl,confirm:()=>true});
  vm.runInContext(fs.readFileSync('js/features/theater/theater-model.js','utf8'),c);
  vm.runInContext(fs.readFileSync('js/features/theater/theater-phone.js','utf8'),c);
  return {get,load:()=>get('theater-phone-refresh').onclick(),tick:async()=>{const callbacks=[...timers.values()];timers.clear();for(const fn of callbacks)await fn();}};
@@ -45,7 +45,7 @@ test('Unbestätigte Bestellung kann auch durch direkten Aufruf nicht geleert wer
  assert.equal(f.get('theater-phone-discard').hidden,true);f.get('theater-phone-discard').onclick();assert.equal(f.get('theater-phone-total').textContent,'1 Artikel · 1,50 €');assert.equal(f.get('theater-phone-confirm').textContent,'Übertragung erneut prüfen');
 });
 
-test('Getränkekarte trennt Artikel, Gefäß und Größe; Essen hat keine Gebindezeile',async()=>{const f=fixture([{...catalog,items:[{...catalog.items[0],name:'Testwasser · Flasche · 0,5 l'},catalog.items[1]]}]);await f.load();const drink=card(f).children[0];assert.equal(drink.children[0].children[0].textContent,'Testwasser');assert.equal(drink.children[1].textContent,'Flasche · 0,5 l');const food=f.get('theater-phone-items').children[1].children[1].children[0].children[0];assert.equal(food.children.length,3);});
+test('Getränkekarte trennt Artikel, Gefäß und Größe; Essen hat keine Gebindezeile',async()=>{const f=fixture([{...catalog,items:[{...catalog.items[0],name:'Testwasser · Flasche · 0,5 l'},catalog.items[1]]}]);await f.load();const drink=card(f).children[0];assert.equal(drink.children[0].children[0].textContent,'Testwasser');assert.equal(drink.children[1].dataset.vessel,'flasche');assert.deepEqual(drink.children[1].children.slice(1).map(el=>el.textContent),['Flasche','0,5 l']);const food=f.get('theater-phone-items').children[1].children[1].children[0].children[0];assert.equal(food.children.length,3);});
 
 test('Mobile Bestellübersicht korrigiert die Mengen vor dem Absenden',async()=>{
  const f=fixture([catalog]);await f.load();
