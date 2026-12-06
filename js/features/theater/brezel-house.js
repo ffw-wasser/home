@@ -12,14 +12,108 @@
  const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),cheerPoints=$('brezel-house-celebration-points'),sparks=celebration.querySelector('.brezel-house-fireworks');
  const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const leaderBanner=$('brezel-house-lead'),leaderText=$('brezel-house-lead-text');
+ const projector=$('brezel-projector-tiles'),projectorLead=$('brezel-projector-lead'),projectorToggle=$('brezel-projector-toggle');
+ const salvos=[{at:0,level:.72},{at:.29,level:.58},{at:.66,level:1}];
+ const soundToggle=$('brezel-firework-sound'),Audio=g.AudioContext||g.webkitAudioContext;
+ let soundContext=null,soundBuffer=null,soundSource=null,soundEnabled=false,soundPending=false;
+ function stopSound(){
+  if(!soundSource)return;
+  const source=soundSource;soundSource=null;
+  try{source.stop();}catch{}
+ }
+ function renderSoundToggle(){
+  soundToggle.setAttribute('aria-pressed',String(soundEnabled));
+  soundToggle.firstElementChild.textContent=soundEnabled?'🔊':'🔇';
+  soundToggle.title=soundEnabled?'Feuerwerkston ausschalten':'Feuerwerkston einschalten und kurz testen';
+ }
+ function fireworkBuffer(context){
+  const rate=context.sampleRate,duration=1.6;
+  const buffer=context.createBuffer(1,Math.floor(rate*duration),rate),samples=buffer.getChannelData(0);
+  const wet=new Float32Array(samples.length);
+  const pops=[[.122,.17],[.154,.12],[.171,.15],[.237,.15],[.254,.13],[.274,.095],[.363,.11],[.384,.088],[.415,.12],[.487,.11],[.516,.08],[.553,.065],[.736,.19],[.779,.16],[.802,.17],[.853,.127],[.875,.1],[.899,.085],[.945,.106],[.973,.075],[1.022,.066],[1.067,.048],[1.145,.045],[1.219,.027],[1.288,.018]];
+  const reflections=[[.037,.23],[.082,-.15],[.139,.11],[.211,.074],[.293,-.042]].map(([time,gain])=>[Math.round(time*rate),gain]);
+  const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate);
+  const slow=filter(105),fast=filter(1150),air=filter(4700),damp=filter(850);
+  let seed=8129,bass=0,body=0,edge=0,blur=0,peak=0;
+  // A noise impulse and irregular secondary reports, not a pitched or musical tone.
+  for(let i=0;i<samples.length;i++){
+   const t=i/rate;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/2147483648-1;
+   bass+=slow*(noise-bass);body+=fast*(noise-body);edge+=air*(noise-edge);
+   let report=0;
+   for(const {at,level} of salvos){
+    const age=t-at;
+    if(age<0||age>.7)continue;
+    const snap=.63*(edge-body)*Math.exp(-age*142);
+    const pressure=.91*body*Math.exp(-age*52)+2.05*bass*Math.exp(-age*16);
+    const rush=.10*(body-bass)*Math.exp(-age*6.8);
+    report+=level*(snap+pressure+rush)*Math.min(1,age/.0018);
+   }
+   let sparks=0;
+   for(const [time,level] of pops){
+    const age=t-time;
+    if(age>=0&&age<.045)sparks+=level*Math.min(1,age/.0009)*Math.exp(-age*185);
+   }
+   const grain=(edge-.74*body)*sparks;
+   const dry=report+grain;
+   blur+=damp*(dry-blur);
+   wet[i]=blur;
+   let mixed=dry;
+   for(const [offset,gain] of reflections)if(i>=offset)mixed+=wet[i-offset]*gain;
+   samples[i]=mixed*Math.min(1,(duration-t)/.10);
+   peak=Math.max(peak,Math.abs(samples[i]));
+  }
+  if(peak)for(let i=0;i<samples.length;i++)samples[i]*=.38/peak;
+  return buffer;
+ }
+ function playSound(){
+  if(!soundEnabled||soundContext?.state!=='running'||root.hidden||document.hidden||!root.classList.contains('brezel-projected'))return;
+  try{
+   stopSound();
+   const source=soundContext.createBufferSource();
+   source.buffer=soundBuffer;
+   source.connect(soundContext.destination);
+   source.onended=()=>{source.disconnect();if(soundSource===source)soundSource=null;};
+   soundSource=source;source.start();
+  }catch{stopSound();}
+ }
+ if(!Audio)soundToggle.hidden=true;
+ soundToggle.addEventListener('click',async()=>{
+  if(soundPending||!Audio||root.hidden)return;
+  if(soundEnabled){soundEnabled=false;stopSound();renderSoundToggle();return;}
+  soundPending=true;
+  try{
+   soundContext ||= new Audio();
+   if(soundContext.state!=='running')await soundContext.resume();
+   if(soundContext.state!=='running'||root.hidden||!root.classList.contains('brezel-projected'))return;
+   soundBuffer ||= fireworkBuffer(soundContext);
+   soundEnabled=true;renderSoundToggle();
+   if(celebration.hidden)playSound(); // A short speaker check on the enabling tap.
+  }catch{/* The silent view remains available if playback is not permitted. */}
+  finally{soundPending=false;}
+ });
+ const wide=g.matchMedia('(min-width:1000px) and (min-height:540px) and (min-aspect-ratio: 8/5)');
+ let projectorChoice=null;
+ function syncProjector(){
+  const active=wide.matches&&projectorChoice!==false;
+  root.classList.toggle('brezel-projected',active);
+  if(!active)stopSound();
+  projectorToggle.setAttribute('aria-pressed',String(active));
+  projectorToggle.textContent=active?'Details':'Leinwand';
+ }
+ projectorToggle.addEventListener('click',()=>{projectorChoice=!root.classList.contains('brezel-projected');syncProjector();});
+ wide.addEventListener('change',syncProjector);
+ syncProjector();
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
  const day=()=>dayFormat.format(Date.now());
+ const groupTone=entry=>String(Array.from(String(entry.id??entry.name)).reduce((color,char)=>(color*31+char.codePointAt(0))%4,0));
  const queue=[];
  let resetting=false,loadedSource=null,viewDay=null,renderedSnapshot=null;
  let generation=0,watchEpoch=0,watching=false,pollTimer,showTimer;
  function stopCelebrations(){
-  watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);
+  watchEpoch++;watching=false;clearTimeout(pollTimer);clearTimeout(showTimer);stopSound();
   queue.length=0;celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();
  }
  function showCelebration(){
@@ -27,15 +121,17 @@
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
   cheerName.textContent=event.name;cheerPoints.textContent=event.points+' Punkte!';sparks.replaceChildren();
-  for(let i=0;i<24;i++){
-   const spark=node('i');
-   spark.style.setProperty('--angle',i*137.5+'deg');
-   spark.style.setProperty('--radius',(70+(i*37)%120)+'px');
-   spark.style.setProperty('--offset',(i%5)*100+'ms');
+  for(let i=0;i<36;i++){
+   const spark=node('i'),burst=Math.floor(i/12),ray=i%12;
+   spark.dataset.burst=String(burst);
+   spark.style.setProperty('--angle',(ray*30+burst*11)+'deg');
+   spark.style.setProperty('--radius','min('+((ray%3+4)*3)+'vmin,'+(95+(ray%3)*37)+'px)');
+   spark.style.setProperty('--offset',Math.round(salvos[burst].at*1000)+'ms');
    sparks.append(spark);
   }
   celebration.hidden=false;
-  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},3600);
+  playSound();
+  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},2800);
  }
  function startCelebrations(connection){
   if(watching)return;
@@ -68,22 +164,20 @@
   };
   poll();
  }
- function clear(){renderedSnapshot=null;generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaderBanner.hidden=true;leaderText.textContent='';boards.hidden=dayBoards.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
+ function clear(){renderedSnapshot=null;generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();projector.replaceChildren();projectorLead.hidden=true;leaderBanner.hidden=true;leaderText.textContent='';boards.hidden=dayBoards.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
  function groupCard(entry,index,inLead){
   const card=node('article',undefined,'brezel-house-card');
-  const tone=Array.from(String(entry.id??entry.name)).reduce((color,char)=>(color*31+char.codePointAt(0))%4,0);
-  card.dataset.tone=String(tone);
+  card.dataset.tone=groupTone(entry);
   const title=node('h4',entry.name);
   title.id='brezel-house-group-'+(index+1);
   card.setAttribute('aria-labelledby',title.id);
   const titleBar=node('header',undefined,'brezel-house-card-title');
-  const nameLine=node('div',undefined,'brezel-house-group-name');
-  nameLine.append(title);
-  if(inLead)nameLine.append(node('span','Spitzenreiter','brezel-house-lead-badge'));
-  titleBar.append(nameLine);
+  const meta=node('div',undefined,'brezel-house-card-meta');
+  if(inLead)meta.append(node('span','Spitzenreiter','brezel-house-lead-badge'));
+  titleBar.append(title,meta);
   const remaining=entry.progress?.setsRemaining;
-  if(Number.isInteger(remaining))titleBar.append(node('span',entry.progress.cancelled?'Partie vorzeitig beendet':remaining===0?'Partie beendet':remaining===1?'Noch 1 Satz zu spielen':'Noch '+remaining+' Sätze zu spielen','brezel-house-set-progress'));
-  else titleBar.append(node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
+  if(Number.isInteger(remaining))meta.append(node('span',entry.progress.cancelled?'Partie vorzeitig beendet':remaining===0?'Partie beendet':remaining===1?'Noch 1 Satz zu spielen':'Noch '+remaining+' Sätze zu spielen','brezel-house-set-progress'));
+  else meta.append(node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
   if(remaining===0)card.classList.add('brezel-house-closed');
   card.append(titleBar);
   if(entry.liveSet){
@@ -227,6 +321,90 @@
   leaders.append(groupsCard,individual);
   for(const order of ['highest','lowest']){const card=milestoneCard(values,order,expanded.has(order));if(card)leaders.append(card);}
  }
+ // The fixed projection shares the same authorized snapshot and rankings as the detail view.
+ const de=new Intl.NumberFormat('de-DE');
+ function projectorTile(title,cls){
+  const card=node('article',undefined,'brezel-projector-tile '+cls),head=node('header');
+  head.append(node('h3',title));card.append(head);
+  return {card,head};
+ }
+ function projectorNote(parent,text,cls='brezel-projector-note'){parent.append(node('p',text,cls));}
+ function projectorGroup(entry,rankedTotal,leading){
+  const {card,head}=projectorTile(entry.name,'brezel-house-card');
+  card.dataset.tone=groupTone(entry);
+  const title=head.firstElementChild;
+  title.title=entry.name;
+  if(entry.name.length>36)title.className='brezel-projector-long';
+  const progress=entry.progress,current=entry.liveSet;
+  const stage=progress?.cancelled?'Vorzeitig beendet':progress?.setsRemaining===0?'Partie beendet':Number.isInteger(progress?.setsRemaining)?(current?'Satz '+current.setIndex+'/'+progress.setCount+' · ':'')+'Noch '+progress.setsRemaining+(progress.setsRemaining===1?' Satz':' Sätze'):'';
+  const subtitle=[leading?'🏆 Spitzenreiter':'',stage,current?(current.order==='lowest'?'Tief':'Hoch'):''].filter(Boolean).join(' · ');
+  projectorNote(head,[rankedTotal+' 🥨',subtitle].filter(Boolean).join(' · '));
+  const table=node('table',undefined,'brezel-projector-table');
+  table.setAttribute('aria-label','Spielstand '+entry.name);
+  const labels=['Rang / Name','🥨',...(current?['Live']:[])];
+  const header=table.createTHead().insertRow();
+  for(const label of labels){const cell=node('th',label);cell.scope='col';if(label==='🥨')cell.setAttribute('aria-label','Brezeln');header.append(cell);}
+  const rows=entry.ranking.map(x=>({...x})),liveRows=current?.rows??[];
+  // A displayed name can occur twice; consume the matched live row once.
+  const key=x=>x.name;
+  const byName=new Map();
+  for(const row of liveRows){const name=key(row);if(!byName.has(name))byName.set(name,[]);byName.get(name).push(row);}
+  for(const row of rows)row.live=byName.get(key(row))?.shift();
+  for(const players of byName.values())for(const row of players)rows.push({name:row.name,live:row});
+  const list=table.createTBody(),limit=8;
+  for(const player of rows.slice(0,limit)){
+   const row=list.insertRow(),name=node('th',(player.place?player.place+'. ':'')+player.name);
+   name.title=player.name;name.scope='row';
+   if(player.place===1&&player.pretzels>0)row.className='brezel-projector-winner';
+   row.append(name,node('td',player.pretzels===undefined?'–':String(player.pretzels)));
+   if(current)row.append(node('td',player.live?de.format(player.live.points):'–'));
+  }
+  if(rows.length)card.append(table);
+  else projectorNote(card,'Noch keine Ergebnisse');
+  if(rows.length>limit)projectorNote(card,'+'+(rows.length-limit)+' weitere unter „Details“');
+  const records=entry.bestRounds.map(x=>(x.order==='lowest'?'Tief ':'Hoch ')+de.format(x.points)+' · '+x.names.join(', '));
+  if(records.length){
+   const record=node('p',undefined,'brezel-projector-record');
+   for(const line of records)record.append(node('span',line));
+   card.append(record);
+  }
+  return card;
+ }
+ function renderProjector(values,ranked,inLead){
+  const score=new Map(ranked.map(x=>[x.entry,x.total]));
+  const {card,head}=projectorTile('Gesamtauswertung','brezel-projector-summary');
+  projectorNote(head,'Alle Spielgruppen · Heute');
+  const placements=node('ol',undefined,'brezel-projector-places');
+  let rank=0;
+  ranked.slice(0,7).forEach(({entry,total},i)=>{
+   if(!i||total!==ranked[i-1].total)rank=i+1;
+   const line=node('li'),name=node('span',rank+'. '+entry.name);
+   name.title=entry.name;line.append(name,node('strong',total+' 🥨'));placements.append(line);
+  });
+  card.append(placements);
+  const high=values.flatMap(group=>{const x=group.highestRound??group.bestRounds.find(x=>x.order==='highest');return x?[x]:[];}).sort((a,b)=>b.points-a.points)[0];
+  const low=values.flatMap(group=>group.bestRounds.filter(x=>x.order==='lowest')).sort((a,b)=>a.points-b.points)[0];
+  const facts=node('dl',undefined,'brezel-projector-facts');
+  const fact=(label,value)=>{if(!value)return;facts.append(node('dt',label),node('dd',value));};
+  if(high)fact('Einzel hoch',de.format(high.points)+' · '+high.names[0]);
+  if(low)fact('Einzel tief',de.format(low.points)+' · '+low.names[0]);
+  for(const [order,label] of [['highest','300er'],['lowest','6er']]){
+   const modes=values.flatMap(x=>x.milestones??[]).filter(x=>x.order===order);
+   const max=Math.max(0,...modes.flatMap(x=>x.hits.map(y=>y.count)));
+   const hitNames=modes.flatMap(x=>x.hits.filter(y=>y.count===max).map(y=>y.name));
+   if(max)fact(label,de.format(max)+'× · '+hitNames[0]+(hitNames.length>1?' +'+(hitNames.length-1):''));
+   const sets=modes.map(x=>x.bestSet).filter(Boolean);
+   if(sets.length){
+    const points=(order==='lowest'?Math.min:Math.max)(...sets.map(x=>x.points)),holders=sets.filter(x=>x.points===points).flatMap(x=>x.holders);
+    if(holders.length)fact(order==='lowest'?'Satz tief':'Satz hoch',de.format(points)+' P. · '+holders[0].name+(holders.length>1?' +'+(holders.length-1):''));
+   }
+  }
+  card.append(facts);
+  projector.dataset.count=String(Math.min(values.length,7));
+  const tiles=values.slice(0,7).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true})).map(entry=>projectorGroup(entry,score.get(entry),inLead.has(entry)));
+  if(values.length>7)projectorNote(card,'+'+(values.length-7)+' weitere Gruppen unter „Details“');
+  projector.replaceChildren(...(tiles.length?[...tiles,card]:[]));
+ }
  function reloadDay(){
   if(root.hidden||resetting||viewDay===day())return;
   clear();load();
@@ -246,6 +424,9 @@
    const label=inLead.size===1?'Spitzenreiter: ':'Gleichauf an der Spitze: ';
    leaderText.replaceChildren(node('strong',label),document.createTextNode(leadingGroups.map(entry=>entry.name).join(', ')+' · '+leadingScore+(leadingScore===1?' Brezel':' Brezeln')));
   }else leaderText.textContent='';
+  projectorLead.hidden=!inLead.size;
+  projectorLead.textContent=inLead.size?'🏆 '+leaderText.textContent:'';
+  renderProjector(values,ranked,inLead);
   renderLeaders(values,ranked);
   boards.hidden=!values.length;
   groups.replaceChildren(...values.map((entry,index)=>groupCard(entry,index,inLead.has(entry))));
@@ -294,7 +475,7 @@
   }
  });
  button.addEventListener('click',load);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)reloadDay();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound();else reloadDay();});
  g.setInterval(()=>{if(!document.hidden)reloadDay();},15000);
  g.BrezelHouse={clear,load};
 })(globalThis);
