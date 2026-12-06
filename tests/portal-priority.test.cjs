@@ -55,6 +55,22 @@ test('Zugeklappte Terminkarte wechselt die Rückmeldung im Kreis, der Pfeil öff
   assert.equal(f.events.querySelector('.portal-agenda-status').tagName,'span');
  }
 });
+test('Erste Rückmeldung öffnet nur eine Auswahl und speichert erst die gewählte Antwort',()=>{
+ const f=fixture(),e=event('reply',Date.now()+60000),writes=[];
+ f.c.reply=(ev,value)=>writes.push(value);
+ f.c.paint({events:[e],uncertainReplies:true});
+ const entry=f.events.querySelector('.portal-agenda-entry'),trigger=entry.querySelector('.portal-agenda-status'),chooser=entry.querySelector('.portal-agenda-first-reply');
+ assert.equal(trigger.textContent,'Antwort wählen');
+ assert.equal(chooser.hidden,true);
+ trigger.onclick();assert.equal(chooser.hidden,false);assert.deepEqual(writes,[]);
+ assert.equal(entry.hasAttribute('open'),false);
+ chooser.querySelectorAll('button')[1].onclick();assert.deepEqual(writes,['excused']);
+ entry.querySelector('.portal-agenda-toggle').onclick();assert.equal(chooser.hidden,true);
+ f.c.paint({events:[{...e,participation:{maximum:5,confirmed:5}}],uncertainReplies:false});
+ const options=f.events.querySelector('.portal-agenda-first-reply').querySelectorAll('button');
+ assert.deepEqual(options.map(x=>x.dataset.reply),['yes','excused']);
+ assert.equal(options[0].dataset.full,'true');options[0].onclick();assert.deepEqual(writes,['excused']);
+});
 test('Terminlink scrollt zur Terminkarte und lässt sie geschlossen',()=>{
  const id='x'.repeat(43),now=Date.now();
  for(const status of ['yes','excused','maybe','open']){

@@ -1008,6 +1008,30 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #portal-events .portal-agenda-entry > .portal-event { margin: 0 0 .4rem; }
 
 .portal-agenda-status[data-state=open] { background: #eeebea; color: #454247; }
+#portal-events button.portal-agenda-status[data-state=open] { background: #e4effa; color: #143d63; border: 1px solid #a4bdd3; }
+.portal-agenda-first-reply {
+  display: flex;
+  flex: 0 1 100%;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+.portal-agenda-first-reply[hidden] { display: none; }
+#portal-events .portal-agenda-first-reply button {
+  flex: 0 1 auto;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: .25rem .55rem;
+  color: #193450;
+  background: #f5f8fc;
+  border: 1px solid #bdcedd;
+  border-radius: .6rem;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+#portal-events .portal-agenda-first-reply button:focus-visible { outline: 3px solid #176eb1; outline-offset: 2px; }
+#portal-events .portal-agenda-featured .portal-agenda-first-reply button:focus-visible { outline-color: #fff1dc; }
+
 
 /* Put the date above the title when enlarged text needs the summary's full width. */
 @media (max-width: 30rem) {
