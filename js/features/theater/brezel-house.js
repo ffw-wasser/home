@@ -77,13 +77,12 @@
   title.id='brezel-house-group-'+(index+1);
   card.setAttribute('aria-labelledby',title.id);
   const titleBar=node('header',undefined,'brezel-house-card-title');
-  const nameLine=node('div',undefined,'brezel-house-group-name');
-  nameLine.append(title);
-  if(inLead)nameLine.append(node('span','Spitzenreiter','brezel-house-lead-badge'));
-  titleBar.append(nameLine);
+  const meta=node('div',undefined,'brezel-house-card-meta');
+  if(inLead)meta.append(node('span','Spitzenreiter','brezel-house-lead-badge'));
+  titleBar.append(title,meta);
   const remaining=entry.progress?.setsRemaining;
-  if(Number.isInteger(remaining))titleBar.append(node('span',entry.progress.cancelled?'Partie vorzeitig beendet':remaining===0?'Partie beendet':remaining===1?'Noch 1 Satz zu spielen':'Noch '+remaining+' Sätze zu spielen','brezel-house-set-progress'));
-  else titleBar.append(node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
+  if(Number.isInteger(remaining))meta.append(node('span',entry.progress.cancelled?'Partie vorzeitig beendet':remaining===0?'Partie beendet':remaining===1?'Noch 1 Satz zu spielen':'Noch '+remaining+' Sätze zu spielen','brezel-house-set-progress'));
+  else meta.append(node('span',entry.ranking.length+(entry.ranking.length===1?' Person':' Personen')));
   if(remaining===0)card.classList.add('brezel-house-closed');
   card.append(titleBar);
   if(entry.liveSet){

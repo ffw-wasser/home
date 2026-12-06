@@ -105,6 +105,18 @@ for(const [width,height,columns] of [[320,680,1],[768,1024,2],[1024,768,2],[1366
  const bounds=await groupCards.evaluateAll(cards=>cards.map(card=>({top:card.getBoundingClientRect().top,left:card.getBoundingClientRect().left,right:card.getBoundingClientRect().right})));
  assert.equal(new Set(bounds.map(b=>b.left)).size,columns,JSON.stringify({width,bounds,grid:await dashboard.locator(".brezel-house-grid").evaluate(x=>getComputedStyle(x).gridTemplateColumns)}));
  assert.ok(bounds.every(b=>b.right<=width));
+ for(const card of await groupCards.all()){
+  const title=card.locator('.brezel-house-card-title h4'), meta=card.locator('.brezel-house-card-meta');
+  const metrics=()=>title.evaluate(el=>({font:parseFloat(getComputedStyle(el).fontSize),weight:Number(getComputedStyle(el).fontWeight),height:el.clientHeight,right:el.getBoundingClientRect().right,fits:el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1}));
+  const short=await metrics();
+  assert.ok(short.font>=(width>=1024?30:24)&&short.weight>=750&&short.fits);
+  assert.ok((await meta.boundingBox()).y>=(await title.boundingBox()).y+short.height);
+  const original=await title.textContent();
+  await title.evaluate(el=>{el.textContent='Brezelwürfelgemeinschaft'.repeat(3);});
+  const long=await metrics();
+  assert.ok(long.height>short.height&&long.fits&&long.right<=width);
+  await title.evaluate((el,text)=>{el.textContent=text;},original);
+ }
  assert.ok(await overview.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth));
 
 }
