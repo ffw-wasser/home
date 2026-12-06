@@ -40,15 +40,16 @@
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
   cheerName.textContent=event.name;cheerPoints.textContent=event.points+' Punkte!';sparks.replaceChildren();
-  for(let i=0;i<24;i++){
-   const spark=node('i');
-   spark.style.setProperty('--angle',i*137.5+'deg');
-   spark.style.setProperty('--radius',(70+(i*37)%120)+'px');
-   spark.style.setProperty('--offset',(i%5)*100+'ms');
+  for(let i=0;i<36;i++){
+   const spark=node('i'),burst=Math.floor(i/12),ray=i%12;
+   spark.dataset.burst=String(burst);
+   spark.style.setProperty('--angle',(ray*30+burst*11)+'deg');
+   spark.style.setProperty('--radius','min('+((ray%3+4)*3)+'vmin,'+(95+(ray%3)*37)+'px)');
+   spark.style.setProperty('--offset',(burst===2?140:0)+'ms');
    sparks.append(spark);
   }
   celebration.hidden=false;
-  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},3600);
+  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},2800);
  }
  function startCelebrations(connection){
   if(watching)return;

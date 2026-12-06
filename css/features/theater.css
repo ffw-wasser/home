@@ -352,17 +352,39 @@
 @media(min-width:1200px){.brezel-house-leaders{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}}
 @media(max-width:600px){.brezel-house-leaders{grid-template-columns:minmax(0,1fr)}}
 
-/* A brief, silent celebration; no flashing or input capture. */
-.brezel-house-celebration{position:fixed;inset:0;z-index:75;display:grid;place-items:center;overflow:hidden;padding:18px;pointer-events:none;background:#0d2348b8;color:#fff}
+/* A brief, silent celebration: single bursts, no flashing or input capture. */
+.brezel-house-celebration{position:fixed;inset:0;z-index:75;display:grid;place-items:center;overflow:hidden;padding:18px;pointer-events:none;background:radial-gradient(ellipse at center,#153a61c9,#071426eb);color:#fff}
 .brezel-house-celebration[hidden]{display:none}
-.brezel-house-cheer{z-index:1;display:grid;gap:12px;width:min(760px,100%);padding:clamp(20px,5vw,54px);border:1px solid #ffd28a;border-radius:26px;background:#102c49;text-align:center;overflow-wrap:anywhere;box-shadow:0 12px 40px #0005}
-.brezel-house-cheer span{font-size:clamp(1.3rem,4vw,2.7rem);font-weight:850;color:#ffd886}
-.brezel-house-cheer strong{font-size:clamp(2rem,7vw,5.25rem);line-height:1.04}
+.brezel-house-cheer{
+ z-index:1;display:grid;justify-items:center;gap:clamp(7px,1.8vmin,22px);width:min(68rem,88%);box-sizing:border-box;
+ padding:clamp(12px,4vmin,48px) clamp(10px,4vw,60px);border:1px solid #ffd28a;border-radius:26px;
+ background:linear-gradient(145deg,#173e63,#102740 72%);text-align:center;overflow-wrap:anywhere;box-shadow:0 12px 48px #0007
+}
+.brezel-house-cheer-title{font-size:clamp(.85rem,2.4vmin,1.6rem);letter-spacing:.13em;text-transform:uppercase;font-weight:850;color:#ffd886}
+.brezel-house-cheer strong{max-width:100%;font-size:clamp(1.7rem,8vmin,6rem);line-height:1.04;color:#fff}
+.brezel-house-cheer-points{
+ border:1px solid #ffdc8a;border-radius:999px;background:#ffe4a3;color:#4b300c;
+ padding:.15em .65em;font-size:clamp(1rem,3.8vmin,2.35rem);font-weight:850;font-variant-numeric:tabular-nums
+}
 .brezel-house-fireworks{position:absolute;inset:0}
-.brezel-house-fireworks i{position:absolute;inset-inline-start:20%;inset-block-start:20%;width:11px;height:11px;border-radius:50%;background:#ffe5a1;box-shadow:0 0 12px currentColor;opacity:0;animation:brezel-house-spark 1.65s ease-out var(--offset) both}
-.brezel-house-fireworks i:nth-child(2n){inset-inline-start:80%;background:#79dcd0;color:#79dcd0}
-.brezel-house-fireworks i:nth-child(3n){inset-block-start:74%;background:#ff9eb2;color:#ff9eb2}
-@keyframes brezel-house-spark{0%{opacity:0;transform:rotate(var(--angle)) translateX(2px) scale(.5)}20%{opacity:.95}100%{opacity:0;transform:rotate(var(--angle)) translateX(var(--radius)) scale(.25)}}
+.brezel-house-fireworks i{
+ position:absolute;inset-inline-start:18%;inset-block-start:26%;width:clamp(5px,1.3vmin,12px);height:clamp(5px,1.3vmin,12px);
+ border-radius:50%;background:#ffe5a1;color:#ffe5a1;box-shadow:0 0 12px currentColor;opacity:0;
+ animation:brezel-house-spark 1.45s ease-out var(--offset) both
+}
+.brezel-house-fireworks i[data-burst="1"]{inset-inline-start:82%;inset-block-start:25%}
+.brezel-house-fireworks i[data-burst="2"]{inset-inline-start:55%;inset-block-start:77%}
+.brezel-house-fireworks i:nth-child(3n){background:#79dcd0;color:#79dcd0}
+.brezel-house-fireworks i:nth-child(3n + 1){background:#ff9eb2;color:#ff9eb2}
+@keyframes brezel-house-spark{
+ 0%{opacity:0;transform:rotate(var(--angle)) translateX(8px) scale(.5)}
+ 22%{opacity:.95}
+ 100%{opacity:0;transform:rotate(var(--angle)) translateX(var(--radius)) scale(.5)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .brezel-house-cheer{animation:brezel-house-cheer-in .26s ease-out both}
+ @keyframes brezel-house-cheer-in{from{transform:translateY(7px) scale(.975)}to{transform:none}}
+}
 @media(prefers-reduced-motion:reduce){.brezel-house-fireworks{display:none}}
 
 .brezel-house-closed .brezel-house-card-title .brezel-house-set-progress{background:#e3eee8;color:#255744}
