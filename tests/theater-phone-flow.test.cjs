@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function fixture(events=[],handler=null){
- const nodes=new Map();class Node{constructor(){this.children=[];this.dataset={};this.hidden=false;this.value='';this.attrs={};this.style={setProperty(){}};}replaceChildren(...n){this.children=n;}append(...n){this.children.push(...n);}insertBefore(n,b){this.children.splice(this.children.indexOf(b),0,n);}setAttribute(k,v){this.attrs[k]=v;}scrollIntoView(){this.scrolled=true;}}
+ const nodes=new Map();class Node{constructor(){this.children=[];this.dataset={};this.hidden=false;this.value='';this.attrs={};this.style={setProperty(){}};}replaceChildren(...n){this.children=n;}append(...n){this.children.push(...n);}insertBefore(n,b){this.children.splice(this.children.indexOf(b),0,n);}setAttribute(k,v){this.attrs[k]=v;}removeAttribute(k){delete this.attrs[k];}scrollIntoView(){this.scrolled=true;}}
  const get=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
  const timers=new Map();let timerId=0;const c=vm.createContext({setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),document:{readyState:'complete',getElementById:get,createElement:()=>new Node(),createElementNS:()=>new Node()},addEventListener(){},sessionStorage:{setItem(){},getItem(){return null;}},H2OPortal:{api:async(path,data)=>handler?handler(path,data):({events})},crypto:require('node:crypto').webcrypto,Intl,confirm:()=>true});
  vm.runInContext(fs.readFileSync('js/features/theater/theater-model.js','utf8'),c);
@@ -51,8 +51,10 @@ test('Mobile Bestellübersicht korrigiert die Mengen vor dem Absenden',async()=>
  const f=fixture([catalog]);await f.load();
  assert.equal(f.get('theater-phone-selection').hidden,true);
  card(f).children[0].onclick();card(f).children[0].onclick();
+ assert.equal(f.get('theater-phone-selection').hidden,true);
+ f.get('theater-phone-cart').onclick();
  assert.equal(f.get('theater-phone-selection').hidden,false);
- assert.equal(f.get('theater-phone-selection-count').textContent,'2 Artikel');
+ assert.equal(f.get('theater-phone-cart').attrs['aria-expanded'],'true');
  let row=f.get('theater-phone-selection-items').children[0];
  assert.equal(row.children[1].children[1].textContent,'2 ×');
  row.children[1].children[0].onclick();
@@ -63,7 +65,8 @@ test('Mobile Bestellübersicht korrigiert die Mengen vor dem Absenden',async()=>
  row=f.get('theater-phone-selection-items').children[0];
  row.children[1].children[0].onclick();
  f.get('theater-phone-selection-items').children[0].children[1].children[0].onclick();
- assert.equal(f.get('theater-phone-selection').hidden,true);
+ assert.equal(f.get('theater-phone-selection-items').hidden,true);
+ assert.equal(f.get('theater-phone-undo').hidden,false);
  assert.equal(f.get('theater-phone-confirm').disabled,true);
 });
 
@@ -78,7 +81,9 @@ test('Schnellzugriff und Rücknahme wirken nur auf die ungesendete Auswahl',asyn
 test('Quittung zeigt bestätigte Originalpreise; nächste Auswahl beginnt oben und lernt Schnellzugriff',async()=>{
  const f=fixture([catalog],async(path,data)=>path==='theater/events'?{events:[catalog]}:{ok:true,id:data.requestId});await f.load();
  f.get('theater-phone-quick').children[2].children[1].onclick();await f.get('theater-phone-confirm').onclick();
- assert.match(f.get('theater-phone-last').textContent,/1 × Testessen.*5,00/);
+ assert.match(f.get('theater-phone-last-summary').textContent,/Zuletzt gesendet.*5,00/);
+ assert.equal(f.get('theater-phone-last').open,false);
+ assert.equal(f.get('theater-phone-last-lines').children[0].textContent,'1 × Testessen');
  assert.match(f.get('theater-phone-status').textContent,/gespeichert · für die Kasse bereit/);
  assert.equal(f.get('theater-phone-section').scrolled,true);
  assert.match(f.get('theater-phone-quick').children[2].children[0].textContent,/Testessen/);
@@ -98,5 +103,5 @@ test('Automatischer Preislistenabgleich entfernt Ausverkauftes, bewahrt andere M
 test('Später Preislistenabruf überschreibt keine bestätigte Bestellung',async()=>{
  let calls=0,finish;const f=fixture([],async(path,data)=>{if(path==='theater/order')return {ok:true,id:data.requestId};if(++calls===1)return {events:[catalog]};return new Promise(resolve=>finish=resolve);});await f.load();
  const refresh=f.tick();card(f).children[0].onclick();await f.get('theater-phone-confirm').onclick();finish({events:[]});await refresh;
- assert.match(f.get('theater-phone-last').textContent,/Testartikel/);assert.equal(f.get('theater-phone-quick').hidden,false);
+ assert.match(f.get('theater-phone-last-lines').children[0].textContent,/Testartikel/);assert.equal(f.get('theater-phone-quick').hidden,false);
 });
