@@ -13,6 +13,7 @@
  const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const leaderBanner=$('brezel-house-lead'),leaderText=$('brezel-house-lead-text');
  const projector=$('brezel-projector-tiles'),projectorLead=$('brezel-projector-lead'),projectorToggle=$('brezel-projector-toggle');
+ const salvos=[{at:0,level:.72},{at:.29,level:.58},{at:.66,level:1}];
  const soundToggle=$('brezel-firework-sound'),Audio=g.AudioContext||g.webkitAudioContext;
  let soundContext=null,soundBuffer=null,soundSource=null,soundEnabled=false,soundPending=false;
  function stopSound(){
@@ -26,10 +27,10 @@
   soundToggle.title=soundEnabled?'Feuerwerkston ausschalten':'Feuerwerkston einschalten und kurz testen';
  }
  function fireworkBuffer(context){
-  const rate=context.sampleRate,duration=.96;
+  const rate=context.sampleRate,duration=1.6;
   const buffer=context.createBuffer(1,Math.floor(rate*duration),rate),samples=buffer.getChannelData(0);
   const wet=new Float32Array(samples.length);
-  const pops=[[.122,.19],[.156,.12],[.177,.15],[.237,.15],[.254,.13],[.274,.095],[.326,.115],[.352,.068],[.416,.09],[.439,.064],[.501,.063],[.544,.047],[.618,.048],[.679,.026]];
+  const pops=[[.122,.17],[.154,.12],[.171,.15],[.237,.15],[.254,.13],[.274,.095],[.363,.11],[.384,.088],[.415,.12],[.487,.11],[.516,.08],[.553,.065],[.736,.19],[.779,.16],[.802,.17],[.853,.127],[.875,.1],[.899,.085],[.945,.106],[.973,.075],[1.022,.066],[1.067,.048],[1.145,.045],[1.219,.027],[1.288,.018]];
   const reflections=[[.037,.23],[.082,-.15],[.139,.11],[.211,.074],[.293,-.042]].map(([time,gain])=>[Math.round(time*rate),gain]);
   const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate);
   const slow=filter(105),fast=filter(1150),air=filter(4700),damp=filter(850);
@@ -40,14 +41,22 @@
    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
    const noise=seed/2147483648-1;
    bass+=slow*(noise-bass);body+=fast*(noise-body);edge+=air*(noise-edge);
-   const report=.63*(edge-body)*Math.exp(-t*142)+.91*body*Math.exp(-t*52)+2.05*bass*Math.exp(-t*16);
+   let report=0;
+   for(const {at,level} of salvos){
+    const age=t-at;
+    if(age<0||age>.7)continue;
+    const snap=.63*(edge-body)*Math.exp(-age*142);
+    const pressure=.91*body*Math.exp(-age*52)+2.05*bass*Math.exp(-age*16);
+    const rush=.10*(body-bass)*Math.exp(-age*6.8);
+    report+=level*(snap+pressure+rush)*Math.min(1,age/.0018);
+   }
    let sparks=0;
    for(const [time,level] of pops){
     const age=t-time;
     if(age>=0&&age<.045)sparks+=level*Math.min(1,age/.0009)*Math.exp(-age*185);
    }
    const grain=(edge-.74*body)*sparks;
-   const dry=(report+grain+.12*(body-bass)*Math.exp(-t*6.8))*Math.min(1,t/.0018);
+   const dry=report+grain;
    blur+=damp*(dry-blur);
    wet[i]=blur;
    let mixed=dry;
@@ -117,7 +126,7 @@
    spark.dataset.burst=String(burst);
    spark.style.setProperty('--angle',(ray*30+burst*11)+'deg');
    spark.style.setProperty('--radius','min('+((ray%3+4)*3)+'vmin,'+(95+(ray%3)*37)+'px)');
-   spark.style.setProperty('--offset',(burst===2?140:0)+'ms');
+   spark.style.setProperty('--offset',Math.round(salvos[burst].at*1000)+'ms');
    sparks.append(spark);
   }
   celebration.hidden=false;
