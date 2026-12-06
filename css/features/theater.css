@@ -271,29 +271,29 @@
 .brezel-house{position:relative;max-width:1480px;margin-inline:auto;--pretzel-ink:#193450;--pretzel-border:#d4dfeb}
 /* Decorative only: stays behind the opaque results and ignores taps. */
 .brezel-house-snow{position:absolute;inset:0;overflow:hidden;border-radius:16px;pointer-events:none;background:linear-gradient(155deg,#ecf5fb,#dceaf5 70%,#edf6fc)}
-.brezel-house-snow[hidden]{display:none}
 .brezel-house-snow::before,.brezel-house-snow::after{content:"";position:absolute;inset:-144px 0 0;background-repeat:repeat}
 .brezel-house-snow::before{background-image:radial-gradient(circle at 16px 21px,#fff 2px,transparent 3px),radial-gradient(circle at 53px 77px,#fff 1px,transparent 2.5px),radial-gradient(circle at 102px 125px,#fff 2px,transparent 3px);background-size:121px 144px}
 .brezel-house-snow::after{background-image:radial-gradient(circle at 35px 48px,#8cb1cf99 1px,transparent 2.5px),radial-gradient(circle at 112px 111px,#fff 2.4px,transparent 3.5px);background-size:149px 144px}
-.brezel-house-header,.brezel-house-section{position:relative}
-.brezel-house #brezel-house-snow-toggle[aria-pressed="true"]{background:#e8f3fa}
+.brezel-house-header,.brezel-house-section,.brezel-house-tools{position:relative}
 @media(prefers-reduced-motion:no-preference){
  .brezel-house-snow::before{animation:brezel-house-snowfall 22s linear infinite}
  .brezel-house-snow::after{animation:brezel-house-snowfall 15s linear infinite}
 }
 @keyframes brezel-house-snowfall{to{transform:translateY(144px)}}
-.brezel-house-header{display:flex;align-items:center;gap:clamp(8px,1.3vw,16px);flex-wrap:wrap;margin-block-end:14px;padding:clamp(10px,1.35vw,15px);border:1px solid var(--pretzel-border);border-radius:16px;background:#f4f8fc;color:var(--pretzel-ink)}
-.brezel-house-header button,.brezel-house-actions button{min-height:44px}
+.brezel-house-header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;margin-block-end:8px;padding:4px 8px;border:1px solid var(--pretzel-border);border-radius:12px;background:#f4f8fc;color:var(--pretzel-ink)}
+.brezel-house-header button{display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;padding:0;line-height:1;font-size:1.2rem}
+.brezel-house-tools{display:flex;justify-content:flex-end;margin-block:8px 0}
+.brezel-house-tools button,.brezel-house-actions button{min-height:44px}
 .brezel-house-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .brezel-house-reset-dialog{width:min(30rem,calc(100% - 32px));box-sizing:border-box;padding:20px;border:1px solid var(--pretzel-border);border-radius:16px;background:#fff;color:var(--pretzel-ink)}
 .brezel-house-reset-dialog::backdrop{background:#10263e80}
 .brezel-house-reset-dialog h3{margin:0}
 .brezel-house-reset-dialog .brezel-house-actions{justify-content:flex-end}
 .brezel-house .brezel-house-danger{background:#8a1720;color:#fff;border-color:#8a1720;font-weight:700}
-.brezel-house-heading{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
-.brezel-house-heading h2{margin:0;color:var(--pretzel-ink);font-size:clamp(1.25rem,2.4vw,1.8rem);line-height:1.15;overflow-wrap:anywhere}
-.brezel-house-heading p{margin:2px 0 0;min-block-size:1.35em;color:#3f596d;overflow-wrap:anywhere}
-.brezel-house-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:#ffedce;font-size:1.35rem}
+.brezel-house-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;min-width:0}
+.brezel-house-heading h2{margin:0;color:var(--pretzel-ink);font-size:clamp(1.05rem,2vw,1.35rem);line-height:1.2;overflow-wrap:anywhere}
+.brezel-house-heading #brezel-house-status{margin:0;padding:0;color:#3f596d;font-size:.81rem;line-height:1.2;overflow-wrap:anywhere}
+.brezel-house-heading p:empty{display:none}
 .brezel-house-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));align-items:start;gap:14px}
 .brezel-house-card{--group-tint:#edf3fa;--group-accent:#577da5;min-width:0;border:1px solid var(--pretzel-border);border-radius:16px;overflow:hidden;background:#fff;color:var(--pretzel-ink);box-shadow:0 3px 12px #14325112}
 .brezel-house-card[data-tone="1"]{--group-tint:#eaf4ef;--group-accent:#4a836c}
@@ -319,7 +319,6 @@
 .brezel-house-record strong{color:var(--pretzel-ink);font-size:1rem}
 @media(min-width:700px){.brezel-house-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1160px){.brezel-house-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.brezel-house-heading{flex-basis:100%;order:-1}}
 .brezel-house-section[hidden]{display:none}
 .brezel-house-section{margin-block:0 .9rem}
 .brezel-house-section-heading{margin:.25rem 0 .45rem;font-size:1.04rem;color:var(--pretzel-ink)}
