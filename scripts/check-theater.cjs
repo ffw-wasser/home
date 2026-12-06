@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  window.qaCheerAudioStarts=[];
  const start=AudioBufferSourceNode.prototype.start;
  AudioBufferSourceNode.prototype.start=function(...args){
-  if(this.buffer?.duration<3.2&&this.buffer?.duration>3.1){
+  if(this.buffer?.duration<4&&this.buffer?.duration>3.7){
    const data=this.buffer.getChannelData(0);
    let peak=0;for(const value of data)peak=Math.max(peak,Math.abs(value));
    const salvos=[.9,1.55,2.22].map(start=>{
@@ -13,7 +13,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     return hit;
    });
    let fuse=0;for(let i=0;i<Math.floor(.88*this.buffer.sampleRate);i++)fuse=Math.max(fuse,Math.abs(data[i]));
-   qaCheerAudioStarts.push({seconds:this.buffer.duration,peak,salvos,fuse});
+   let ending=0;for(let i=Math.ceil(3.12*this.buffer.sampleRate);i<Math.floor(3.62*this.buffer.sampleRate);i++)ending=Math.max(ending,Math.abs(data[i]));
+   qaCheerAudioStarts.push({seconds:this.buffer.duration,peak,salvos,fuse,ending});
   }
   return start.apply(this,args);
  };
@@ -89,7 +90,7 @@ assert.equal(await fireworkSound.getAttribute('aria-pressed'),'false');
 await fireworkSound.click();
 await page.waitForFunction(()=>qaCheerAudioStarts.length===1);
 assert.equal(await fireworkSound.getAttribute('aria-pressed'),'true');
-assert.ok(await page.evaluate(()=>{const clip=qaCheerAudioStarts[0];return clip.peak<.5&&clip.fuse>.02&&clip.salvos.every(peak=>peak>1.55*clip.fuse);}));
+assert.ok(await page.evaluate(()=>{const clip=qaCheerAudioStarts[0];return clip.peak<.5&&clip.fuse>.02&&clip.ending>.07&&clip.salvos.every(peak=>peak>1.55*clip.fuse);}));
 await page.evaluate(()=>{window.qaBrezelLowCheer=true;});
 await cheer.getByText('6 Punkte!',{exact:true}).waitFor();
 assert.equal(await cheer.locator('strong').textContent(),'Mia Muster');

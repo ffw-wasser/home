@@ -86,6 +86,13 @@
   if(peak)for(let i=0;i<samples.length;i++)samples[i]*=.38/peak;
   return buffer;
  }
+ async function loadFireworkSound(context){
+  try{
+   const response=await g.fetch(new URL('./assets/theater/brezel-feuerwerk.mp3',document.baseURI));
+   if(!response.ok)throw Error('Feuerwerkston nicht verfügbar');
+   return await context.decodeAudioData(await response.arrayBuffer());
+  }catch{return fireworkBuffer(context);}
+ }
  function playSound(){
   if(!soundEnabled||soundContext?.state!=='running'||root.hidden||document.hidden||!root.classList.contains('brezel-projected'))return;
   try{
@@ -106,7 +113,8 @@
    soundContext ||= new Audio();
    if(soundContext.state!=='running')await soundContext.resume();
    if(soundContext.state!=='running'||root.hidden||!root.classList.contains('brezel-projected'))return;
-   soundBuffer ||= fireworkBuffer(soundContext);
+   soundBuffer ||= await loadFireworkSound(soundContext);
+   if(root.hidden||document.hidden||!root.classList.contains('brezel-projected'))return;
    soundEnabled=true;renderSoundToggle();
    if(celebration.hidden)playSound(); // A short speaker check on the enabling tap.
   }catch{/* The silent view remains available if playback is not permitted. */}
@@ -150,7 +158,7 @@
   }
   celebration.hidden=false;
   playSound();
-  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},3800);
+  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},4000);
  }
  function startCelebrations(connection){
   if(watching)return;
