@@ -45,7 +45,7 @@ test('Unbestätigte Bestellung kann auch durch direkten Aufruf nicht geleert wer
  assert.equal(f.get('theater-phone-discard').hidden,true);f.get('theater-phone-discard').onclick();assert.equal(f.get('theater-phone-total').textContent,'1 Artikel · 1,50 €');assert.equal(f.get('theater-phone-confirm').textContent,'Übertragung erneut prüfen');
 });
 
-test('Getränkekarte trennt Artikel, Gefäß und Größe; Essen hat keine Gebindezeile',async()=>{const f=fixture([{...catalog,items:[{...catalog.items[0],name:'Testwasser · Flasche · 0,5 l'},catalog.items[1]]}]);await f.load();const drink=card(f).children[0];assert.equal(drink.children[0].children[0].textContent,'Testwasser');assert.equal(drink.children[1].dataset.vessel,'flasche');assert.deepEqual(drink.children[1].children.slice(1).map(el=>el.textContent),['Flasche','0,5 l']);const food=f.get('theater-phone-items').children[1].children[1].children[0].children[0];assert.equal(food.children.length,3);});
+test('Getränkekarte trennt Artikel, Gefäß und Größe; Essen hat keine Gebindezeile',async()=>{const f=fixture([{...catalog,items:[{...catalog.items[0],name:'Testwasser · Flasche · 0,5 l'},catalog.items[1]]}]);await f.load();const drink=card(f).children[0];assert.equal(drink.children[0].children[0].textContent,'Testwasser');assert.equal(drink.children[1].dataset.vessel,'flasche');assert.deepEqual(drink.children[1].children.map(el=>el.textContent),['Flasche','0,5 l']);const food=f.get('theater-phone-items').children[1].children[1].children[0].children[0];assert.equal(food.children.length,3);});
 
 test('Mobile Bestellübersicht korrigiert die Mengen vor dem Absenden',async()=>{
  const f=fixture([catalog]);await f.load();
