@@ -100,7 +100,10 @@ async function startBrezel(){
 await setupAdvance.click();
 assert.equal(await setup.locator('#brezel-steps').innerText(),'Schritt 1 von 6','a group name is required');
 
-await brezel.locator('#brezel-group-name').fill('Tisch 1');
+const groupName=brezel.getByRole('textbox',{name:'Name der Spielgruppe',exact:true});
+assert.equal(await groupName.getAttribute('placeholder'),'z. B. Tisch 1');
+assert.equal(await groupName.getAttribute('aria-describedby'),'brezel-group-hint');
+await groupName.fill('Tisch 1');
 assert.equal(await brezel.locator('#brezel-set-count').isVisible(),false);
 await setupAdvance.click();
 assert.equal(await brezel.locator('#brezel-set-count').inputValue(),'1');
