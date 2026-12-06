@@ -49,10 +49,19 @@
   target.textContent=label;
   target.hidden=!label;
   if(target.dataset.replyCycle){
-   const next=nextAgendaReply(event,result);
-   target.dataset.locked=String(result.stale===true||state==='info'||!next);
-   const nextLabel={yes:'Dabei',excused:'Absage',maybe:'Unsicher'}[next];
-   target.setAttribute('aria-label',label+(nextLabel?' – wechseln zu '+nextLabel:''));
+   const choosing=state==='open',next=choosing?null:nextAgendaReply(event,result);
+   target.dataset.locked=String(result.stale===true||state==='info'||(!choosing&&!next));
+   if(choosing){
+    target.textContent='Antwort wählen';
+    target.setAttribute('aria-controls',target.dataset.firstReply);
+    if(!target.hasAttribute('aria-expanded'))target.setAttribute('aria-expanded','false');
+    target.setAttribute('aria-label','Antwort wählen: '+eventTopic(event));
+   }else{
+    target.removeAttribute?.('aria-controls');
+    target.removeAttribute?.('aria-expanded');
+    const nextLabel={yes:'Dabei',excused:'Absage',maybe:'Unsicher'}[next];
+    target.setAttribute('aria-label',label+(nextLabel?' – wechseln zu '+nextLabel:''));
+   }
   }
  }
  function paintAgendaCount(target,event){
@@ -60,8 +69,15 @@
   target.hidden=!Number.isSafeInteger(count)||count<0;
   target.textContent=target.hidden?'':count+(count===1?' Zusage':' Zusagen');
  }
+ function setFirstReply(entry,open){
+  const chooser=entry.querySelector('.portal-agenda-first-reply'),trigger=entry.querySelector('.portal-agenda-status');
+  if(!chooser||!trigger)return;
+  chooser.hidden=!open;
+  if(trigger.dataset.state==='open')trigger.setAttribute('aria-expanded',String(open));
+ }
  function setAgendaOpen(entry,open){
   entry.toggleAttribute('open',open);
+  if(open)setFirstReply(entry,false);
   const toggle=entry.querySelector('.portal-agenda-toggle');
   toggle.setAttribute('aria-expanded',String(open));
   toggle.setAttribute('aria-label',(open?'Termin zuklappen: ':'Termin aufklappen: ')+toggle.dataset.topic);
@@ -100,11 +116,29 @@
   }
   const canCycle=event.canReply!==false&&event.start>Date.now()&&agendaStatus(event)[0]!=='info';
   const response=node('span'),status=node(canCycle?'button':'span'),count=node('span');
+  let chooser;
   if(canCycle){
+   chooser=node('span');
+   chooser.id=card.id+'-first-reply';chooser.hidden=true;
+   chooser.className='portal-agenda-first-reply';chooser.setAttribute('role','group');
+   chooser.setAttribute('aria-label','Deine erste Rückmeldung');
+   for(const [value,label] of [['yes','Dabei'],['excused','Absage'],['maybe','Unsicher']]){
+    if(value==='maybe'&&!result.uncertainReplies)continue;
+    const option=node('button',label);option.type='button';option.dataset.reply=value;
+    option.dataset.locked=String(result.stale===true);
+    option.dataset.full=String(value==='yes'&&fitnessFull(event));
+    if(option.dataset.full==='true')option.textContent='Dabei (voll)';
+    option.onclick=()=>{
+     if(busy||pending||result.stale||event.start<=Date.now()||agendaStatus(event)[0]!=='open'||(value==='yes'&&fitnessFull(event)))return;
+     reply(event,value);
+    };
+    chooser.append(option);
+   }
    status.type='button';
-   status.dataset.replyCycle='true';
+   status.dataset.replyCycle='true';status.dataset.firstReply=chooser.id;
    status.onclick=()=>{
     if(busy||pending||status.dataset.locked==='true'||event.start<=Date.now())return;
+    if(agendaStatus(event)[0]==='open'){setFirstReply(entry,chooser.hidden);return;}
     const next=nextAgendaReply(event,result);
     if(next)reply(event,next);
    };
@@ -115,6 +149,7 @@
   paintAgendaStatus(status,event,result);
   paintAgendaCount(count,event);
   response.append(status,count);
+  if(chooser)response.append(chooser);
   if(canCycle){
    const feedback=node('span'),notice=node('span'),check=node('button','Erneut prüfen');
    feedback.className='portal-agenda-reply-feedback';feedback.hidden=true;
@@ -580,7 +615,15 @@
   const card=document.getElementById('portal-event-'+event.id);if(!card)return;
   card.dataset.status=event.participation?.state!=='cancelled'&&['yes','excused','maybe'].includes(event.status)?event.status:'open';
   const entry=card.parentElement;
-  paintAgendaStatus(entry.querySelector('.portal-agenda-status'),event,latestResult);
+  const trigger=entry.querySelector('.portal-agenda-status'),chooser=entry.querySelector('.portal-agenda-first-reply');
+  const focusInChoice=chooser?.contains(document.activeElement);
+  paintAgendaStatus(trigger,event,latestResult);
+  if(chooser){
+   setFirstReply(entry,false);
+   const yes=Array.from(chooser.querySelectorAll('button')).find(b=>b.dataset.reply==='yes');
+   if(yes){const full=fitnessFull(event);yes.dataset.full=String(full);yes.textContent=full?'Dabei (voll)':'Dabei';}
+   if(focusInChoice)trigger.focus();
+  }
   paintAgendaCount(entry.querySelector('.portal-agenda-confirmed'),event);
   paintEventParticipation(card.querySelector('.portal-event-participation'),event);
   const answer=card.querySelector('.portal-answer');if(answer)answer.className='portal-answer portal-answer-'+event.status;
