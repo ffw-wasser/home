@@ -215,6 +215,11 @@ assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place
 assert.deepEqual(exported.bestRounds,[{order:'lowest',points:0,names:['Ben Muster']}]);
 assert.deepEqual(exported.highestRound,{points:31,names:['Ben Muster']});
 assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
+const clearedSheet=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')));
+assert.equal(clearedSheet.sheetCleared,true);
+assert.deepEqual(clearedSheet.players.map(({name,scores})=>[name,scores]),[['Anna Beispiel',[null,null]],['Ben Muster',[null,null]]]);
+assert.deepEqual(clearedSheet.history[0].players.map(({scores})=>scores),[[20,23],[0,31]]);
+
 const calculationCard=brezel.locator('#brezel-ranking summary').nth(1);
 assert.match(await calculationCard.getAttribute('aria-label'),/Platz 2, Anna Beispiel, 43 Punkte. Rechenweg/);
 await calculationCard.getByText('Anna Beispiel',{exact:true}).click();
@@ -473,6 +478,10 @@ for(let set=1;set<=2;set++){
  assert.equal(latest.progress.setsRemaining,2-set);
  assert.equal(await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).count(),0);
  assert.equal(await brezel.locator('#brezel-replay').isVisible(),set===1);
+ const sheet=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')));
+ assert.equal(sheet.sheetCleared===true,set===2,'intermediate set only: keep sheet; final set: clear sheet');
+ assert.equal(sheet.players.every(({scores})=>scores.every(v=>v===null)),set===2);
+
 
  if(set===1){
   await brezel.getByRole('button',{name:'Nächster Satz'}).click();
