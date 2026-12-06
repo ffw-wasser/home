@@ -333,9 +333,10 @@
 .brezel-house-overview-title{padding:12px 15px;border-block-start:4px solid #aa7731;border-block-end:1px solid #e6d6bc;background:#fcf2df}
 .brezel-house-overview-title h3{margin:0;font-size:1.16rem}
 .brezel-house-overview-title p{margin:2px 0 0;font-size:.86rem;color:#654b29}
-.brezel-house-leaders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--pretzel-border)}
-.brezel-house-summary-section{min-width:0;padding:13px 15px;background:#fff;overflow-wrap:anywhere}
+.brezel-house-leaders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:9px;background:#faf5eb}
+.brezel-house-summary-section{min-width:0;padding:10px 12px 12px;border:1px solid #e8dfd0;border-radius:12px;background:#fff;overflow-wrap:anywhere}
 .brezel-house-summary-section h4{margin:0;color:inherit;font-size:1.05rem}
+.brezel-house-standings li.brezel-projector-first{background:#fff1d2;color:#583800}
 .brezel-house-summary-section .brezel-house-caption{margin:4px 0 7px;color:#405a6e;font-size:.84rem;line-height:1.35}
 .brezel-house-summary-section :is(.brezel-house-standings,.brezel-house-holders){display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
 .brezel-house-standings li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:4px 7px;border-radius:8px;background:#f4f8fc}
@@ -447,16 +448,26 @@
  .brezel-projector-record span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .brezel-projector-tile h3.brezel-projector-long{font-size:clamp(1rem,min(1.45vw,3vh),1.75rem)}
  .brezel-projector-summary h3{font-size:clamp(1.04rem,min(1.66vw,3vh),2rem)}
- .brezel-projector-places{display:grid;gap:.13em;list-style:none;padding:0;margin:.22em .52em .15em}
- .brezel-projector-places li{display:flex;justify-content:space-between;gap:.25em;min-width:0}
- .brezel-projector-places span,.brezel-projector-facts dd{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .brezel-projector-places strong{white-space:nowrap}
- .brezel-projector-facts{
-  display:grid;grid-template-columns:auto minmax(0,1fr);gap:.12em .34em;
-  border-top:1px solid var(--pretzel-border);padding:.23em 0 0;margin:.18em .52em 0;font-size:.89em
+ .brezel-projector-places{display:grid;gap:.12em;list-style:none;padding:0;margin:.25em .48em .2em}
+ .brezel-projector-places li{
+  display:grid;grid-template-columns:1.75em minmax(0,1fr) auto;align-items:center;gap:.28em;min-width:0;
+  padding:.06em .23em;background:#f0f5fa;border-radius:.32em;line-height:1.16
  }
- .brezel-projector-facts dt{font-weight:750;color:#405a6e}
- .brezel-projector-facts dd{margin:0}
+ .brezel-projector-places li.brezel-projector-first{background:#ffedc5;color:#573706}
+ .brezel-projector-rank-place{text-align:center;font-size:.86em;font-weight:850;font-variant-numeric:tabular-nums}
+ .brezel-projector-rank-name,.brezel-projector-fact-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .brezel-projector-rank-name{font-weight:690}
+ .brezel-projector-rank-total{white-space:nowrap;font-variant-numeric:tabular-nums}
+ .brezel-projector-facts{
+  display:grid;gap:.13em;border-top:1px solid #e6d6bc;padding:.25em 0 0;margin:.18em .48em 0;font-size:.86em
+ }
+ .brezel-projector-fact{display:grid;grid-template-columns:6.25em minmax(0,1fr);align-items:baseline;gap:.26em;line-height:1.16}
+ .brezel-projector-fact dt{padding:0 .25em;border-radius:.28em;font-weight:800;color:#214663;background:#e8f1f8;white-space:nowrap}
+ .brezel-projector-fact[data-tone="hits"] dt{background:#fff0d5;color:#664108}
+ .brezel-projector-fact[data-tone="sets"] dt{background:#e8f3ec;color:#245841}
+ .brezel-projector-fact dd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25em;min-width:0;margin:0}
+ .brezel-projector-fact-score{white-space:nowrap;font-variant-numeric:tabular-nums}
+
 }
 @media(min-width:1000px) and (min-height:540px) and (min-aspect-ratio:8/5) and (max-height:800px){
  .brezel-projector-tile{font-size:.75rem}
@@ -464,5 +475,6 @@
  .brezel-projector-table :is(th,td){padding-block:0;line-height:1.04}
  .brezel-projector-table th,.brezel-projector-table td{height:auto;min-height:0}
  .brezel-projector-summary h3{font-size:1.12rem}
+ .brezel-projector-summary header .brezel-projector-note{display:none}
 
 }

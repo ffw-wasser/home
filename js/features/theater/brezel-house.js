@@ -13,7 +13,7 @@
  const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const leaderBanner=$('brezel-house-lead'),leaderText=$('brezel-house-lead-text');
  const projector=$('brezel-projector-tiles'),projectorLead=$('brezel-projector-lead'),projectorToggle=$('brezel-projector-toggle');
- const salvos=[{at:0,level:.72},{at:.29,level:.58},{at:.66,level:1}];
+ const salvos=[{at:.9,level:.83},{at:1.55,level:.84},{at:2.22,level:1}];
  const soundToggle=$('brezel-firework-sound'),Audio=g.AudioContext||g.webkitAudioContext;
  let soundContext=null,soundBuffer=null,soundSource=null,soundEnabled=false,soundPending=false;
  function stopSound(){
@@ -27,14 +27,23 @@
   soundToggle.title=soundEnabled?'Feuerwerkston ausschalten':'Feuerwerkston einschalten und kurz testen';
  }
  function fireworkBuffer(context){
-  const rate=context.sampleRate,duration=1.6;
+  const rate=context.sampleRate,duration=3.15;
   const buffer=context.createBuffer(1,Math.floor(rate*duration),rate),samples=buffer.getChannelData(0);
   const wet=new Float32Array(samples.length);
-  const pops=[[.122,.17],[.154,.12],[.171,.15],[.237,.15],[.254,.13],[.274,.095],[.363,.11],[.384,.088],[.415,.12],[.487,.11],[.516,.08],[.553,.065],[.736,.19],[.779,.16],[.802,.17],[.853,.127],[.875,.1],[.899,.085],[.945,.106],[.973,.075],[1.022,.066],[1.067,.048],[1.145,.045],[1.219,.027],[1.288,.018]];
+  const reports=[...salvos,{at:1.18,level:.62},{at:1.79,level:.56},{at:1.92,level:.48},{at:2.39,level:.54}];
+  const pops=[[.98,.11],[1.046,.10],[1.117,.06],[1.27,.13],[1.296,.08],[1.37,.092],[1.416,.062],[1.66,.14],[1.716,.09],[1.862,.073],[2.034,.075],[2.105,.075],[2.287,.15],[2.336,.106],[2.473,.095],[2.527,.072],[2.606,.061],[2.681,.038],[2.778,.028]];
+  let grainSeed=36993;
+  const nextGrain=()=>{grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;return grainSeed/4294967296;};
+  const fuse=[];
+  for(let at=.025;at<.885;){
+   const progress=at/.9;
+   fuse.push([at,(.09+.18*nextGrain())*(.62+.62*progress)]);
+   at+=.009+nextGrain()*(.033-.019*progress);
+  }
   const reflections=[[.037,.23],[.082,-.15],[.139,.11],[.211,.074],[.293,-.042]].map(([time,gain])=>[Math.round(time*rate),gain]);
   const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate);
   const slow=filter(105),fast=filter(1150),air=filter(4700),damp=filter(850);
-  let seed=8129,bass=0,body=0,edge=0,blur=0,peak=0;
+  let seed=8129,bass=0,body=0,edge=0,blur=0,peak=0,fuseIndex=0;
   // A noise impulse and irregular secondary reports, not a pitched or musical tone.
   for(let i=0;i<samples.length;i++){
    const t=i/rate;
@@ -42,7 +51,7 @@
    const noise=seed/2147483648-1;
    bass+=slow*(noise-bass);body+=fast*(noise-body);edge+=air*(noise-edge);
    let report=0;
-   for(const {at,level} of salvos){
+   for(const {at,level} of reports){
     const age=t-at;
     if(age<0||age>.7)continue;
     const snap=.63*(edge-body)*Math.exp(-age*142);
@@ -55,7 +64,17 @@
     const age=t-time;
     if(age>=0&&age<.045)sparks+=level*Math.min(1,age/.0009)*Math.exp(-age*185);
    }
-   const grain=(edge-.74*body)*sparks;
+   let ignition=0;
+   if(t<.93){
+    while(fuseIndex<fuse.length&&fuse[fuseIndex][0]<t-.038)fuseIndex++;
+    for(let j=fuseIndex;j<fuse.length&&fuse[j][0]<=t;j++){
+     const [at,level]=fuse[j],age=t-at;
+     ignition+=level*Math.min(1,age/.0012)*Math.exp(-age*195);
+    }
+    const hiss=.055*Math.min(1,t/.085)*Math.min(1,(.93-t)/.11)*(.6+.4*t/.93);
+    ignition+=hiss;
+   }
+   const grain=(edge-.74*body)*(sparks+ignition);
    const dry=report+grain;
    blur+=damp*(dry-blur);
    wet[i]=blur;
@@ -131,7 +150,7 @@
   }
   celebration.hidden=false;
   playSound();
-  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},2800);
+  showTimer=setTimeout(()=>{celebration.hidden=true;cheerName.textContent='';sparks.replaceChildren();showCelebration();},3800);
  }
  function startCelebrations(connection){
   if(watching)return;
@@ -297,6 +316,7 @@
   ranked.forEach((group,i)=>{
    if(!i||group.total!==ranked[i-1].total)place=i+1;
    const row=node('li');
+   if(place===1&&group.total>0)row.className='brezel-projector-first';
    row.append(node('span',place+'.','brezel-house-place'),node('span',group.entry.name),node('strong',String(group.total)));
    list.append(row);
   });
@@ -375,35 +395,48 @@
   const {card,head}=projectorTile('Gesamtauswertung','brezel-projector-summary');
   projectorNote(head,'Alle Spielgruppen · Heute');
   const placements=node('ol',undefined,'brezel-projector-places');
+  placements.setAttribute('aria-label','Gruppenrangliste');
   let rank=0;
   ranked.slice(0,7).forEach(({entry,total},i)=>{
    if(!i||total!==ranked[i-1].total)rank=i+1;
-   const line=node('li'),name=node('span',rank+'. '+entry.name);
-   name.title=entry.name;line.append(name,node('strong',total+' 🥨'));placements.append(line);
+   const line=node('li'),name=node('span',entry.name,'brezel-projector-rank-name');
+   if(rank===1&&total>0)line.className='brezel-projector-first';
+   name.title=entry.name;
+   line.append(node('span',rank+'.','brezel-projector-rank-place'),name,node('strong',total+' 🥨','brezel-projector-rank-total'));
+   placements.append(line);
   });
   card.append(placements);
   const high=values.flatMap(group=>{const x=group.highestRound??group.bestRounds.find(x=>x.order==='highest');return x?[x]:[];}).sort((a,b)=>b.points-a.points)[0];
   const low=values.flatMap(group=>group.bestRounds.filter(x=>x.order==='lowest')).sort((a,b)=>a.points-b.points)[0];
   const facts=node('dl',undefined,'brezel-projector-facts');
-  const fact=(label,value)=>{if(!value)return;facts.append(node('dt',label),node('dd',value));};
-  if(high)fact('Einzel hoch',de.format(high.points)+' · '+high.names[0]);
-  if(low)fact('Einzel tief',de.format(low.points)+' · '+low.names[0]);
+  facts.setAttribute('aria-label','Tagesbestwerte');
+  const fact=(label,score,names,tone)=>{
+   if(!names.length)return;
+   const pair=node('div',undefined,'brezel-projector-fact'),name=node('span',names[0]+(names.length>1?' +'+(names.length-1):''),'brezel-projector-fact-name');
+   const value=node('dd');
+   pair.dataset.tone=tone;name.title=names.join(', ');
+   value.append(name,node('strong',score,'brezel-projector-fact-score'));pair.append(node('dt',label),value);facts.append(pair);
+  };
+  if(high)fact('Einzel hoch',de.format(high.points)+' P.',high.names,'round');
+  if(low)fact('Einzel tief',de.format(low.points)+' P.',low.names,'round');
   for(const [order,label] of [['highest','300er'],['lowest','6er']]){
    const modes=values.flatMap(x=>x.milestones??[]).filter(x=>x.order===order);
    const max=Math.max(0,...modes.flatMap(x=>x.hits.map(y=>y.count)));
    const hitNames=modes.flatMap(x=>x.hits.filter(y=>y.count===max).map(y=>y.name));
-   if(max)fact(label,de.format(max)+'× · '+hitNames[0]+(hitNames.length>1?' +'+(hitNames.length-1):''));
+   if(max)fact(label,de.format(max)+'×',hitNames,'hits');
    const sets=modes.map(x=>x.bestSet).filter(Boolean);
    if(sets.length){
     const points=(order==='lowest'?Math.min:Math.max)(...sets.map(x=>x.points)),holders=sets.filter(x=>x.points===points).flatMap(x=>x.holders);
-    if(holders.length)fact(order==='lowest'?'Satz tief':'Satz hoch',de.format(points)+' P. · '+holders[0].name+(holders.length>1?' +'+(holders.length-1):''));
+    if(holders.length)fact(order==='lowest'?'Satz tief':'Satz hoch',de.format(points)+' P.',holders.map(x=>x.name),'sets');
    }
   }
-  card.append(facts);
+  if(facts.childElementCount)card.append(facts);
+  else projectorNote(card,'Noch keine Tagesbestwerte.');
   projector.dataset.count=String(Math.min(values.length,7));
   const tiles=values.slice(0,7).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true})).map(entry=>projectorGroup(entry,score.get(entry),inLead.has(entry)));
   if(values.length>7)projectorNote(card,'+'+(values.length-7)+' weitere Gruppen unter „Details“');
-  projector.replaceChildren(...(tiles.length?[...tiles,card]:[]));
+  if(tiles.length)tiles.splice(3,0,card);
+  projector.replaceChildren(...tiles);
  }
  function reloadDay(){
   if(root.hidden||resetting||viewDay===day())return;
