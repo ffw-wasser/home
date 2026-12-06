@@ -323,10 +323,12 @@ const pair=page.locator('#theater-phone-items .theater-product-pair'),quick=page
 assert.equal(await pair.count(),1);
 assert.deepEqual(await pair.locator('.theater-product').evaluateAll(nodes=>nodes.map(el=>el.dataset.item)),['water-glass','water-bottle']);
 assert.deepEqual(await pair.locator('.theater-serving-tag').evaluateAll(nodes=>nodes.map(el=>el.dataset.vessel)),['glas','flasche']);
-assert.equal(await pair.locator('.theater-serving-tag svg[aria-hidden=true]').count(),2);
+assert.equal(await pair.locator('[data-vessel=glas] svg[aria-hidden=true]').count(),1);
+assert.equal(await pair.locator('[data-vessel=flasche] svg').count(),0);
 assert.deepEqual(await pair.locator('.theater-serving-volume').allTextContents(),['0,2 l','0,5 l']);
 assert.equal(await quick.locator('[data-vessel=glas] svg').count(),1);
-assert.equal(await quick.locator('[data-vessel=flasche] svg').count(),1);
+assert.equal(await quick.locator('[data-vessel=tasse] svg').count(),1);
+assert.equal(await quick.locator('[data-vessel=flasche] svg').count(),0);
 assert.deepEqual(await quick.locator('.theater-quick-pair .theater-serving-tag').evaluateAll(nodes=>nodes.map(el=>el.dataset.vessel)),['glas','flasche']);
 for(const width of [320,390,768]){
  await page.setViewportSize({width,height:844});

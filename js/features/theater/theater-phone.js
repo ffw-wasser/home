@@ -68,14 +68,13 @@
  function undoTap(){if(busy||pending||!previous)return;counts=previous;previous=null;paint();try{remember();}catch(e){status(e.message);}}
  const vesselPaths={
   Glas:'M4 3h16l-2.5 17h-11L4 3Zm2 7h12',
-  Flasche:'M9 3h6m-5 0v5l-3 4v7a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7l-3-4V3m-7 11h10',
   Tasse:'M4 6h12v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6Zm12 2h2a2 2 0 0 1 0 4h-2M3 21h16'
  };
  function servingTag({container,size},product=false){
   const tag=node('span');tag.className=product?'theater-serving-tag theater-product-serving':'theater-serving-tag';
   const d=vesselPaths[container];
+  if(container)tag.dataset.vessel=container.toLowerCase();
   if(d){
-   tag.dataset.vessel=container.toLowerCase();
    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
    path.setAttribute('d',d);svg.append(path);tag.append(svg);
