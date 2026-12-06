@@ -12,9 +12,22 @@
  const celebration=$('brezel-house-celebration'),cheerName=$('brezel-house-celebration-name'),cheerPoints=$('brezel-house-celebration-points'),sparks=celebration.querySelector('.brezel-house-fireworks');
  const boards=$('brezel-house-boards'),dayBoards=$('brezel-house-day');
  const leaderBanner=$('brezel-house-lead'),leaderText=$('brezel-house-lead-text');
+ const projector=$('brezel-projector-tiles'),projectorLead=$('brezel-projector-lead'),projectorToggle=$('brezel-projector-toggle');
+ const wide=g.matchMedia('(min-width:1000px) and (min-height:540px) and (min-aspect-ratio: 8/5)');
+ let projectorChoice=null;
+ function syncProjector(){
+  const active=wide.matches&&projectorChoice!==false;
+  root.classList.toggle('brezel-projected',active);
+  projectorToggle.setAttribute('aria-pressed',String(active));
+  projectorToggle.textContent=active?'Details':'Leinwand';
+ }
+ projectorToggle.addEventListener('click',()=>{projectorChoice=!root.classList.contains('brezel-projected');syncProjector();});
+ wide.addEventListener('change',syncProjector);
+ syncProjector();
  const reset=$('brezel-house-reset'),dialog=$('brezel-house-reset-dialog');
  const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
  const day=()=>dayFormat.format(Date.now());
+ const groupTone=entry=>String(Array.from(String(entry.id??entry.name)).reduce((color,char)=>(color*31+char.codePointAt(0))%4,0));
  const queue=[];
  let resetting=false,loadedSource=null,viewDay=null,renderedSnapshot=null;
  let generation=0,watchEpoch=0,watching=false,pollTimer,showTimer;
@@ -68,11 +81,10 @@
   };
   poll();
  }
- function clear(){renderedSnapshot=null;generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();leaderBanner.hidden=true;leaderText.textContent='';boards.hidden=dayBoards.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
+ function clear(){renderedSnapshot=null;generation++;loadedSource=null;viewDay=null;if(dialog.open)dialog.close('cancel');stopCelebrations();groups.replaceChildren();leaders.replaceChildren();projector.replaceChildren();projectorLead.hidden=true;leaderBanner.hidden=true;leaderText.textContent='';boards.hidden=dayBoards.hidden=true;status.textContent='';button.disabled=false;reset.disabled=true;}
  function groupCard(entry,index,inLead){
   const card=node('article',undefined,'brezel-house-card');
-  const tone=Array.from(String(entry.id??entry.name)).reduce((color,char)=>(color*31+char.codePointAt(0))%4,0);
-  card.dataset.tone=String(tone);
+  card.dataset.tone=groupTone(entry);
   const title=node('h4',entry.name);
   title.id='brezel-house-group-'+(index+1);
   card.setAttribute('aria-labelledby',title.id);
@@ -226,6 +238,90 @@
   leaders.append(groupsCard,individual);
   for(const order of ['highest','lowest']){const card=milestoneCard(values,order,expanded.has(order));if(card)leaders.append(card);}
  }
+ // The fixed projection shares the same authorized snapshot and rankings as the detail view.
+ const de=new Intl.NumberFormat('de-DE');
+ function projectorTile(title,cls){
+  const card=node('article',undefined,'brezel-projector-tile '+cls),head=node('header');
+  head.append(node('h3',title));card.append(head);
+  return {card,head};
+ }
+ function projectorNote(parent,text,cls='brezel-projector-note'){parent.append(node('p',text,cls));}
+ function projectorGroup(entry,rankedTotal,leading){
+  const {card,head}=projectorTile(entry.name,'brezel-house-card');
+  card.dataset.tone=groupTone(entry);
+  const title=head.firstElementChild;
+  title.title=entry.name;
+  if(entry.name.length>36)title.className='brezel-projector-long';
+  const progress=entry.progress,current=entry.liveSet;
+  const stage=progress?.cancelled?'Vorzeitig beendet':progress?.setsRemaining===0?'Partie beendet':Number.isInteger(progress?.setsRemaining)?(current?'Satz '+current.setIndex+'/'+progress.setCount+' · ':'')+'Noch '+progress.setsRemaining+(progress.setsRemaining===1?' Satz':' Sätze'):'';
+  const subtitle=[leading?'🏆 Spitzenreiter':'',stage,current?(current.order==='lowest'?'Tief':'Hoch'):''].filter(Boolean).join(' · ');
+  projectorNote(head,[rankedTotal+' 🥨',subtitle].filter(Boolean).join(' · '));
+  const table=node('table',undefined,'brezel-projector-table');
+  table.setAttribute('aria-label','Spielstand '+entry.name);
+  const labels=['Rang / Name','🥨',...(current?['Live']:[])];
+  const header=table.createTHead().insertRow();
+  for(const label of labels){const cell=node('th',label);cell.scope='col';if(label==='🥨')cell.setAttribute('aria-label','Brezeln');header.append(cell);}
+  const rows=entry.ranking.map(x=>({...x})),liveRows=current?.rows??[];
+  // A displayed name can occur twice; consume the matched live row once.
+  const key=x=>x.name;
+  const byName=new Map();
+  for(const row of liveRows){const name=key(row);if(!byName.has(name))byName.set(name,[]);byName.get(name).push(row);}
+  for(const row of rows)row.live=byName.get(key(row))?.shift();
+  for(const players of byName.values())for(const row of players)rows.push({name:row.name,live:row});
+  const list=table.createTBody(),limit=8;
+  for(const player of rows.slice(0,limit)){
+   const row=list.insertRow(),name=node('th',(player.place?player.place+'. ':'')+player.name);
+   name.title=player.name;name.scope='row';
+   if(player.place===1&&player.pretzels>0)row.className='brezel-projector-winner';
+   row.append(name,node('td',player.pretzels===undefined?'–':String(player.pretzels)));
+   if(current)row.append(node('td',player.live?de.format(player.live.points):'–'));
+  }
+  if(rows.length)card.append(table);
+  else projectorNote(card,'Noch keine Ergebnisse');
+  if(rows.length>limit)projectorNote(card,'+'+(rows.length-limit)+' weitere unter „Details“');
+  const records=entry.bestRounds.map(x=>(x.order==='lowest'?'Tief ':'Hoch ')+de.format(x.points)+' · '+x.names.join(', '));
+  if(records.length){
+   const record=node('p',undefined,'brezel-projector-record');
+   for(const line of records)record.append(node('span',line));
+   card.append(record);
+  }
+  return card;
+ }
+ function renderProjector(values,ranked,inLead){
+  const score=new Map(ranked.map(x=>[x.entry,x.total]));
+  const {card,head}=projectorTile('Gesamtauswertung','brezel-projector-summary');
+  projectorNote(head,'Alle Spielgruppen · Heute');
+  const placements=node('ol',undefined,'brezel-projector-places');
+  let rank=0;
+  ranked.slice(0,7).forEach(({entry,total},i)=>{
+   if(!i||total!==ranked[i-1].total)rank=i+1;
+   const line=node('li'),name=node('span',rank+'. '+entry.name);
+   name.title=entry.name;line.append(name,node('strong',total+' 🥨'));placements.append(line);
+  });
+  card.append(placements);
+  const high=values.flatMap(group=>{const x=group.highestRound??group.bestRounds.find(x=>x.order==='highest');return x?[x]:[];}).sort((a,b)=>b.points-a.points)[0];
+  const low=values.flatMap(group=>group.bestRounds.filter(x=>x.order==='lowest')).sort((a,b)=>a.points-b.points)[0];
+  const facts=node('dl',undefined,'brezel-projector-facts');
+  const fact=(label,value)=>{if(!value)return;facts.append(node('dt',label),node('dd',value));};
+  if(high)fact('Einzel hoch',de.format(high.points)+' · '+high.names[0]);
+  if(low)fact('Einzel tief',de.format(low.points)+' · '+low.names[0]);
+  for(const [order,label] of [['highest','300er'],['lowest','6er']]){
+   const modes=values.flatMap(x=>x.milestones??[]).filter(x=>x.order===order);
+   const max=Math.max(0,...modes.flatMap(x=>x.hits.map(y=>y.count)));
+   const hitNames=modes.flatMap(x=>x.hits.filter(y=>y.count===max).map(y=>y.name));
+   if(max)fact(label,de.format(max)+'× · '+hitNames[0]+(hitNames.length>1?' +'+(hitNames.length-1):''));
+   const sets=modes.map(x=>x.bestSet).filter(Boolean);
+   if(sets.length){
+    const points=(order==='lowest'?Math.min:Math.max)(...sets.map(x=>x.points)),holders=sets.filter(x=>x.points===points).flatMap(x=>x.holders);
+    if(holders.length)fact(order==='lowest'?'Satz tief':'Satz hoch',de.format(points)+' P. · '+holders[0].name+(holders.length>1?' +'+(holders.length-1):''));
+   }
+  }
+  card.append(facts);
+  projector.dataset.count=String(Math.min(values.length,7));
+  const tiles=values.slice(0,7).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true})).map(entry=>projectorGroup(entry,score.get(entry),inLead.has(entry)));
+  if(values.length>7)projectorNote(card,'+'+(values.length-7)+' weitere Gruppen unter „Details“');
+  projector.replaceChildren(...(tiles.length?[...tiles,card]:[]));
+ }
  function reloadDay(){
   if(root.hidden||resetting||viewDay===day())return;
   clear();load();
@@ -245,6 +341,9 @@
    const label=inLead.size===1?'Spitzenreiter: ':'Gleichauf an der Spitze: ';
    leaderText.replaceChildren(node('strong',label),document.createTextNode(leadingGroups.map(entry=>entry.name).join(', ')+' · '+leadingScore+(leadingScore===1?' Brezel':' Brezeln')));
   }else leaderText.textContent='';
+  projectorLead.hidden=!inLead.size;
+  projectorLead.textContent=inLead.size?'🏆 '+leaderText.textContent:'';
+  renderProjector(values,ranked,inLead);
   renderLeaders(values,ranked);
   boards.hidden=!values.length;
   groups.replaceChildren(...values.map((entry,index)=>groupCard(entry,index,inLead.has(entry))));

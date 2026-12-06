@@ -215,6 +215,7 @@ const PUBLIC_FILES=[
   "./assets/help/guide/geraetehaus-theater.jpg",
   "./assets/help/guide/geraetehaus-brezel.jpg",
   "./assets/help/guide/geraetehaus-brezel-feuerwerk.jpg",
+  "./assets/help/guide/geraetehaus-brezel-leinwand.jpg",
   "./assets/help/guide/geraetehaus-veranstaltungen.jpg",
   "./assets/help/guide/h2o-theater.jpg",
   "./assets/help/guide/h2o-fitness.jpg",

@@ -37,7 +37,7 @@ await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=fals
 await page.locator('#theaterMenuView header button').click();
 await page.locator('#events-brezel').click();
 await page.locator('#brezel-house-groups').getByText('Tisch 1').waitFor();
-const dashboard=page.locator('#brezelHouseView'), groupCards=dashboard.locator('.brezel-house-card');
+const dashboard=page.locator('#brezelHouseView'), groupCards=dashboard.locator('#brezel-house-groups .brezel-house-card');
 const sectionOrder=await dashboard.locator('.brezel-house-section-heading').allTextContents();
 assert.deepEqual(sectionOrder,['Spielgruppen','Gesamtauswertung'],'live groups appear before the day rankings');
 const snow=dashboard.locator('#brezel-house-snow');
@@ -130,6 +130,56 @@ if(process.env.CAPTURE_BREZEL_DASHBOARD_HELP){
  sizes['geraetehaus-brezel']={width:Math.round(box.width),height:Math.round(box.height)};
  fs.writeFileSync(sizesFile,JSON.stringify(sizes,null,2)+'\n');
 }
+// A seven-table projector snapshot uses the real Gerätehaus entry point and synthetic scores.
+await page.evaluate(()=>{
+ window.qaStandardRequest=DrinksPush.request;
+ DrinksPush.request=async(...args)=>{
+  const data=await qaStandardRequest(...args);
+  if(args[1]!=='/admin/portal/brezel/list'||!data.groups.length)return data;
+  return {groups:[...data.groups,...Array.from({length:4},(_,i)=>{
+   const ranking=Array.from({length:8},(_,j)=>({name:'Spieler '+(j+1)+' · Mustername',place:j+1,pretzels:j===0?2:0}));
+   return {id:'sample-'+i,name:i===3?'Wassermer Würfelgemeinschaft':'Tisch '+(i+4),ranking,
+    progress:{setCount:5,setsRemaining:3},liveSet:{setIndex:3,rounds:6,order:'lowest',rows:ranking.map((x,j)=>({name:x.name,points:8+j,entered:2}))},
+    bestRounds:[{order:'lowest',points:6,names:[ranking[0].name]},{order:'highest',points:285,names:[ranking[1].name]}],
+    highestRound:{points:285,names:[ranking[1].name]}};
+  })]};
+ };
+});
+for(const [width,height] of [[1024,576],[1280,720],[1920,1080]]){
+ await page.setViewportSize({width,height});
+ await dashboard.getByRole('button',{name:'Aktualisieren'}).click();
+ const projection=dashboard.locator('#brezel-projector');
+ await projection.getByRole('heading',{name:'Wassermer Würfelgemeinschaft'}).waitFor();
+ assert.equal(await projection.locator('article').count(),8);
+ assert.equal(await dashboard.locator('#brezel-house-boards').isVisible(),false);
+ assert.match(await dashboard.locator('#brezel-projector-lead').innerText(),/Spitzenreiter: Tisch 3/);
+ const fits=await projection.locator('article').evaluateAll(cards=>cards.map(card=>{
+  const r=card.getBoundingClientRect();
+  return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,scroll:card.scrollHeight-card.clientHeight};
+ }));
+ assert.equal(new Set(fits.map(x=>x.x)).size,4);
+ assert.equal(new Set(fits.map(x=>x.y)).size,2);
+ assert.ok(fits.every(x=>x.right<=width&&x.bottom<=height&&x.scroll<=1),JSON.stringify({width,fits}));
+ const board=await dashboard.evaluate(el=>({scroll:el.scrollHeight-el.clientHeight,top:el.scrollTop}));
+ assert.deepEqual(board,{scroll:0,top:0});
+ if(width===1920&&process.env.CAPTURE_BREZEL_PROJECTOR_HELP){
+  const dir=path.join(root,'assets/help/guide');
+  await page.mouse.move(0,0);
+  await dashboard.screenshot({path:path.join(dir,'geraetehaus-brezel-leinwand.jpg'),type:'jpeg',quality:88,animations:'disabled'});
+  const file=path.join(dir,'screens.json'),sizes=JSON.parse(fs.readFileSync(file,'utf8'));
+  sizes['geraetehaus-brezel-leinwand']={width,height};
+  fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');
+ }
+}
+await dashboard.getByRole('button',{name:'Details',exact:true}).click();
+await dashboard.locator('#brezel-house-groups').getByRole('heading',{name:'Wassermer Würfelgemeinschaft'}).waitFor();
+assert.equal(await dashboard.locator('#brezel-projector').isVisible(),false);
+await dashboard.getByRole('button',{name:'Leinwand',exact:true}).click();
+assert.equal(await dashboard.locator('#brezel-projector').isVisible(),true);
+await page.setViewportSize({width:1024,height:900});
+await page.evaluate(()=>{DrinksPush.request=qaStandardRequest;});
+await dashboard.getByRole('button',{name:'Aktualisieren'}).click();
+await dashboard.locator('#brezel-house-status').getByText('3 Spielgruppen',{exact:true}).waitFor();
 await page.evaluate(()=>{qaTableThreePretzels=3;});
 await lead.getByText('Gleichauf an der Spitze:',{exact:true}).waitFor();
 assert.equal(await lead.locator('p').textContent(),'Gleichauf an der Spitze: Tisch 1, Tisch 2, Tisch 3 · 4 Brezeln');
