@@ -340,7 +340,8 @@ Anmeldeversuche werden vor der KDF je Client-IP (30/5 Minuten) und zusätzlich n
 Benutzername-HMAC (10/5 Minuten, auch über mehrere IPs) begrenzt. Fehler verraten nicht,
 ob Benutzername oder Passwort falsch war. Unbekannte Namen erhalten dieselbe KDF-Arbeit.
 Sitzungstokens sind zufällig und werden serverseitig nur gehasht gespeichert, maximal
-30 Tage gültig. Abmelden entfernt nur das aktuelle Token. Erneute Bestätigung rotiert
+90 Tage ab Anmeldung gültig. Vorhandene Sitzungen behalten ihre bisherige Frist.
+Abmelden entfernt nur das aktuelle Token. Erneute Bestätigung rotiert
 nur diese Sitzung. Sicherheitsänderungen benötigen eine höchstens fünf Minuten alte
 Anmeldung; die Oberfläche fragt bei Passwortsitzungen erneut nach dem aktuellen Passwort.
 Eine Passwortänderung ersetzt die Credential-ID und sperrt alle bisherigen
