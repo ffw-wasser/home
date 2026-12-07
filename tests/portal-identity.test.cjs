@@ -50,7 +50,9 @@ test('Portal: real signatures, scope binding, replay, origin/RP-ID/UV and expiry
  const payload=await p.login({portal:true});assert.equal((await f.call('passkey/portal/login/verify',payload)).status,200);assert.equal((await f.call('passkey/portal/login/verify',payload)).status,401);
  const expired=await p.login({portal:true});f.clock.now+=300001;assert.equal((await f.call('passkey/portal/login/verify',expired)).status,401);
  assert.equal((await request(f,'/portal/passkey/enroll/options',{},s.token)).status,401,'security step-up required');
- f.clock.now+=31*86400000;assert.equal((await request(f,'/portal/list',own(s),s.token)).status,401);
+ assert.equal(s.expiresAt,f.sql.prepare('SELECT MIN(created_at) AS created_at FROM portal_identity_sessions').get().created_at+90*86400000);
+ f.clock.now=s.expiresAt-1;assert.equal((await request(f,'/portal/list',own(s),s.token)).status,200);
+ f.clock.now=s.expiresAt;assert.equal((await request(f,'/portal/list',own(s),s.token)).status,401);
 });
 test('Portal: GF role loss and removal apply to active sessions',async()=>{
  const {f,s}=await enrolled();

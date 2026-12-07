@@ -52,7 +52,7 @@ Die frühere Beschränkung auf WhatsApp ist durch diesen Auftrag ersetzt.
 
 - Ein freigegebener Passkey identifiziert das Mitglied sowohl im persönlichen Portal
   als auch bei gemeinsamen `termin.html?event=…`-Links. Kein separater WhatsApp-Passkey.
-- Sitzung: zufälliges 256-Bit-Bearer-Token, nur der Hash in D1; fest 30 Tage gültig.
+- Sitzung: zufälliges 256-Bit-Bearer-Token, nur der Hash in D1; fest 90 Tage ab Portal-Anmeldung gültig; bestehende Sitzungen behalten ihre ursprüngliche Frist.
   Kachelwechsel benötigen keine Benutzerprüfung. Erneute Anmeldung rotiert die aktuelle
   Sitzung; andere eigene Browser bleiben verbunden. Höchstens 20 Sitzungen je Alias.
 - Konto → Sicherheit: Passkey hinzufügen (maximal fünf), andere Passkeys sperren,

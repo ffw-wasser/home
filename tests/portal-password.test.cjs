@@ -52,7 +52,9 @@ test('Password: limits include username across distributed clients; expired sess
  assert.equal((await login(f,'test.user',PASSWORD,'','192.0.2.88')).status,429);
  f.clock.now+=300001;const second=(await login(f)).value;const recent=(await request(f,'password/confirm',{password:PASSWORD},s.token)).value;
  assert.equal((await request(f,'sessions/revoke',{},recent.token)).status,200);assert.equal(await list(f,second),401);assert.equal(await list(f,recent),200);
- f.clock.now+=31*86400000;assert.equal(await list(f,recent),401);
+ assert.equal(recent.expiresAt,f.clock.now+90*86400000);
+ f.clock.now=recent.expiresAt-1;assert.equal(await list(f,recent),200);
+ f.clock.now=recent.expiresAt;assert.equal(await list(f,recent),401);
 });
 test('Password: passkeys remain usable and password member can add a passkey with fresh confirmation',async()=>{
  const {f,s}=await enrolled(),{passkey}=require('./helpers/passkey-authenticator.cjs');

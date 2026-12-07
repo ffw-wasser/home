@@ -2,6 +2,7 @@
 (function(g){
  'use strict';
  const RP='ffw-wasser.github.io',ORIGIN='https://ffw-wasser.github.io',TTL=300000;
+ const PORTAL_SESSION_MS=90*86400000;
  const fail=(message='Passkey konnte nicht bestätigt werden. Bitte erneut versuchen.',status=401)=>{throw Object.assign(Error(message),{status});};
  // Android WebView uses a certificate-bound app origin. Accept only the
  // explicitly configured signing certificates; website authentication stays valid.
@@ -203,7 +204,7 @@
   if(approval&&(approval.alias!==key.alias||approval.revision!==key.revision))fail('Freigabe gehört zu einem anderen Mitglied.',403);
   const grant=await env.DB.prepare('SELECT id FROM portal_identity_grants WHERE id=?').bind(key.id).first();
   if(!grant&&!approval)fail('Einmalige Portal-Freigabe durch die Verwaltung erforderlich. Bestehende Terminzugänge bleiben eingeschränkt.',403);
-  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=now+30*86400000;
+  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=now+PORTAL_SESSION_MS;
   const permission=approval?'EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND expires_at>?)':'EXISTS(SELECT 1 FROM portal_identity_grants WHERE id=?)';
   const args=approval?[approval.id,now]:[key.id];
   const guard='EXISTS(SELECT 1 FROM portal_passkeys WHERE id=? AND alias=? AND revision=? AND counter=?) AND EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND '+permission;
@@ -254,7 +255,7 @@
  }
  async function passwordSession(env,key,replaceAuth){
   await owner(env,key.alias,key.revision);
-  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=now+30*86400000;
+  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=now+PORTAL_SESSION_MS;
   let previous=null;try{previous=await session(env,replaceAuth);}catch{}
   if(previous&&previous.record.alias!==key.alias)fail('Bitte vor einem Mitgliederwechsel zuerst abmelden.',403);
   const replace=previous?.row.token_hash||'';
