@@ -1,9 +1,22 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
+const {newSetup,restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
+test('Neue Partien starten mit zehn Sätzen und zehn Runden; laufende Partien bleiben unverändert',()=>{
+ for(const game of [restoreGame(null),restoreLegacy(null).game,newSetup(players,'lowest',true)]){
+  assert.equal(game.setCount,10);
+  assert.equal(game.rounds,10);
+  assert.ok(game.players.every(p=>p.scores.length===10&&p.scores.every(n=>n===null)));
+ }
+ assert.deepEqual(newSetup(players,'lowest',true).players.map(p=>p.name),['Clara','Anna','Ben']);
+ const saved=make({setCount:4,setIndex:2});
+ assert.equal(saved.setCount,4);
+ assert.equal(saved.rounds,2);
+ assert.equal(saved.setIndex,2);
+ assert.deepEqual(saved.players,players);
+});
 test('Die Wertung bestimmt die Reihenfolge aller addierten Spielrunden',()=>{
  assert.deepEqual(ranking(make()).map(x=>[x.name,x.sum,x.place]),[['Anna',23,1],['Ben',12,2],['Clara',12,2]]);
  assert.deepEqual(ranking(make({order:'lowest'})).map(x=>[x.name,x.sum,x.place]),[['Ben',12,1],['Clara',12,1],['Anna',23,3]]);
