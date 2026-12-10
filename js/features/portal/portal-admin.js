@@ -516,7 +516,7 @@ continue;}
   if(version!==generation)return;admin();
   const result=await request('identity-ticket',{alias:record.alias,revision:record.revision,reset});
   if(version!==generation)return;admin();
-  if(!/^[\w-]{43}$/.test(result.code||'')||!Number.isFinite(result.expiresAt)||result.expiresAt<=Date.now()||result.expiresAt>Date.now()+31*60000)throw Error('Keine gültige Freigabe erhalten. Bitte erneut versuchen.');
+  if(!/^[\w-]{43}$/.test(result.code||'')||!Number.isFinite(result.expiresAt)||result.expiresAt<=Date.now()||result.expiresAt>Date.now()+(24*60+1)*60000)throw Error('Keine gültige Freigabe erhalten. Bitte erneut versuchen.');
   const url=new URL('deckel.html',location.href);url.search='';url.hash='setup='+result.code;drawPersonalQR(url.href);
   $('qr-status').textContent='';
   $('identity-code').value=result.code;$('identity-result').hidden=false;
