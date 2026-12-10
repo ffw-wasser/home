@@ -32,7 +32,7 @@ berechtigt nicht zum Mitgliederzugang. Die Android-Web-App bleibt verfügbar.
 3. Bei einem neuen H₂O-Zugang vor Ort die Identität prüfen, das richtige Mitglied
    auswählen und Zugangseinrichtung freigeben. Den persönlichen QR mit der normalen
    Handykamera außerhalb der App scannen, Link öffnen und Passkey oder Benutzername
-   und Passwort einrichten. Das Einmalticket gilt 30 Minuten.
+   und Passwort einrichten. Das Einmalticket gilt 24 Stunden.
 4. Bestehende Konten direkt anmelden, auch auf weiteren Geräten. Eine Play-Testfreigabe
    gewährt keinen Zugang zu persönlichen Feuerwehrdaten.
 

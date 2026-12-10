@@ -2,7 +2,7 @@
 (function(g){
  'use strict';
  const RP='ffw-wasser.github.io',ORIGIN='https://ffw-wasser.github.io',TTL=300000;
- const PORTAL_SESSION_MS=90*86400000;
+ const PORTAL_SESSION_MS=90*86400000,PORTAL_TICKET_MS=24*60*60*1000;
  const fail=(message='Passkey konnte nicht bestätigt werden. Bitte erneut versuchen.',status=401)=>{throw Object.assign(Error(message),{status});};
  // Android WebView uses a certificate-bound app origin. Accept only the
  // explicitly configured signing certificates; website authentication stays valid.
@@ -112,7 +112,7 @@
  async function admin(env,data){
   const record=await owner(env,data.alias,data.revision);
   if(data.reset===true)await revoke(env,record); // Enrollment marker intentionally survives recovery.
-  const code=random(),id=await hash('portal-ticket:'+code),expiresAt=Date.now()+30*60000,epoch=await generation(env,record.alias);
+  const code=random(),id=await hash('portal-ticket:'+code),expiresAt=Date.now()+PORTAL_TICKET_MS,epoch=await generation(env,record.alias);
   await env.DB.batch([env.DB.prepare('DELETE FROM portal_identity_tickets WHERE alias=? OR expires_at<?').bind(record.alias,Date.now()),env.DB.prepare('INSERT INTO portal_identity_tickets(id,alias,revision,generation,expires_at) VALUES(?,?,?,?,?)').bind(id,record.alias,record.revision,epoch,expiresAt)]);
   return {code,expiresAt};
  }

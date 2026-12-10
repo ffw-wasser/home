@@ -124,7 +124,7 @@ bleibt bis zur Freigabe des Store-Links ein Hinweis mit Browseralternative sicht
 
 Neue Mitglieder werden anschließend vor Ort verifiziert: Identität prüfen, Mitglied
 auswählen und Zugangseinrichtung freigeben. Der persönliche QR und Freigabecode
-verwenden das bestehende serverseitig autorisierte Einmalticket (30 Minuten). Mit der
+verwenden das bestehende serverseitig autorisierte Einmalticket (24 Stunden). Mit der
 normalen Handykamera außerhalb der App scannen und den Link öffnen. Der QR wird lokal
 erzeugt und bei Mitgliederwechsel, Sperren und Ablauf gelöscht. Keine E-Mail-Einladung.
 Bestehende Zugänge auf weiteren Geräten direkt anmelden. Installation und persönliche
