@@ -112,10 +112,10 @@
  }
  function panel(event,{api,shareURL,onSaved}){
   const box=node('section');box.className='portal-motif-tools';
-  const heading=node('h3','WhatsApp-Linkvorschau'),select=node('select'),label=node('label','Motiv'),canvas=node('canvas'),status=node('p'),publicNote=node('p','Wer den Link hat, kann das Vorschaubild sehen. Rückmeldungen bleiben geschützt.');
+  const heading=node('h3','WhatsApp-Vorschau'),select=node('select'),label=node('label','Motiv'),canvas=node('canvas'),status=node('p'),publicNote=node('p','Das Bild ist über den Link sichtbar. Rückmeldungen bleiben geschützt.');
   label.append(select);status.setAttribute('role','status');canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Vorschau der WhatsApp-Linkkarte');
   const detail=node('input');detail.type='checkbox';detail.checked=true;const detailsLabel=node('label');detailsLabel.className='portal-motif-checkbox';detailsLabel.append(detail,node('span','Titel und Datum im Bild anzeigen'));
-  const anchor=node('a','In WhatsApp teilen');anchor.className='btn portal-whatsapp-share';anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.hidden=true;
+  const anchor=node('a','In WhatsApp teilen');anchor.className='portal-motif-primary';anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.hidden=true;
   const plain=node('a','Ohne Bild teilen');plain.href=shareURL();plain.target='_blank';plain.rel='noopener noreferrer';
   let revision=0,painted=0,selectedImage=null,savedId=event.whatsappPreview?.id,motifs=[],working=false;
   const prepare=button('Motiv speichern & Link vorbereiten',async()=>{
@@ -124,17 +124,17 @@
    try{
     const result=await api('whatsapp/prepare',{eventId:event.id,start:event.start,motif:select.value,image:jpeg(canvas)});
     const href=url(event,result.id);if(!href)throw Error('Der Vorschaulink konnte nicht bestätigt werden.');
-    savedId=result.id;anchor.href=shareURL(href);anchor.hidden=false;status.textContent='Motiv gespeichert. Der Link ist bereit.';onSaved(result);clear.hidden=false;anchor.focus({preventScroll:true});
+    savedId=result.id;anchor.href=shareURL(href);anchor.hidden=false;prepare.hidden=true;status.textContent='Motiv gespeichert. Der Link ist bereit.';onSaved(result);clear.hidden=false;anchor.focus({preventScroll:true});
    }catch(error){status.textContent=error.message||'Link nicht vorbereitet. Du kannst weiterhin ohne Bild teilen.';}
    finally{working=false;prepare.disabled=false;select.disabled=false;detail.disabled=false;}
   });
   const clear=button('Motiv vom Termin entfernen',async()=>{
    if(working||!savedId)return;
-   try{await api('whatsapp/clear',{eventId:event.id});savedId=null;clear.hidden=true;anchor.hidden=true;onSaved(null);status.textContent='Motiv vom Termin entfernt.';}
+   try{await api('whatsapp/clear',{eventId:event.id});savedId=null;clear.hidden=true;anchor.hidden=true;prepare.hidden=false;onSaved(null);status.textContent='Motiv vom Termin entfernt.';}
    catch(error){status.textContent=error.message;}
   });clear.hidden=!savedId;
   async function draw(){
-   const current=++revision,key=select.value;painted=0;selectedImage=null;anchor.hidden=true;prepare.disabled=true;status.textContent='';
+   const current=++revision,key=select.value;painted=0;selectedImage=null;anchor.hidden=true;prepare.hidden=false;prepare.disabled=true;status.textContent='';
    try{
     if(validId(key)){
      status.textContent='Motiv wird geladen …';
@@ -183,7 +183,11 @@
   add.append(node('summary','Eigenes Motiv hinzufügen'),node('p','Ohne festes Datum hochladen, damit du das Bild wiederverwenden kannst.'),nameLabel,fileLabel,addButton,remove);
   select.onchange=()=>{remove.hidden=!validId(select.value);return draw();};
   detail.onchange=()=>draw();
-  box.append(heading,label,canvas,detailsLabel,publicNote,add,prepare,anchor,plain,clear,readyCatalog,status);
+  const more=node('details'),actions=node('div');
+  more.className='portal-motif-options';more.append(node('summary','Bildoptionen'),detailsLabel,add,clear);
+  actions.className='portal-motif-actions';prepare.classList.add('portal-motif-primary');plain.className='portal-motif-plain';
+  actions.append(prepare,anchor,plain);
+  box.append(heading,label,canvas,publicNote,actions,more,readyCatalog,status);
   options();draw();loadCatalog();return box;
  }
  g.PortalWhatsAppPreview={panel,card};

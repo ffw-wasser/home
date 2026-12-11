@@ -1647,22 +1647,33 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 .portal-swap-seat:not([hidden]):active{background:rgb(21 63 106 / .12)}
 .portal-swap-changed strong{color:#125d4b;text-decoration:underline;text-underline-offset:.18em}
 
-/* WhatsApp: one quiet artwork slot in compact and expanded appointments. */
-.portal-whatsapp-wrap{min-width:0;grid-column:1/-1}
-.portal-motif-tools{display:grid;min-width:0;gap:.55rem;margin:.5rem 0;padding:.7rem;border:1px solid #c9dbe6;border-radius:12px;background:#eff7fb}
+/* Motive share the portal's card styles; editing stays out of the agenda. */
+.portal-whatsapp-wrap{flex:1 1 100%;min-width:0}
+.portal-whatsapp-wrap>.portal-whatsapp-share{width:100%}
+.portal-motif-tools{display:grid;min-width:0;gap:.45rem;margin:.5rem 0 0;padding:.65rem;border:1px solid #d5e0e8;border-radius:12px;background:#f8fafc}
 .portal-motif-tools[hidden],.portal-motif-tools [hidden]{display:none}
 .portal-motif-tools h3,.portal-motif-tools p{margin:0}
-.portal-motif-tools label:not(.portal-motif-checkbox){display:grid;gap:.3rem}
+.portal-motif-tools p{color:#425d77;font-size:.875em}
+.portal-motif-tools label:not(.portal-motif-checkbox){display:grid;gap:.22rem}
 .portal-motif-tools select,.portal-motif-tools input{max-width:100%;min-width:0}
+.portal-motif-tools select{width:100%;min-height:44px}
 .portal-motif-tools canvas{display:block;width:100%;aspect-ratio:1200/630;border-radius:8px}
-.portal-motif-tools .portal-motif-checkbox{display:flex;align-items:center;gap:.5rem}
-.portal-motif-tools details{display:grid;padding:.45rem;background:white;border-radius:8px}
+.portal-motif-tools .portal-motif-checkbox{display:flex;align-items:center;gap:.5rem;min-height:44px}
+.portal-motif-tools details{min-width:0;padding:0 .25rem}
 .portal-motif-tools details>*+*{margin-block-start:.4rem}
-.portal-motif-tools summary{cursor:pointer;font-weight:650}
-.portal-motif-tools a{justify-self:start;min-height:44px;align-content:center}
+.portal-motif-tools summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650;color:#31546d}
+.portal-motif-options{border-top:1px solid #dbe5ed}
+.portal-motif-actions{display:grid;gap:.14rem;min-width:0}
+.portal-motif-actions .portal-motif-primary:not([hidden]){display:block;width:100%;min-height:44px;padding:.55rem .65rem;background:#075baf;border:1px solid #075baf;border-radius:10px;color:#fff;text-align:center;align-content:center;text-decoration:none}
+.portal-motif-actions .portal-motif-primary:disabled{opacity:.55}
+.portal-motif-tools .portal-motif-plain{min-height:44px;align-content:center;justify-self:start;color:#31546d;font-weight:600;text-underline-offset:.16em}
 .portal-motif-tools p:empty{display:none}
 .portal-motif-card{display:block;object-fit:cover;border-radius:8px}
-.portal-agenda-entry:not([open]) .portal-agenda-content:has(>.portal-motif-thumb){position:relative;padding-inline-end:40px}
-.portal-agenda-content>.portal-motif-thumb{position:absolute;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);width:34px;height:34px;object-position:86% 50%}
+.portal-agenda-entry:not([open]) .portal-agenda-content:has(>.portal-motif-thumb){position:relative;padding-inline-end:37px}
+.portal-agenda-content>.portal-motif-thumb{position:absolute;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);width:31px;height:31px;object-position:86% 44%;filter:saturate(.8)}
 .portal-agenda-entry[open] .portal-motif-thumb{display:none}
-.portal-event-content>.portal-motif-hero{width:100%;max-height:180px;aspect-ratio:1200/630;object-fit:contain;object-position:center;background:#112e49;margin:.35rem 0}
+.portal-event-content>.portal-motif-hero{width:min(100%,304px);height:auto;aspect-ratio:1200/630;object-fit:contain;object-position:center;background:#112e49;margin:.3rem 0 .45rem}
+.portal-motif-tools,.portal-motif-actions{grid-template-columns:minmax(0,1fr)}
+.portal-motif-tools *{min-inline-size:0}
+.portal-motif-tools :is(button,a,summary,label,h3,p){overflow-wrap:anywhere}
+.portal-motif-tools :is(button,a){white-space:normal;max-width:100%;box-sizing:border-box}

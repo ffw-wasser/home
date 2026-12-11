@@ -178,6 +178,9 @@ const root=path.resolve(__dirname,'..');
    const box=await tools.boundingBox();sizes['h2o-whatsapp-motiv']={width:Math.round(box.width),height:Math.round(box.height)};
    fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');
   }
+  const detailOptions=tools.locator('.portal-motif-options');
+  assert.equal(await detailOptions.getByRole('checkbox').isVisible(),false,'editing controls are hidden by default');
+  await detailOptions.getByText('Bildoptionen',{exact:true}).click();
   await tools.getByText('Eigenes Motiv hinzufügen',{exact:true}).click();
   await tools.getByLabel('Name im Katalog').fill('Digitalfunk Demo');
   await tools.getByLabel('Bilddatei').setInputFiles(path.join(root,'assets/help/guide/h2o-platztausch.jpg'));
@@ -186,6 +189,14 @@ const root=path.resolve(__dirname,'..');
   await tools.getByRole('button',{name:'Motiv speichern & Link vorbereiten'}).click();
   const withPicture=tools.getByRole('link',{name:'In WhatsApp teilen',exact:true});
   await withPicture.waitFor();
+  assert.equal(await prepareMotif.isVisible(),false,'single primary action after the link is ready');
+  for(const [width,scale] of [[320,100],[320,200],[390,100],[768,100]]){
+   await page.setViewportSize({width,height:844});
+   await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+   assert.equal(await tools.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'preview fits '+width+'px at '+scale+'%');
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>document.documentElement.style.fontSize='100%');
   const message=new URL(await withPicture.getAttribute('href')).searchParams.get('text');
   const prepared=message.split('\n').at(-1);
   assert.match(prepared,/\/terminvorschau\//);
@@ -202,6 +213,7 @@ const root=path.resolve(__dirname,'..');
   await agendaToggle.click();
   await eventCard.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).click();
   await overview.getByRole('button',{name:/Termin in WhatsApp teilen:/}).click();
+  await detailOptions.getByText('Bildoptionen',{exact:true}).click();
   await tools.getByRole('button',{name:'Motiv vom Termin entfernen'}).click();
   await tools.getByRole('status').getByText('Motiv vom Termin entfernt.').waitFor();
   assert.equal(await cardImage.count(),0);
