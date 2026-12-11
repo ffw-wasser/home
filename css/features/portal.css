@@ -1654,9 +1654,10 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 .portal-motif-tools[hidden],.portal-motif-tools [hidden]{display:none}
 .portal-motif-tools h3,.portal-motif-tools p{margin:0}
 .portal-motif-tools p{color:#425d77;font-size:.875em}
-.portal-motif-tools label:not(.portal-motif-checkbox){display:grid;gap:.22rem}
+.portal-motif-tools label:not(.portal-motif-checkbox){display:grid;grid-template-columns:minmax(0,1fr);gap:.22rem;overflow:clip;padding:2px}
 .portal-motif-tools select,.portal-motif-tools input{max-width:100%;min-width:0}
 .portal-motif-tools select{width:100%;min-height:44px}
+.portal-motif-tools input[type=file]{width:100%;box-sizing:border-box;overflow:hidden}
 .portal-motif-tools canvas{display:block;width:100%;aspect-ratio:1200/630;border-radius:8px}
 .portal-motif-tools .portal-motif-checkbox{display:flex;align-items:center;gap:.5rem;min-height:44px}
 .portal-motif-tools details{min-width:0;padding:0 .25rem}
