@@ -1,6 +1,6 @@
 {
   "title": "Datenschutz · H₂O Portal und Gerätehaus-Anwendung",
-  "updated": "11. Dezember 2026",
+  "updated": "27. November 2026",
   "sections": [
     {
       "title": "Verantwortlicher und Kontakt",
@@ -75,7 +75,6 @@
       "paragraphs": [
         "GitHub Pages liefert die öffentlichen Programmdateien. Cloudflare betreibt den geschützten Portaldienst und die Datenbank. Cloudflare D1 und R2 speichern zusätzlich die geschützten Verwaltungsdaten und Berichte. Frühere OneDrive-Kopien bleiben als unabhängige Sicherung erhalten und werden nicht mehr mit der Anwendung abgeglichen. Google liefert die eingerichteten Kalendertermine. Berechtigte Verwaltungs- und Führungskräfte erhalten nur die für ihre Funktionen freigegebenen Informationen.",
         "Push-Mitteilungen sind freiwillig. Dafür werden eine Gerätekennung und der Freigabestatus verarbeitet; auf dem Sperrbildschirm steht ein allgemeiner Hinweis. Ein Kalenderabo verwendet einen persönlichen, zurücksetzbaren Nur-Lese-Link. Beim Kalenderabruf werden die für dich freigegebenen Termine an deinen Kalenderdienst übertragen. Kalender und Mitteilungen lassen sich unter Konto & Sicherheit verwalten. In der nativen iPhone-App erfolgt die Zustellung über Apple Push Notification service, in der nativen Android-App über Google Firebase Cloud Messaging. Hierfür verarbeiten Apple beziehungsweise Google insbesondere die Push-Gerätekennung und technische Zustelldaten. Die Firebase-Registrierung wird in der Android-App erst bei ausdrücklicher Aktivierung angefordert; Firebase Analytics ist nicht eingebunden.",
-        "Gruppenführer können Motive verschlüsselt im H₂O-Katalog speichern. Erst wenn ein Gruppenführer einen Link mit Motiv vorbereitet, wird das fertige Bild für Personen und Dienste mit diesem Link abrufbar, etwa für die WhatsApp-Vorschau. Titel und Datum können im Bild ausgeblendet werden. Teilnehmerlisten und Rückmeldungen bleiben geschützt. Das Bild kann in H₂O entfernt werden und läuft spätestens 45 Tage nach Erstellung oder sieben Tage nach Terminende ab. Bereits empfangene Kopien oder Vorschauen können beim Empfänger verbleiben.",
         "PayPal wird erst beim Öffnen des Zahlungslinks aufgerufen. OpenLigaDB liefert Daten bei Nutzung des Fußballbereichs. Beim Öffnen externer Unterlagen erhält der jeweilige Anbieter die für den Abruf nötigen Verbindungsdaten. Technische Verbindungsdaten können auch bei den Hostinganbietern anfallen.",
         "Die App enthält keine eigenen Werbe- oder Analyse-SDKs. Eine Nutzung zum Werbetracking ist nicht eingerichtet. Die genutzten internationalen Dienste können Daten außerhalb der EU bzw. des EWR verarbeiten, insbesondere in den USA; eine ausschließlich deutsche Speicherung wird nicht zugesagt. Angaben der Anbieter zu Datenstandorten, Angemessenheitsbeschlüssen und vertraglichen Schutzmechanismen stehen unter den folgenden Links."
       ],
