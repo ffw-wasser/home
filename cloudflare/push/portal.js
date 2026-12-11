@@ -17,6 +17,7 @@
   ...g.PortalHydrants.schema,
   ...(g.WhatsAppPasskeys?.schema||[]),
   'CREATE TABLE IF NOT EXISTS portal_bonus_policy (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)',
+  'CREATE TABLE IF NOT EXISTS portal_seat_plans (event TEXT NOT NULL, source TEXT NOT NULL, expires_at INTEGER NOT NULL, payload TEXT NOT NULL, version INTEGER NOT NULL, PRIMARY KEY(event,source))',
   'CREATE TABLE IF NOT EXISTS portal_rules (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)',
   'CREATE TABLE IF NOT EXISTS portal_birthdays (member TEXT NOT NULL,year INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(member,year))',
   'CREATE TABLE IF NOT EXISTS portal_checkin_windows (id TEXT PRIMARY KEY, source TEXT NOT NULL, type TEXT NOT NULL, expires_at INTEGER NOT NULL)',
@@ -292,6 +293,20 @@
    return {...assignment,shortName};
   });
  }
+ function staffingSeatIssue(person,{role,requirement,vehicle}){
+  const {member,options}=person,stored=member.staffingProfile?.roles||[];
+  if(vehicle&&(role==='Maschinist'||requirement==='Maschinist')&&!g.TacticsEngine.canDriveVehicle(member,vehicle))return 'Fahrberechtigung für '+vehicle+' fehlt.';
+  if(tacticalRoles.includes(role)&&!options.some(option=>option.role===role))return g.CalendarPresentation.crewRoleLabel(role)+' nicht hinterlegt.';
+  if(requirement==='AGT')return member.agt===true?'':'Atemschutzqualifikation nicht hinterlegt.';
+  if(requirement==='TF')return ['ATF','WTF','STF'].some(role=>stored.includes(role))||member.replyRoles?.includes('ATF')?'':'Truppführerqualifikation nicht hinterlegt.';
+  return !requirement||options.some(option=>option.role===requirement)?'':g.CalendarPresentation.crewRoleLabel(requirement)+' nicht hinterlegt.';
+ }
+ function staffingAssignment(person,{role,requirement,vehicle}){
+  const additionalRoles=['GF','Maschinist','AGT'].filter(extra=>extra!==role&&(extra==='AGT'?person.breathingActive:person.options.some(option=>option.role===extra)));
+  return {memberId:person.member.id,role,name:person.name,...(vehicle?{vehicle}:{}),
+   ...(requirement&&requirement!==role?{requirement}:{}),...(additionalRoles.length?{additionalRoles}:{}),
+   ...(g.TacticsEngine.STANDARD_CREW_ROLES.includes(role)?{withoutBreathing:!person.breathingActive}:{})};
+ }
  function staffingLevel(people,required,roles,standard=[],vehicle=null,addStaffel=false){
   const standardCrew=g.TacticsEngine.STANDARD_CREW_ROLES;
   const vehicleSlots=(crew,vehicle)=>crew.map(role=>({role,vehicle,requirement:standardCrew.includes(role)?null:role}));
@@ -305,39 +320,17 @@
    }
   }
   if(addStaffel)slots.push(...vehicleSlots(g.TacticsEngine.STAFF_REQUIRED_ROLES,'TSF'));
-  const qualifies=(person,slot)=>{
-   const {member,options}=person,{role,requirement,vehicle}=slot,stored=member.staffingProfile?.roles||[];
-   if(vehicle&&role==='Maschinist'&&!g.TacticsEngine.canDriveVehicle(member,vehicle))return false;
-   if(tacticalRoles.includes(role)&&!options.some(option=>option.role===role))return false;
-   if(requirement==='AGT')return member.agt===true;
-   if(requirement==='TF')return ['ATF','WTF','STF'].some(role=>stored.includes(role))||member.replyRoles?.includes('ATF');
-   if(requirement==='Maschinist'&&vehicle)return g.TacticsEngine.canDriveVehicle(member,vehicle);
-   return !requirement||options.some(option=>option.role===requirement);
-  };
-  const crew=g.TacticsEngine.assignCrew(slots,people,qualifies,(a,b,slot)=>g.TacticsEngine.compareCrewCandidates(a,b,slot.role,slot.vehicle,Boolean(slot.vehicle)),slot=>Boolean(slot.requirement));
+  const crew=g.TacticsEngine.assignCrew(slots,people,(person,slot)=>!staffingSeatIssue(person,slot),(a,b,slot)=>g.TacticsEngine.compareCrewCandidates(a,b,slot.role,slot.vehicle,Boolean(slot.vehicle)),slot=>Boolean(slot.requirement));
   const missing=new Map(),assignments=[];
   for(const [index,{role,requirement,vehicle}] of slots.entries()){
    const person=crew[index];
-   if(person){
-    const additionalRoles=['GF','Maschinist','AGT'].filter(extra=>{
-     if(extra===role)return false;
-     if(extra==='AGT')return person.breathingActive;
-     return person.options.some(option=>option.role===extra);
-    });
-    assignments.push({
-     memberId:person.member.id,role,name:person.name,
-     ...(vehicle?{vehicle}:{}),
-     ...(requirement&&requirement!==role?{requirement}:{}),
-     ...(additionalRoles.length?{additionalRoles}:{}),
-     ...(standardCrew.includes(role)?{withoutBreathing:!person.breathingActive}:{})
-    });
-   }
+   if(person)assignments.push(staffingAssignment(person,{role,requirement,vehicle}));
    else if(requirement)missing.set(requirement,(missing.get(requirement)||0)+1);
   }
   const shortfall=Math.max(0,Math.max(required,slots.length)-people.length);
   return {summary:{ready:!shortfall&&!missing.size,shortfall,missing:[...missing].map(([role,count])=>({role,count}))},assignments};
  }
- function staffingSummary(event,people,{includeProposal=false,memberId}){
+ function staffingSummary(event,people,{includeProposal=false,includeSeatPlan=false,memberId}){
   const {minimum=0,roles={}}=event.staffingRequirements||{};
   const candidates=staffingCandidates(people,Number(berlinDay(event.start).slice(0,4)));
   const level=(posts,vehicle,extra=false)=>staffingLevel(candidates,minimum,roles,posts,vehicle,extra);
@@ -372,7 +365,58 @@
    memberId&&event.tacticalStaffing&&people.some(person=>person.id===memberId)?{role:'Reserve'}:null;
   return {confirmed:people.length,state:first.summary.ready?'ready':'pending',minimum:first.summary,
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
-   ...(includeProposal?{proposal:{unit,assignments:staffingProposalAssignments(planned.assignments,people)}}:{})};
+   ...(includeProposal?{proposal:{unit,assignments:staffingProposalAssignments(planned.assignments,people)}}:{}),
+   ...(includeSeatPlan&&event.tacticalStaffing?{seatInput:{unit,candidates,assignments:planned.assignments}}:{})};
+ }
+ // The stored permutation is bound to the exact event, confirmed crew and current qualifications.
+ // Keep raw member identifiers in the encrypted record and the Gerätehaus response only.
+ async function seatPlan(env,source,event,input,{change=null,editable=false,station=false}={}){
+  if(!input?.assignments.some(x=>x.vehicle))return null;
+  const {unit,candidates,assignments}=input,byId=new Map(candidates.map(x=>[x.member.id,x]));
+  const assigned=new Set(assignments.map(x=>x.memberId));
+  const seats=assignments.filter(x=>x.vehicle).map(x=>({key:x.vehicle+':'+x.role,vehicle:x.vehicle,role:x.role,requirement:x.requirement,original:x.memberId}));
+  const reserve=candidates.filter(x=>!assigned.has(x.member.id)).sort((a,b)=>a.member.id.localeCompare(b.member.id));
+  for(const [i,x] of reserve.entries())seats.push({key:'R:'+i,role:'Reserve',original:x.member.id});
+  const base=await hash(JSON.stringify([event.start,event.end,unit,seats.map(x=>[x.key,x.requirement,x.original]),
+   [...byId].sort(([a],[b])=>a.localeCompare(b)).map(([id,x])=>[id,x.breathingActive,x.member.agt,x.member.machinistVehicles,x.member.staffingProfile?.roles,x.member.replyRoles,x.options.map(o=>o.role).sort()])]));
+  const tag='portal-seat-plan:'+source+':'+event.id;
+  const old=await env.DB.prepare('SELECT * FROM portal_seat_plans WHERE event=? AND source=?').bind(event.id,source).first();
+  const saved=await open(env,old,tag),valid=saved?.base===base;
+  const original=seats.map(x=>x.original),occupants=valid?[...saved.occupants]:original.slice();
+  const version=old?.version||0,slotIssue=(person,seat,previous)=>{
+   if(!seat.vehicle)return '';
+   const issue=staffingSeatIssue(person,seat);if(issue)return issue;
+   if(['ATF','ATM'].includes(seat.role)&&previous.breathingActive&&!person.breathingActive)return 'Der Angriffstrupp soll seine Atemschutzbesetzung behalten.';
+   return '';
+  };
+  if(change){
+   if(!editable)fail('Dieser Besetzungsvorschlag kann nicht mehr geändert werden.',409);
+   if(change.version!==version||change.base!==base)fail('Besetzung oder Zusagen haben sich geändert. Bitte neu laden.',409);
+   const from=seats.findIndex(s=>s.key===change.from),to=seats.findIndex(s=>s.key===change.to);
+   if(from<0||to<0||from===to||!seats[from].vehicle&&!seats[to].vehicle)fail('Bitte zwei gültige Tauschplätze wählen.',400);
+   const first=byId.get(occupants[from]),second=byId.get(occupants[to]);
+   const issue=slotIssue(first,seats[to],second)||slotIssue(second,seats[from],first);if(issue)fail(issue,409);
+   [occupants[from],occupants[to]]=[occupants[to],occupants[from]];
+   const payload=await L.seal(env,{base,occupants},tag),expiry=event.end+2*DAY;
+   const update=old
+    ?env.DB.prepare('UPDATE portal_seat_plans SET payload=?,expires_at=?,version=version+1 WHERE event=? AND source=? AND version=?').bind(payload,expiry,event.id,source,version)
+    :env.DB.prepare('INSERT OR IGNORE INTO portal_seat_plans(event,source,expires_at,payload,version) VALUES(?,?,?,?,1)').bind(event.id,source,expiry,payload);
+   if(!(await update.run()).meta.changes)fail('Besetzung wurde gerade geändert. Bitte neu laden.',409);
+  }
+  const changed=seats.map((slot,i)=>({slot,id:occupants[i]})).filter(({slot,id})=>slot.original!==id);
+  if(station)return {changed:changed.filter(x=>x.slot.vehicle).map(({slot,id})=>({vehicle:slot.vehicle,role:slot.role,memberId:id,previousMemberId:slot.original})),
+   reserve:changed.filter(x=>!x.slot.vehicle).map(x=>x.id),invalidated:Boolean(saved&&!valid)};
+  const proposals=seats.filter(x=>x.vehicle).map((slot,i)=>staffingAssignment(byId.get(occupants[i]),slot));
+  proposals.push(...assignments.filter(x=>!x.vehicle));
+  const display=staffingProposalAssignments(proposals,candidates.map(x=>x.member));
+  const rows=seats.map((slot,i)=>({key:slot.key,role:slot.role,...(slot.vehicle?{vehicle:slot.vehicle}:{name:byId.get(occupants[i]).name}),changed:slot.original!==occupants[i]}));
+  if(editable)for(const [i,row] of rows.entries()){
+   const first=byId.get(occupants[i]);row.targets={};
+   for(const [j,to] of seats.entries())if(i!==j&&(seats[i].vehicle||to.vehicle)){
+    const second=byId.get(occupants[j]);row.targets[to.key]=slotIssue(first,to,second)||slotIssue(second,seats[i],first);
+   }
+  }
+  return {unit,assignments:display,swap:{editable,base,version:version+(change?1:0),rows,invalidated:Boolean(saved&&!valid&&!change),changed:changed.length>0}};
  }
  function hasParticipationRules(event){
   return Boolean(event.minimumParticipation||event.tacticalStaffing||event.staffingRequirements);
@@ -729,7 +773,7 @@
   }
  }
  async function scheduled(env){
-  await ready(env);await purgeCheckins(env);await g.PortalBrezelResults.purgeCelebrations(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
+  await ready(env);await env.DB.prepare('DELETE FROM portal_seat_plans WHERE expires_at<=?').bind(Date.now()).run();await purgeCheckins(env);await g.PortalBrezelResults.purgeCelebrations(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
   await pruneFinishedEvents(env,cal);
   await env.DB.prepare('DELETE FROM portal_sends WHERE created_at<?').bind(Date.now()-30*DAY).run();
   await env.DB.prepare('DELETE FROM portal_replies WHERE updated_at<?').bind(Date.now()-400*DAY).run();
@@ -761,7 +805,7 @@
    if(widgetReply)path='/portal/reply';
   const accessRoster=admin?null:await open(env,await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first(),'portal-roster');
   const guest=!admin&&accessRoster?.members.find(person=>person.id===record.memberId)?.fitnessTrainer===true;
-  const fitnessScope=['/portal/list','/portal/year','/portal/overview','/portal/remind','/portal/reply','/portal/widget-status','/portal/notification'].includes(path);
+  const fitnessScope=['/portal/list','/portal/year','/portal/overview','/portal/staffing-swap','/portal/remind','/portal/reply','/portal/widget-status','/portal/notification'].includes(path);
   const {manages:trainerEvent,visible:visibleEvent}=!admin&&fitnessScope?await fitnessAccess(env,accessRoster,record.memberId):{};
   const leader=!guest&&accessRoster?.members.some(person=>person.id===record.memberId&&person.leader===true)===true;
   const canManage=event=>leader||trainerEvent(event);
@@ -1066,6 +1110,20 @@
    const participant=isRecipient(event,record.memberId);
    return {ok:true,...(participant?await replyFor(env,event.id,record.memberId):{status:'open',version:0}),reminded:participant&&!!event.remindedAt,canReply:participant};
   }
+  if(path==='/portal/staffing-swap'){
+   if(!leader)fail('Nur Gruppenführer können Plätze tauschen.',403);
+   if(cal.stale)fail('Kalenderstand veraltet. Bitte erneut laden.',503);
+   const current=(await eventParticipation(env,[event],roster,Date.now(),{includeSeatPlan:true})).get(event.id);
+   const proposal=await seatPlan(env,m.source,event,current?.seatInput,{change:data,editable:event.end>Date.now()});
+   if(!proposal)fail('Für diesen Termin gibt es keine tauschbare Fahrzeugbesetzung.',409);
+   return {staffingProposal:proposal};
+  }
+  if(path==='/admin/portal/staffing-plan'){
+   if(cal.stale)fail('Kalenderstand veraltet. Bitte erneut laden.',503);
+   const current=(await eventParticipation(env,[event],roster,Date.now(),{includeSeatPlan:true})).get(event.id);
+   const plan=await seatPlan(env,m.source,event,current?.seatInput,{station:true});
+   return {eventId:event.id,plan};
+  }
   if(path==='/portal/overview'){
    if(!canManage(event))fail('Diese Übersicht ist nur für Gruppenführer und zugeordnete Fitnesstrainer freigegeben.',403);
    const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event=?').bind(event.id).all()).results,statuses=new Map();for(const row of rows)statuses.set(row.member,(await open(env,row,'portal-reply:'+event.id+':'+row.member)).status);
@@ -1083,9 +1141,10 @@
     const latest=await g.PortalEvidence.consents(env);
     for(const id of confirmedBreathing)if(!latest.get(id)?.granted||latest.get(id).version!==approvals.get(id).version)confirmedBreathing.delete(id);
    }
-   const calculated=(await eventParticipation(env,[event],roster,now,{includeProposal:leader})).get(event.id);
-   const {proposal,...participation}=calculated||{};
-   return {event:{...memberEvent(event),...(calculated?{participation}:{})},...(proposal?{staffingProposal:proposal}:{}),stale:cal.stale,functionsVersion:grouped?2:0,members:recipients.map(m=>{const status=statuses.get(m.id)||'open';return {name:m.name,status,...(status==='yes'&&grouped?{functions:m.leader?['GF']:m.replyRoles?.includes('Maschinist')?['Maschinist']:breathing.has(m.id)?['AGT']:[],...(breathing.has(m.id)?{breathingNeedsCheck:!confirmedBreathing.has(m.id)}:{})}:{})};})};
+   const calculated=(await eventParticipation(env,[event],roster,now,{includeProposal:leader,includeSeatPlan:leader})).get(event.id);
+   const {proposal,seatInput,...participation}=calculated||{};
+   const planned=seatInput?await seatPlan(env,m.source,event,seatInput,{editable:!cal.stale&&event.end>now}):null;
+   return {event:{...memberEvent(event),...(calculated?{participation}:{})},...((planned||proposal)?{staffingProposal:planned||proposal}:{}),stale:cal.stale,functionsVersion:grouped?2:0,members:recipients.map(m=>{const status=statuses.get(m.id)||'open';return {name:m.name,status,...(status==='yes'&&grouped?{functions:m.leader?['GF']:m.replyRoles?.includes('Maschinist')?['Maschinist']:breathing.has(m.id)?['AGT']:[],...(breathing.has(m.id)?{breathingNeedsCheck:!confirmedBreathing.has(m.id)}:{})}:{})};})};
   }
   if(path==='/admin/portal/replies'){
    const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event=?').bind(event.id).all()).results,replies=[];for(const row of rows)if(isRecipient(event,row.member))replies.push({memberId:row.member,...await open(env,row,'portal-reply:'+row.event+':'+row.member)});return {event,replies,pendingReplyMemberIds:pendingReplyMembers(event,roster).map(m=>m.id),stale:cal.stale,fetchedAt:cal.fetchedAt};

@@ -257,3 +257,38 @@ test('Angriffs- und Wassertrupp bevorzugen aktive AGT vor den Funktionszielen',a
  const replacement=later.find(position=>!active.some(i=>f.members[i].name===position.name));
  assert.match(f.c.CalendarPresentation.crewAssignmentLabel(replacement),/ohne Atemschutz$/);
 });
+
+test('Berechtigter Sitztausch mit Reserve bleibt terminbezogen, geschützt und ändert keine Anwesenheit',async()=>{
+ const f=await setup('Allgemeine Probe',13),leader=f.people[0],member=f.people[8],guest=f.people.at(-1),eventId=f.eventId;
+ assert.equal((await f.classify({})).status,200);
+ for(const person of f.people.slice(0,-1))assert.equal((await f.answer(person)).status,200);
+ const overview=async()=> (await f.call('overview',{eventId},leader)).value.staffingProposal;
+ const first=await overview(),reserve=first.swap.rows.filter(row=>!row.vehicle);
+ assert.ok(reserve.length);
+ assert.equal(JSON.stringify(first).includes(leader.memberId),false,'keine internen Mitgliedskennungen am Handy');
+ const holding=reserve.find(x=>Object.entries(x.targets).some(([key,issue])=>key.startsWith('LF10:')&&issue===''));
+ const [seat]=Object.entries(holding.targets).find(([key,issue])=>key.startsWith('LF10:')&&issue==='');
+ const args={eventId,from:holding.key,to:seat,version:first.swap.version,base:first.swap.base};
+ assert.equal((await f.call('staffing-swap',args,member)).status,403);
+ assert.ok([403,404].includes((await f.call('staffing-swap',args,guest)).status));
+ const invalid=reserve.find(x=>x.targets['LF10:Maschinist']);
+ assert.equal((await f.call('staffing-swap',{...args,from:invalid.key,to:'LF10:Maschinist'},leader)).status,409);
+ const repliesBefore=f.sql.prepare('SELECT * FROM portal_replies').all();
+ const saved=await f.call('staffing-swap',args,leader);
+ assert.equal(saved.status,200,JSON.stringify(saved.value));
+ assert.equal((await f.call('staffing-swap',args,leader)).status,409,'älterer Stand überschreibt nichts');
+ const result=await overview(),target=result.assignments.find(x=>x.vehicle+':'+x.role===seat);
+ assert.equal(target.name,holding.name,'Reserve sitzt auf dem gewählten Platz');
+ assert.equal(result.swap.rows.find(x=>x.key===holding.key).name,first.assignments.find(x=>x.vehicle+':'+x.role===seat).name);
+ assert.deepEqual(f.sql.prepare('SELECT * FROM portal_replies').all(),repliesBefore);
+ const station=await f.call('staffing-plan',{eventId},null,true);
+ assert.equal(station.status,200,JSON.stringify(station.value));
+ assert.equal(station.value.plan.changed[0].memberId,f.members.find(p=>p.name===holding.name).id);
+ assert.equal(station.value.plan.reserve[0],station.value.plan.changed[0].previousMemberId);
+ assert.equal((await f.call('staffing-plan',{eventId},member)).status,404);
+ assert.equal((await f.list(member)).participation.staffingProposal,undefined);
+ const removed=f.people[f.members.findIndex(p=>p.name===holding.name)];
+ assert.equal((await f.answer(removed,'excused',1)).status,200);
+ const stale=(await f.call('staffing-plan',{eventId},null,true)).value.plan;
+ assert.equal(stale.invalidated,true);assert.equal(stale.changed.length,0);
+});
