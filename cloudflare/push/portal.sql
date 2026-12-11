@@ -24,3 +24,7 @@ CREATE TABLE IF NOT EXISTS portal_calendar_invites (id TEXT PRIMARY KEY,event TE
 CREATE INDEX IF NOT EXISTS portal_calendar_invites_member ON portal_calendar_invites(member,event);
 
 CREATE TABLE IF NOT EXISTS portal_response_requests (event TEXT PRIMARY KEY,request TEXT NOT NULL,requested_at INTEGER NOT NULL);
+
+-- Authenticated, encrypted motif catalog; separately approved, revocable link cards.
+CREATE TABLE IF NOT EXISTS portal_whatsapp_motifs (id TEXT PRIMARY KEY, source TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS portal_whatsapp_previews (id TEXT PRIMARY KEY, source TEXT NOT NULL, event TEXT NOT NULL, start INTEGER NOT NULL, expires_at INTEGER NOT NULL, motif TEXT NOT NULL, image TEXT NOT NULL, UNIQUE(source,event));
