@@ -370,6 +370,8 @@
   const reserveRows=(swap?.rows||[]).filter(row=>!row.vehicle);
   toolbar.className='portal-swap-tools';action.type=reload.type='button';status.setAttribute('role','status');reload.hidden=true;reload.onclick=()=>showOverview(event);
   const title=row=>row.vehicle?(row.vehicle==='LF10'?'LF 10':'TSF')+' · '+g.CalendarPresentation.crewAssignmentParts(row).role:'Reserve';
+  const firstSeatHint='Besetzten Platz oder Reserve antippen.';
+  const noSwapTarget='Für diese beiden Plätze ist kein Tausch möglich.';
   const swapHint=()=>swap?.invalidated?'Zusagen oder Qualifikationen haben sich geändert. Frühere Tauschplätze werden nicht übernommen.':swap?.changed?'Tausch gespeichert. Im Gerätehaus können die Plätze beim Abschluss übernommen werden.':'';
   function paintSwap(){
    toolbar.classList.toggle('portal-swap-active',selecting);
@@ -378,14 +380,14 @@
    for(const [key,{button,seat}] of buttons){
     button.hidden=!selecting;button.disabled=saving;
     button.setAttribute('aria-pressed',String(key===selected));
-    const fit=source&&key!==selected?source.targets?.[key]:undefined;
-    button.setAttribute('aria-description',fit===undefined?'':fit||'Passender Tauschplatz');
+    const fit=source&&key!==selected?(source.targets?.[key]??noSwapTarget):undefined;
+    button.setAttribute('aria-description',fit===undefined?'':fit||'Passender Tauschplatz, antippen zum Tauschen');
     seat.dataset.swap=key===selected?'selected':fit===undefined?'':fit===''?'fit':'blocked';
    }
   }
   action.onclick=()=>{
-   selecting=!selecting;selected=null;reload.hidden=true;status.textContent=selecting?'Ersten besetzten Platz oder eine Person aus der Reserve wählen.':swapHint();paintSwap();
-   if(selecting)buttons.values().next().value?.button.focus();
+   selecting=!selecting;selected=null;reload.hidden=true;status.textContent=selecting?firstSeatHint:swapHint();paintSwap();
+   if(selecting)buttons.values().next().value?.button.focus({preventScroll:true});
   };
   function addSwapControl(seat,key,name){
    if(!swap?.editable||!key||!name)return;
@@ -394,9 +396,14 @@
    button.onclick=async()=>{
     if(saving||!selecting)return;
     reload.hidden=true;
-    if(!selected||selected===key){selected=selected===key?null:key;status.textContent=selected?name+' gewählt. Jetzt den Tauschplatz wählen.':'Ersten Platz wählen.';paintSwap();return;}
-    const source=swap.rows.find(x=>x.key===selected),issue=source.targets?.[key];
-    if(issue!==''){status.textContent=issue||'Mindestens eine Person muss auf einem Fahrzeugsitz sitzen.';return;}
+    if(!selected||selected===key){
+     selected=selected===key?null:key;
+     const canSwap=Object.values(row.targets||{}).includes('');
+     status.textContent=selected?name+' ausgewählt. '+(canSwap?'Passenden Platz antippen. Er ist grün markiert.':'Kein passender Tauschplatz. Erneut antippen und eine andere Person wählen.'):firstSeatHint;
+     paintSwap();return;
+    }
+    const source=swap.rows.find(x=>x.key===selected),issue=source.targets?.[key]??noSwapTarget;
+    if(issue!==''){status.textContent=issue;return;}
     const first=buttons.get(selected).name;
     if(!confirm(first+' ('+title(source)+') und '+name+' ('+title(row)+') tauschen?'))return;
     saving=true;status.textContent='Tausch wird gespeichert …';paintSwap();
