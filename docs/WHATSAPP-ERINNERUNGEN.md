@@ -8,7 +8,9 @@ Release-Kandidat `2026.10.22.21` in PR #70 vorbereitet und noch nicht veröffent
 
 Google Kalender bleibt die Terminquelle. In H₂O unter **Rückmeldungen ansehen →
 In WhatsApp teilen** wählen Gruppenführer ein vorgeschlagenes oder ein eigenes
-Motiv. Ein eigenes undatiertes JPEG, PNG oder WebP lässt sich mit einem Namen
+Motiv. Digitalfunk, Brezelwürfeln und Theaternachmittag haben eigene
+undatierte Bildvorlagen, vorgeschlagen anhand des Termintitels. Ein eigenes
+undatiertes JPEG, PNG oder WebP lässt sich mit einem Namen
 in den gemeinsamen, verschlüsselten Katalog aufnehmen. Es wird beim Einlesen
 neu als JPEG ausgegeben, ohne Original-Metadaten. Maximal 20 eigene Motive.
 

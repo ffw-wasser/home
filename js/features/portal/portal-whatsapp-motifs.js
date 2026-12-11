@@ -1,12 +1,15 @@
 (function(g){
  'use strict';
  const origin='https://feuerwehr-wasser-deckel-push.522dn4fc5f.workers.dev';
- const presets=[['standard','Standard'],['digitalfunk','Digitalfunk'],['atemschutz','Atemschutz'],['fahrzeugkunde','Fahrzeugkunde']];
+ const presets=[['standard','Standard'],['digitalfunk','Digitalfunk'],['atemschutz','Atemschutz'],['fahrzeugkunde','Fahrzeugkunde'],['brezelwuerfeln','Brezelwürfeln'],['theaternachmittag','Theaternachmittag']];
+ const photoMotifs=new Set(['digitalfunk','brezelwuerfeln','theaternachmittag']);
  const validId=id=>/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id||'');
  const node=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
  const button=(text,action)=>{const n=node('button',text);n.type='button';n.onclick=action;return n;};
  const renderDate=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'});
  function suggested(title){
+  if(/brezel[\s-]*w(?:ü|ue)rfeln/i.test(title))return 'brezelwuerfeln';
+  if(/theater[\s-]*nachmittag/i.test(title))return 'theaternachmittag';
   if(/funk|sprechfunk/i.test(title))return 'digitalfunk';
   if(/atemschutz|agt/i.test(title))return 'atemschutz';
   if(/fahrzeug|maschinist/i.test(title))return 'fahrzeugkunde';
@@ -33,13 +36,13 @@
   const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
   return imageFromBlob(new Blob([bytes],{type:'image/jpeg'}));
  }
- let radioArt;
- function builtInRadio(){
-  if(!radioArt)radioArt=new Promise(resolve=>{
-   const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>resolve(null);
-   image.src='assets/portal/whatsapp-digitalfunk.webp';
-  });
-  return radioArt;
+ const art=new Map();
+ function builtInPhoto(key){
+  if(!art.has(key))art.set(key,new Promise(resolve=>{
+   const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>{art.delete(key);resolve(null);};
+   image.src='assets/portal/whatsapp-'+key+'.webp';
+  }));
+  return art.get(key);
  }
  function cover(ctx,image,w,h){
   const scale=Math.max(w/image.naturalWidth,h/image.naturalHeight);
@@ -128,7 +131,7 @@
      const item=await api('whatsapp/motif',{id:key});
      const image=await decode(item.image);if(current!==revision)return;
      selectedImage=image;
-    }else if(key==='digitalfunk'){const image=await builtInRadio();if(current!==revision)return;selectedImage=image;}
+    }else if(photoMotifs.has(key)){const image=await builtInPhoto(key);if(current!==revision)return;selectedImage=image;}
     if(current!==revision)return;
     render(canvas,event,key,selectedImage,detail.checked);painted=current;prepare.disabled=false;status.textContent='';
    }catch(error){if(current===revision)status.textContent=error.message;}

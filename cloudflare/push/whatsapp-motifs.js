@@ -2,7 +2,7 @@
 (function(g){
  'use strict';
  const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
- const presets=new Set(['standard','digitalfunk','atemschutz','fahrzeugkunde']);
+ const presets=new Set(['standard','digitalfunk','atemschutz','fahrzeugkunde','brezelwuerfeln','theaternachmittag']);
  const schema=[
   'CREATE TABLE IF NOT EXISTS portal_whatsapp_motifs (id TEXT PRIMARY KEY, source TEXT NOT NULL, payload TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portal_whatsapp_previews (id TEXT PRIMARY KEY, source TEXT NOT NULL, event TEXT NOT NULL, start INTEGER NOT NULL, expires_at INTEGER NOT NULL, motif TEXT NOT NULL, image TEXT NOT NULL, UNIQUE(source,event))'

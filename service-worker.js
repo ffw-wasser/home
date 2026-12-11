@@ -198,6 +198,8 @@ const CORE=[
   "./js/core/connection-status.js?v=20261211.3",
   "./js/features/portal/member-evidence.js?v=20261211.3",
   "./assets/portal/whatsapp-digitalfunk.webp",
+  "./assets/portal/whatsapp-brezelwuerfeln.webp",
+  "./assets/portal/whatsapp-theaternachmittag.webp",
   "./js/features/portal/portal-whatsapp-motifs.js?v=20261211.3",
   "./js/features/portal/portal-member.js?v=20261211.3",
   "./js/features/portal/portal-evidence-editor.js?v=20261211.3",
