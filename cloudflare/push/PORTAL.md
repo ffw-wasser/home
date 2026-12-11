@@ -412,3 +412,15 @@ nicht an ein Weiterleitungsziel gesendet. Dokumentation:
 https://developers.cloudflare.com/workers/runtime-apis/request/#properties
 Die Transporttests bilden diese Workers-Einschränkung ab und prüfen 3xx sowohl
 bei APNs als auch beim Google-Tokenaustausch und beim FCM-Versand.
+
+### Sitztausch im Besetzungsvorschlag
+
+Gruppenführer können vor Terminende zwei besetzte Fahrzeugplätze oder einen
+besetzten Platz mit einer bestätigten Reserve tauschen. Der Worker prüft beide
+Zielrollen und Fahrzeugberechtigungen. Das verschlüsselte Ergebnis ist an Termin,
+Zusagen und Qualifikationen gebunden; bei Änderungen wird der alte Stand nicht
+übernommen. Die Versionsprüfung verhindert konkurrierendes Überschreiben.
+Das Gerätehaus kann die bestätigten Änderungen beim Fahrzeugabschluss prüfen und
+in die tatsächliche Besetzung übernehmen; Rückmeldungen und Anwesenheit werden
+dadurch nicht geändert. Die vorgeschlagenen Tauschplätze verfallen zwei Tage nach
+Terminende. Die bestätigte Berichtsbesetzung folgt der normalen Berichtsspeicherung.

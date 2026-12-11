@@ -318,7 +318,49 @@ function renderTactics() {
   if(sessionType==="Allgemeine Probe" && !hasCompleteStaffelOnAnyVehicle()) recommendation="Auf keinem Fahrzeug kann eine vollständige Staffel 1/5 besetzt werden. Offene Positionen bleiben unbesetzt.";
   byId("tacticsRecommendation").innerHTML=`<strong>Empfehlung</strong><p>${escapeHtml(recommendation)}</p>`;
 }
-function openTactics(forClosing=false){tacticsClosingPending=forClosing;renderTactics();const actions=byId("tacticsCloseActions");actions.hidden=!forClosing;byId("tacticsView").hidden=false;byId("tacticsView").style.removeProperty("display");byId("tacticsView").removeAttribute("aria-hidden");showView("attendanceView");setTimeout(()=>byId("tacticsView")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}
+// The portal plan is a proposal, never a source of attendance. Apply the full
+// change atomically on the device and let the existing closing flow write it.
+function applyPortalTacticsPlan(plan,present=tacticsPresentMembers()){
+ const fail=message=>({ok:false,message});
+ if(plan?.invalidated)return fail("Zusagen oder Qualifikationen haben sich geändert. Bitte die Besetzung hier prüfen.");
+ if(!plan?.changed?.length)return fail("Für diesen Termin sind keine H₂O-Tauschplätze gespeichert.");
+ const previous=currentTacticsSlots,byId=new Map(present.map(member=>[String(member.id),member])),fixed=new Map(),moving=new Set(),reserve=new Set(plan.reserve||[]);
+ const key=slot=>slot.vehicle+":"+slot.role;
+ for(const slot of plan.changed){
+  const id=String(slot.memberId),member=byId.get(id),retiring=byId.get(String(slot.previousMemberId));
+  if(!member||!retiring)return fail("Nicht alle am Tausch beteiligten Personen sind anwesend. Bitte die Besetzung hier prüfen.");
+  if(!previous.some(item=>key(item)===key(slot))||fixed.has(key(slot))||moving.has(id)||reserve.has(id)||!memberMayFillSlot(member,slot.vehicle,slot.role))
+   return fail("Ein Tauschplatz passt nicht zur aktuellen Fahrzeugbesetzung oder Freigabe. Bitte hier prüfen.");
+  fixed.set(key(slot),member);moving.add(id);
+ }
+ if([...reserve].some(id=>!byId.has(id)))return fail("Nicht alle am Tausch beteiligten Personen sind anwesend. Bitte die Besetzung hier prüfen.");
+ currentTacticsSlots=previous.map(slot=>({...slot,member:fixed.get(key(slot))||(!moving.has(String(slot.member?.id))&&!reserve.has(String(slot.member?.id))?slot.member:null)}));
+ const counts=tacticsYearRoleCounts(),targets=getRoleTargets();
+ fillOpenSlotsWithoutReordering(buildPersonRecommendations(present.filter(member=>!reserve.has(String(member.id))),counts,targets));
+ const stillSafe=vehicle=>{
+  const before=previous.filter(slot=>slot.vehicle===vehicle),after=currentTacticsSlots.filter(slot=>slot.vehicle===vehicle);
+  return !(hasTacticalUnit(before)||[...fixed.keys()].some(k=>k.startsWith(vehicle+':')))||hasTacticalUnit(after);
+ };
+ if(!stillSafe("LF10")||!stillSafe("TSF")){
+  currentTacticsSlots=previous;
+  return fail("Der Tausch würde die aktuelle Fahrzeugbesetzung beeinträchtigen. Bitte die Plätze hier prüfen.");
+ }
+ refreshTacticsManualView();updateTacticsRecommendationAfterManualChange();
+ return {ok:true,message:"H₂O-Tauschplätze übernommen. Die angezeigte Besetzung fließt beim Abschluss in den Bericht ein."};
+}
+async function importPortalTacticsPlan(){
+ const button=byId("portalStaffingApply"),status=byId("portalStaffingStatus"),session=currentSessionId,slots=currentTacticsSlots,snapshot=slots.map(slot=>slot.member?.id);
+ if(!button||button.disabled||!tacticsClosingPending||!session)return;
+ button.disabled=true;status.textContent="H₂O-Tauschplätze werden geladen …";
+ try{
+  const plan=await window.PortalAdmin?.staffingForClosing?.();
+  if(session!==currentSessionId||!tacticsClosingPending)return;
+  if(slots!==currentTacticsSlots||slots.some((slot,i)=>slot.member?.id!==snapshot[i])){status.textContent="Die Besetzung wurde geändert. Bitte erneut übernehmen.";return;}
+  status.textContent=applyPortalTacticsPlan(plan).message;
+ }catch(error){if(session===currentSessionId)status.textContent=error.message||"H₂O-Tauschplätze konnten nicht geladen werden.";}
+ finally{button.disabled=false;}
+}
+function openTactics(forClosing=false){tacticsClosingPending=forClosing;renderTactics();const imported=byId("portalStaffingImport");if(imported){imported.hidden=!forClosing||!window.PortalAdmin?.selectedEvent?.()?.tacticalStaffing;byId("portalStaffingStatus").textContent="";}const actions=byId("tacticsCloseActions");actions.hidden=!forClosing;byId("tacticsView").hidden=false;byId("tacticsView").style.removeProperty("display");byId("tacticsView").removeAttribute("aria-hidden");showView("attendanceView");setTimeout(()=>byId("tacticsView")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}
 function applyCalculatedTacticsFunctions() {
   entries = entries.map(entry => {
     if (entry.sessionId !== ensureCurrentSessionId() || entry.status !== "Anwesend") return entry;
@@ -339,5 +381,6 @@ async function finalizeProbeFromTactics(){
 
 byId("breathingProtectionPlanned")?.addEventListener("change",event=>{breathingProtectionPlanned=event.target.checked;currentTacticsSlots=[];currentTacticsAssignments=new Map();renderTactics();});
 initializeTacticsDragDrop();
+byId("portalStaffingApply")?.addEventListener("click",importPortalTacticsPlan);
 
 byId("openTacticsPresentation")?.addEventListener("click",openTacticsPresentation);

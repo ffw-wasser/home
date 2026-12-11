@@ -7838,3 +7838,7 @@ body.geraetehaus-app #attendanceView .calendar-sidebar.is-expanded:not([hidden])
     box-shadow: none!important;
   }
 }
+
+#portalStaffingImport:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.5rem 0}
+#portalStaffingStatus{margin:0;overflow-wrap:anywhere}
+#portalStaffingStatus:empty{display:none}

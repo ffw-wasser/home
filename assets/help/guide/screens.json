@@ -342,5 +342,9 @@
   "geraetehaus-brezel-leinwand": {
     "width": 1920,
     "height": 1080
+  },
+  "h2o-platztausch": {
+    "width": 352,
+    "height": 760
   }
 }

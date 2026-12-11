@@ -161,10 +161,21 @@ const root=path.resolve(__dirname,'..');
    withoutBreathing:index===5
   }))).filter(assignment=>assignment.vehicle!=='TSF'||assignment.role!=='WTM');
   assert.equal(overviewFixture.status,200);
-  await page.route(overviewUrl,route=>route.fulfill({
-   headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},
-   json:{...overviewFixture.value,staffingProposal:{unit:'Gruppe',assignments:crews}}
-  }));
+  const swapRows=crews.map(({role,vehicle})=>({key:vehicle+':'+role,role,vehicle,targets:{}}));
+  const melder=swapRows.find(x=>x.key==='LF10:Melder'),driver=swapRows.find(x=>x.key==='LF10:Maschinist');
+  swapRows.push({key:'R:0',role:'Reserve',name:'Beispiel Reserve',targets:{[melder.key]:'',[driver.key]:'Fahrberechtigung für LF10 fehlt.'}});
+  melder.targets['R:0']='';melder.targets[driver.key]='Fahrberechtigung für LF10 fehlt.';
+  let requestCount=0;
+  let proposalFixture={unit:'Gruppe',assignments:crews,swap:{editable:true,base:'fixture-base',version:0,rows:swapRows}};
+  const headers={'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'};
+  await page.route(overviewUrl,route=>route.fulfill({headers,json:{...overviewFixture.value,staffingProposal:proposalFixture}}));
+  await page.route('**/portal/staffing-swap',route=>{
+   requestCount++;const {eventId,from,to,base,version}=route.request().postDataJSON();
+   assert.deepEqual({eventId,from,to,base,version},{eventId:job.event,from:'LF10:Melder',to:'R:0',base:'fixture-base',version:0});
+   proposalFixture={...proposalFixture,assignments:crews.map(x=>x.vehicle==='LF10'&&x.role==='Melder'?{...x,name:'Beispiel Reserve'}:x),
+    swap:{...proposalFixture.swap,changed:true,version:1,rows:swapRows.map(x=>x.key==='R:0'?{...x,name:'LF10 Testperson 8',changed:true}:x.key===melder.key?{...x,changed:true}:x)}};
+   return route.fulfill({headers,json:{staffingProposal:proposalFixture}});
+  });
   await eventCard.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).click();
   await proposal.locator('summary').click();
   const lf=proposal.locator('[data-vehicle="LF10"]'),tsf=proposal.locator('[data-vehicle="TSF"]');
@@ -188,6 +199,26 @@ const root=path.resolve(__dirname,'..');
   }
   await page.evaluate(()=>document.documentElement.style.fontSize='100%');
   await page.setViewportSize({width:390,height:844});
+  await proposal.getByRole('button',{name:'Plätze tauschen'}).click();
+  assert.equal(await lf.locator('[data-role="Melder"] button').isVisible(),true);
+  await lf.locator('[data-role="Melder"] button').click();
+  assert.equal(await proposal.locator('.portal-swap-reserve [data-role="Reserve"]').getAttribute('data-swap'),'fit');
+  await lf.locator('[data-role="Maschinist"] button').click();
+  await proposal.getByRole('status').getByText('Fahrberechtigung für LF10 fehlt.').waitFor();
+  assert.equal(requestCount,0,'ungeeignete Plätze werden nicht gespeichert');
+  if(process.env.CAPTURE_PORTAL_SWAP_HELP){
+   const out=path.join(root,'assets/help/guide'),file=path.join(out,'screens.json'),sizes=JSON.parse(fs.readFileSync(file,'utf8'));
+   await proposal.locator('.portal-swap-tools').evaluate(n=>n.scrollIntoView({block:'start'}));
+   await overview.screenshot({path:path.join(out,'h2o-platztausch.jpg'),type:'jpeg',quality:80,animations:'disabled'});
+   const box=await overview.boundingBox();sizes['h2o-platztausch']={width:Math.round(box.width),height:Math.round(box.height)};
+   fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');
+  }
+  const reserve=proposal.getByRole('button',{name:'Beispiel Reserve · Reserve'});
+  page.once('dialog',d=>d.dismiss());await reserve.click();assert.equal(requestCount,0);
+  page.once('dialog',d=>d.accept());await reserve.click();
+  await lf.locator('[data-role="Melder"]').getByText('Beispiel Reserve',{exact:true}).waitFor();assert.equal(requestCount,1);
+  assert.match(await proposal.getByRole('status').innerText(),/Tausch gespeichert/);
+  assert.equal(await proposal.locator('.portal-swap-reserve').getByText('LF10 Testperson 8',{exact:true}).count(),1);
   await overview.getByRole('button',{name:'Schließen',exact:true}).click();
   await page.unroute(overviewUrl);
   const ownRole=eventCard.locator('.portal-own-role');

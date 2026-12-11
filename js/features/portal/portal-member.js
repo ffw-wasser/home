@@ -364,10 +364,60 @@
   seat.append(post,person);
   return seat;
  }
- function staffingProposal({unit,assignments}){
+ function staffingProposal({unit,assignments,swap},event){
+  const buttons=new Map();let selecting=false,selected=null,saving=false;
+  const toolbar=node('div'),action=node('button','Plätze tauschen'),status=node('p'),reload=node('button','Neu laden');
+  const reserveRows=(swap?.rows||[]).filter(row=>!row.vehicle);
+  toolbar.className='portal-swap-tools';action.type=reload.type='button';status.setAttribute('role','status');reload.hidden=true;reload.onclick=()=>showOverview(event);
+  const title=row=>row.vehicle?(row.vehicle==='LF10'?'LF 10':'TSF')+' · '+g.CalendarPresentation.crewAssignmentParts(row).role:'Reserve';
+  const swapHint=()=>swap?.invalidated?'Zusagen oder Qualifikationen haben sich geändert. Frühere Tauschplätze werden nicht übernommen.':swap?.changed?'Tausch gespeichert. Im Gerätehaus können die Plätze beim Abschluss übernommen werden.':'';
+  function paintSwap(){
+   toolbar.classList.toggle('portal-swap-active',selecting);
+   action.textContent=selecting?'Tausch abbrechen':'Plätze tauschen';action.disabled=saving;
+   const source=swap?.rows.find(x=>x.key===selected);
+   for(const [key,{button,seat}] of buttons){
+    button.hidden=!selecting;button.disabled=saving;
+    button.setAttribute('aria-pressed',String(key===selected));
+    const fit=source&&key!==selected?source.targets?.[key]:undefined;
+    button.setAttribute('aria-description',fit===undefined?'':fit||'Passender Tauschplatz');
+    seat.dataset.swap=key===selected?'selected':fit===undefined?'':fit===''?'fit':'blocked';
+   }
+  }
+  action.onclick=()=>{
+   selecting=!selecting;selected=null;reload.hidden=true;status.textContent=selecting?'Ersten besetzten Platz oder eine Person aus der Reserve wählen.':swapHint();paintSwap();
+   if(selecting)buttons.values().next().value?.button.focus();
+  };
+  function addSwapControl(seat,key,name){
+   if(!swap?.editable||!key||!name)return;
+   const row=swap.rows.find(x=>x.key===key);if(!row)return;
+   const button=node('button');button.type='button';button.className='portal-swap-seat';button.setAttribute('aria-label',name+' · '+title(row));button.hidden=true;
+   button.onclick=async()=>{
+    if(saving||!selecting)return;
+    reload.hidden=true;
+    if(!selected||selected===key){selected=selected===key?null:key;status.textContent=selected?name+' gewählt. Jetzt den Tauschplatz wählen.':'Ersten Platz wählen.';paintSwap();return;}
+    const source=swap.rows.find(x=>x.key===selected),issue=source.targets?.[key];
+    if(issue!==''){status.textContent=issue||'Mindestens eine Person muss auf einem Fahrzeugsitz sitzen.';return;}
+    const first=buttons.get(selected).name;
+    if(!confirm(first+' ('+title(source)+') und '+name+' ('+title(row)+') tauschen?'))return;
+    saving=true;status.textContent='Tausch wird gespeichert …';paintSwap();
+    try{
+     const result=await api('staffing-swap',{eventId:event.id,from:selected,to:key,version:swap.version,base:swap.base});
+     if(!proposal.isConnected)return;
+     const replacement=staffingProposal(result.staffingProposal,event);replacement.open=true;proposal.replaceWith(replacement);replacement.querySelector('.portal-swap-tools button')?.focus({preventScroll:true});
+    }catch(error){status.textContent=error.message||'Tausch konnte nicht bestätigt werden.';reload.hidden=false;}
+    finally{saving=false;paintSwap();}
+   };
+   seat.classList.add('portal-swap-position');seat.append(button);buttons.set(key,{button,seat,name});
+  }
+
   const proposal=node('details');
   proposal.className='portal-overview-note portal-staffing-proposal';
   proposal.append(node('summary','Besetzungsvorschlag'+(unit?' · '+unit:'')));
+  if(swap?.editable||swap?.changed||swap?.invalidated){
+   status.textContent=swapHint();
+   if(swap?.editable)toolbar.append(action,reload);
+   toolbar.append(status);proposal.append(toolbar);
+  }
   const unassigned=assignments.filter(assignment=>!assignment.vehicle);
   const vehicles=['LF10','TSF'].filter(vehicle=>assignments.some(assignment=>assignment.vehicle===vehicle));
   if(vehicles.length){
@@ -397,7 +447,12 @@
     row.classList.add('portal-staffing-row-'+roles.length);
     if(index===0)row.dataset.position='front';
     if(vehicle==='LF10'&&roles.length===4)row.dataset.position='rear-center';
-    for(const role of roles)row.append(staffingSeat(crew.find(assignment=>assignment.role===role)||{role},index>0));
+    for(const role of roles){
+     const assignment=crew.find(item=>item.role===role)||{role};
+     const seat=staffingSeat(assignment,index>0);
+     if(swap?.rows.find(item=>item.key===vehicle+':'+role)?.changed)seat.classList.add('portal-swap-changed');
+     addSwapControl(seat,vehicle+':'+role,assignment.name);row.append(seat);
+    }
     seats.append(row);
    }
    proposal.append(section);
@@ -406,6 +461,11 @@
    const legend=node('p','AT Angriffstrupp · WT Wassertrupp'+(unit==='Gruppe'||unit==='Gruppe + Staffel'?' · ST Schlauchtrupp':''));
    legend.className='portal-staffing-caption portal-staffing-legend';
    proposal.append(legend);
+  }
+  if(reserveRows.length){
+   const list=node('dl');list.className='portal-staffing-functions portal-swap-reserve';
+   for(const row of reserveRows){const seat=staffingSeat({role:'Reserve',name:row.name});if(row.changed)seat.classList.add('portal-swap-changed');addSwapControl(seat,row.key,row.name);list.append(seat);}
+   proposal.append(node('h4','Reserve'),list);
   }
   if(unassigned.length){
    const list=node('dl');
@@ -423,7 +483,7 @@
    const summary=node('div');summary.className='portal-overview-summary';content.append(summary);
    const currentEvent=result.event||event;
    if(currentEvent.participation){const notice=node('p');paintParticipation(notice,currentEvent);summary.append(notice);}
-   if(result.staffingProposal?.assignments.length)summary.append(staffingProposal(result.staffingProposal));
+   if(result.staffingProposal?.assignments.length)summary.append(staffingProposal(result.staffingProposal,currentEvent));
    const groupByFunction=result.functionsVersion===2&&currentEvent.attendanceType!=='Fitness'&&currentEvent.sessionType!=='Fitness';
    if(result.stale)summary.append(node('p','Die Terminangaben konnten gerade nicht aktualisiert werden. Die Rückmeldungen sind aktuell.'));
    for(const [value,label] of [['yes','Zugesagt'],['excused','Absage'],['maybe','Noch unsicher'],['open','Ohne Rückmeldung']]){
