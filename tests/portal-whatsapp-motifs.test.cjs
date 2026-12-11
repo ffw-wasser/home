@@ -14,7 +14,7 @@ test('WhatsApp motif catalog is GF-only; only prepared image is public and the r
  assert.ok(!f.sql.prepare('SELECT payload FROM portal_whatsapp_motifs').get().payload.includes('Digitalfunk'));
  assert.equal((await f.call('whatsapp/prepare',{eventId,start:start+1000,motif,image},gf)).status,409);
  assert.equal((await f.call('whatsapp/prepare',{eventId:'x'.repeat(43),start,motif,image},gf)).status,404);
- for(const key of ['digitalfunk','brezelwuerfeln','theaternachmittag']){
+ for(const key of ['digitalfunk','brezelwuerfeln','theaternachmittag','indoorcycling','scheibenschlagen']){
   const preset=await f.call('whatsapp/prepare',{eventId,start,motif:key,image},gf);
   assert.equal(preset.status,200);assert.equal(preset.value.motif,key);
  }

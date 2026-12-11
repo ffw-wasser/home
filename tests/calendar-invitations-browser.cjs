@@ -159,7 +159,7 @@ const root=path.resolve(__dirname,'..');
   await tools.getByRole('button',{name:'Motiv speichern & Link vorbereiten'}).waitFor();
   const pick=tools.getByRole('combobox'),prepareMotif=tools.getByRole('button',{name:'Motiv speichern & Link vorbereiten'});
   const differentImages=new Set();
-  for(const [key,name] of [['digitalfunk','Digitalfunk'],['brezelwuerfeln','Brezelwürfeln'],['theaternachmittag','Theaternachmittag']]){
+  for(const [key,name] of [['digitalfunk','Digitalfunk'],['brezelwuerfeln','Brezelwürfeln'],['theaternachmittag','Theaternachmittag'],['indoorcycling','Indoor Cycling'],['scheibenschlagen','Scheibenschlagen']]){
    const imageResponse=page.waitForResponse(r=>r.url().endsWith('/assets/portal/whatsapp-'+key+'.webp'));
    assert.equal(await pick.locator('option[value="'+key+'"]').textContent(),name);
    await pick.selectOption(key);
@@ -168,7 +168,7 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await prepareMotif.isEnabled(),true);
    differentImages.add(await tools.locator('canvas').evaluate(canvas=>canvas.toDataURL()));
   }
-  assert.equal(differentImages.size,3,'each preset renders a different image');
+  assert.equal(differentImages.size,5,'each preset renders a different image');
   if(process.env.CAPTURE_PORTAL_MOTIFS_HELP){
    await tools.getByRole('combobox').selectOption('digitalfunk');
    await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.portal-motif-tools button')).find(b=>b.textContent.includes('Link vorbereiten'))?.disabled);

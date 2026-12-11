@@ -22601,7 +22601,7 @@ g.PortalHydrants={schema,route};
 (function(g){
  'use strict';
  const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
- const presets=new Set(['standard','digitalfunk','atemschutz','fahrzeugkunde','brezelwuerfeln','theaternachmittag']);
+ const presets=new Set(['standard','digitalfunk','atemschutz','fahrzeugkunde','brezelwuerfeln','theaternachmittag','indoorcycling','scheibenschlagen']);
  const schema=[
   'CREATE TABLE IF NOT EXISTS portal_whatsapp_motifs (id TEXT PRIMARY KEY, source TEXT NOT NULL, payload TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portal_whatsapp_previews (id TEXT PRIMARY KEY, source TEXT NOT NULL, event TEXT NOT NULL, start INTEGER NOT NULL, expires_at INTEGER NOT NULL, motif TEXT NOT NULL, image TEXT NOT NULL, UNIQUE(source,event))'
@@ -24448,7 +24448,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"04f5f0cda417b126211502b2f9a6e7a4d911a715ecf80b2fa51c85c11957632a",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"cd26b38a66fddee5b67d601e2eb7f9fe7c475114cf01b76f263fe54dd14207f7",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const preview=/^\/terminvorschau\/([A-Za-z0-9_-]{43})\/([0-9a-f-]{36})(\.jpg)?$/.exec(path);
    if(preview&&['GET','HEAD'].includes(request.method))return await globalThis.PortalWhatsAppMotifs.serve(env,request,preview[1],preview[2],!!preview[3]);
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);

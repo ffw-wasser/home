@@ -200,6 +200,8 @@ const CORE=[
   "./assets/portal/whatsapp-digitalfunk.webp",
   "./assets/portal/whatsapp-brezelwuerfeln.webp",
   "./assets/portal/whatsapp-theaternachmittag.webp",
+  "./assets/portal/whatsapp-indoorcycling.webp",
+  "./assets/portal/whatsapp-scheibenschlagen.webp",
   "./js/features/portal/portal-whatsapp-motifs.js?v=20261211.3",
   "./js/features/portal/portal-member.js?v=20261211.3",
   "./js/features/portal/portal-evidence-editor.js?v=20261211.3",

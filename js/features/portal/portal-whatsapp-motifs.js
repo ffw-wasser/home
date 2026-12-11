@@ -1,8 +1,8 @@
 (function(g){
  'use strict';
  const origin='https://feuerwehr-wasser-deckel-push.522dn4fc5f.workers.dev';
- const presets=[['standard','Standard'],['digitalfunk','Digitalfunk'],['atemschutz','Atemschutz'],['fahrzeugkunde','Fahrzeugkunde'],['brezelwuerfeln','Brezelwürfeln'],['theaternachmittag','Theaternachmittag']];
- const photoMotifs=new Set(['digitalfunk','brezelwuerfeln','theaternachmittag']);
+ const presets=[['standard','Standard'],['digitalfunk','Digitalfunk'],['atemschutz','Atemschutz'],['fahrzeugkunde','Fahrzeugkunde'],['brezelwuerfeln','Brezelwürfeln'],['theaternachmittag','Theaternachmittag'],['indoorcycling','Indoor Cycling'],['scheibenschlagen','Scheibenschlagen']];
+ const photoMotifs=new Set(['digitalfunk','brezelwuerfeln','theaternachmittag','indoorcycling','scheibenschlagen']);
  const validId=id=>/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id||'');
  const node=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
  const button=(text,action)=>{const n=node('button',text);n.type='button';n.onclick=action;return n;};
@@ -10,6 +10,8 @@
  function suggested(title){
   if(/brezel[\s-]*w(?:ü|ue)rfeln/i.test(title))return 'brezelwuerfeln';
   if(/theater[\s-]*nachmittag/i.test(title))return 'theaternachmittag';
+  if(/indoor[\s-]*cycling|spinning/i.test(title))return 'indoorcycling';
+  if(/scheiben[\s-]*(?:schlagen|feuer)/i.test(title))return 'scheibenschlagen';
   if(/funk|sprechfunk/i.test(title))return 'digitalfunk';
   if(/atemschutz|agt/i.test(title))return 'atemschutz';
   if(/fahrzeug|maschinist/i.test(title))return 'fahrzeugkunde';
@@ -86,13 +88,21 @@
   canvas.width=1200;canvas.height=630;const ctx=canvas.getContext('2d');
   const gradient=ctx.createLinearGradient(0,0,1200,630);gradient.addColorStop(0,'#081e35');gradient.addColorStop(1,'#174972');ctx.fillStyle=gradient;ctx.fillRect(0,0,1200,630);
   if(image){
-   cover(ctx,image,1200,630);
+   if(key==='scheibenschlagen'){
+    ctx.save();ctx.translate(610,0);ctx.beginPath();ctx.rect(0,0,590,630);ctx.clip();cover(ctx,image,590,630);ctx.restore();
+   }else cover(ctx,image,1200,630);
    const overlay=ctx.createLinearGradient(0,0,1200,0);overlay.addColorStop(0,'#06182df5');overlay.addColorStop(.58,'#06182dbe');overlay.addColorStop(1,'#06182d18');ctx.fillStyle=overlay;ctx.fillRect(0,0,1200,630);
   }else marks(ctx,key);
   ctx.fillStyle='#abdfff';ctx.font='bold 31px system-ui,sans-serif';ctx.fillText('H₂O · Feuerwehr Wasser',66,107);
   ctx.fillStyle='#fff';const title=fit(ctx,includeDetails?(event.title||event.sessionType):'Terminrückmeldung',750,78);ctx.fillText(title,66,300);
   if(includeDetails){ctx.fillStyle='#b8e3ff';ctx.font='38px system-ui,sans-serif';ctx.fillText(renderDate.format(event.start),66,384);}
   ctx.fillStyle='#fff';ctx.font='34px system-ui,sans-serif';ctx.fillText('Jetzt Rückmeldung geben',66,507);
+  if(image&&key==='scheibenschlagen'){
+   ctx.fillStyle='#08192be8';ctx.fillRect(0,548,1200,82);
+   ctx.fillStyle='#fff';ctx.font='21px system-ui,sans-serif';
+   ctx.fillText('Foto: Willy Pragher · Landesarchiv Baden-Württemberg, Staatsarchiv Freiburg · W 134 Nr. 026397d',30,580);
+   ctx.fillText('Emmendingen, 1959 · Ausschnitt · CC BY 4.0 · creativecommons.org/licenses/by/4.0',30,606);
+  }
  }
  async function picture(file){
   if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Bitte JPEG, PNG oder WebP mit höchstens 10 MB wählen.');
