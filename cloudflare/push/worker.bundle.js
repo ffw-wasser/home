@@ -22929,6 +22929,11 @@ g.PortalHydrants={schema,route};
   const shortfall=Math.max(0,Math.max(required,slots.length)-people.length);
   return {summary:{ready:!shortfall&&!missing.size,shortfall,missing:[...missing].map(([role,count])=>({role,count}))},assignments};
  }
+ function personalStaffingRole(assignment){
+  if(!assignment)return null;
+  const {role,vehicle,requirement,withoutBreathing}=assignment;
+  return {role,...(vehicle?{vehicle}:{}),...(requirement?{requirement}:{}),...(withoutBreathing!==undefined?{withoutBreathing}:{})};
+ }
  function staffingSummary(event,people,{includeProposal=false,includeSeatPlan=false,memberId}){
   const {minimum=0,roles={}}=event.staffingRequirements||{};
   const candidates=staffingCandidates(people,Number(berlinDay(event.start).slice(0,4)));
@@ -22960,7 +22965,7 @@ g.PortalHydrants={schema,route};
    }
   }
   const own=memberId&&planned.assignments.find(assignment=>assignment.memberId===memberId);
-  const ownRole=own?{role:own.role,...(own.vehicle?{vehicle:own.vehicle}:{}),...(own.requirement?{requirement:own.requirement}:{}),...(own.withoutBreathing!==undefined?{withoutBreathing:own.withoutBreathing}:{})}:
+  const ownRole=own?personalStaffingRole(own):
    memberId&&event.tacticalStaffing&&people.some(person=>person.id===memberId)?{role:'Reserve'}:null;
   return {confirmed:people.length,state:first.summary.ready?'ready':'pending',minimum:first.summary,
    ...(goal?{goal:goal.summary}:{}),...(ownRole?{ownRole}:{}),
@@ -22969,7 +22974,7 @@ g.PortalHydrants={schema,route};
  }
  // The stored permutation is bound to the exact event, confirmed crew and current qualifications.
  // Keep raw member identifiers in the encrypted record and the Gerätehaus response only.
- async function seatPlan(env,source,event,input,{change=null,editable=false,station=false}={}){
+ async function seatPlan(env,source,event,input,{change=null,editable=false,station=false,memberId,personalRow}={}){
   if(!input?.assignments.some(x=>x.vehicle))return null;
   const {unit,candidates,assignments}=input,byId=new Map(candidates.map(x=>[x.member.id,x]));
   const assigned=new Set(assignments.map(x=>x.memberId));
@@ -22979,7 +22984,7 @@ g.PortalHydrants={schema,route};
   const base=await hash(JSON.stringify([event.start,event.end,unit,seats.map(x=>[x.key,x.requirement,x.original]),
    [...byId].sort(([a],[b])=>a.localeCompare(b)).map(([id,x])=>[id,x.breathingActive,x.member.agt,x.member.machinistVehicles,x.member.staffingProfile?.roles,x.member.replyRoles,x.options.map(o=>o.role).sort()])]));
   const tag='portal-seat-plan:'+source+':'+event.id;
-  const old=await env.DB.prepare('SELECT * FROM portal_seat_plans WHERE event=? AND source=?').bind(event.id,source).first();
+  const old=personalRow??await env.DB.prepare('SELECT * FROM portal_seat_plans WHERE event=? AND source=?').bind(event.id,source).first();
   const saved=await open(env,old,tag),valid=saved?.base===base;
   const original=seats.map(x=>x.original),occupants=valid?[...saved.occupants]:original.slice();
   const version=old?.version||0,slotIssue=(person,seat,previous)=>{
@@ -23002,10 +23007,17 @@ g.PortalHydrants={schema,route};
     :env.DB.prepare('INSERT OR IGNORE INTO portal_seat_plans(event,source,expires_at,payload,version) VALUES(?,?,?,?,1)').bind(event.id,source,expiry,payload);
    if(!(await update.run()).meta.changes)fail('Besetzung wurde gerade geändert. Bitte neu laden.',409);
   }
+  // Use the same validated occupants as the vehicle plan, never the displayed names.
+  const assignmentAt=i=>staffingAssignment(byId.get(occupants[i]),seats[i]);
+  const ownIndex=memberId?occupants.indexOf(memberId):-1;
+  const ownAssignment=ownIndex>=0?(seats[ownIndex].vehicle?assignmentAt(ownIndex):{role:'Reserve'}):
+   assignments.find(x=>x.memberId===memberId);
+  const ownRole=personalStaffingRole(ownAssignment);
+  if(personalRow)return ownRole;
   const changed=seats.map((slot,i)=>({slot,id:occupants[i]})).filter(({slot,id})=>slot.original!==id);
   if(station)return {changed:changed.filter(x=>x.slot.vehicle).map(({slot,id})=>({vehicle:slot.vehicle,role:slot.role,memberId:id,previousMemberId:slot.original})),
    reserve:changed.filter(x=>!x.slot.vehicle).map(x=>x.id),invalidated:Boolean(saved&&!valid)};
-  const proposals=seats.filter(x=>x.vehicle).map((slot,i)=>staffingAssignment(byId.get(occupants[i]),slot));
+  const proposals=seats.map((slot,i)=>slot.vehicle?assignmentAt(i):null).filter(Boolean);
   proposals.push(...assignments.filter(x=>!x.vehicle));
   const display=staffingProposalAssignments(proposals,candidates.map(x=>x.member));
   const rows=seats.map((slot,i)=>({key:slot.key,role:slot.role,...(slot.vehicle?{vehicle:slot.vehicle}:{name:byId.get(occupants[i]).name}),changed:slot.original!==occupants[i]}));
@@ -23015,7 +23027,7 @@ g.PortalHydrants={schema,route};
     const second=byId.get(occupants[j]);row.targets[to.key]=slotIssue(first,to,second)||slotIssue(second,seats[i],first);
    }
   }
-  return {unit,assignments:display,swap:{editable,base,version:version+(change?1:0),rows,invalidated:Boolean(saved&&!valid&&!change),changed:changed.length>0}};
+  return {unit,assignments:display,...(memberId?{ownRole}:{}),swap:{editable,base,version:version+(change?1:0),rows,invalidated:Boolean(saved&&!valid&&!change),changed:changed.length>0}};
  }
  function hasParticipationRules(event){
   return Boolean(event.minimumParticipation||event.tacticalStaffing||event.staffingRequirements);
@@ -23057,14 +23069,37 @@ g.PortalHydrants={schema,route};
     if(reply.status==='yes')replies.get(row.event).push(member);
    }
   }
-  return new Map([...tracked].map(([id,event])=>{
+  // Only confirmed members need this lookup. Fetch saved plans in batches;
+  // ordinary appointments (or tactical appointments without a swap) stay cheap.
+  const personalPlans=new Map();
+  if(options.personalSource&&options.memberId){
+   const tactical=[...tracked.values()].filter(e=>e.tacticalStaffing&&!e.minimumParticipation&&replies.get(e.id).some(p=>p.id===options.memberId)).map(e=>e.id);
+   for(let offset=0;offset<tactical.length;offset+=75){
+    const batch=tactical.slice(offset,offset+75);
+    const rows=(await env.DB.prepare('SELECT * FROM portal_seat_plans WHERE source=? AND event IN ('+batch.map(()=>'?').join(',')+')').bind(options.personalSource,...batch).all()).results;
+    for(const row of rows)personalPlans.set(row.event,row);
+   }
+  }
+  const summaries=new Map();
+  for(const [id,event] of tracked){
    const people=replies.get(id);
-   if(!hasParticipationRules(event))return [id,{confirmed:people.length}];
-   if(!event.minimumParticipation)return [id,staffingSummary(event,people,options)];
+   if(!hasParticipationRules(event)){summaries.set(id,{confirmed:people.length});continue;}
+   if(!event.minimumParticipation){
+    const row=personalPlans.get(id);
+    const summary=staffingSummary(event,people,row?{...options,includeSeatPlan:true}:options);
+    if(row){
+     const {seatInput,...personal}=summary;
+     const ownRole=await seatPlan(env,options.personalSource,event,seatInput,{memberId:options.memberId,personalRow:row});
+     if(ownRole)personal.ownRole=ownRole;
+     summaries.set(id,personal);
+    }else summaries.set(id,summary);
+    continue;
+   }
    const required=event.minimumParticipation,confirmed=people.length,enough=confirmed>=required;
    const state=now<event.start?(enough?'ready':'pending'):(enough?'confirmed':'cancelled');
-   return [id,{required,maximum:event.maximumParticipation,confirmed,state,...(trainers.has(options.memberId)?{capacityExempt:true}:{})}];
-  }));
+   summaries.set(id,{required,maximum:event.maximumParticipation,confirmed,state,...(trainers.has(options.memberId)?{capacityExempt:true}:{})});
+  }
+  return summaries;
  }
  function isObserver(event,memberId){return event.kind==='probe'&&(event.organizerId===memberId||event.observerIds?.includes(memberId)===true);}
  function canView(event,memberId){return isRecipient(event,memberId)||isObserver(event,memberId);}
@@ -23690,7 +23725,7 @@ g.PortalHydrants={schema,route};
   if(path==='/admin/portal/classify')return classify(env,data,cal,roster);
   if(path==='/portal/list'){
    const ownBirthday=!guest&&cal.events.some(e=>e.kind==='birthday'&&e.memberId===record.memberId&&berlinDay(e.start)===berlinDay(Date.now())),birthdayRow=ownBirthday?await env.DB.prepare('SELECT * FROM portal_birthdays WHERE member=? AND year=?').bind(record.memberId,Number(berlinDay(Date.now()).slice(0,4))).first():null,birthday=ownBirthday?{today:true,awarded:!!birthdayRow,awardUnits:birthdayRow?(await open(env,birthdayRow,'birthday:'+record.memberId+':'+berlinDay(Date.now()).slice(0,4))).awardUnits:(await birthdayPolicy(env)).value.awardUnits}:null;const replies=(await env.DB.prepare('SELECT * FROM portal_replies WHERE member=?').bind(record.memberId).all()).results,map=new Map();for(const row of replies)map.set(row.event,{status:(await open(env,row,'portal-reply:'+row.event+':'+record.memberId)).status,version:row.version,updatedAt:row.updated_at||null});const requestedId=typeof data.eventId==='string'&&/^[A-Za-z0-9_-]{43}$/.test(data.eventId)?data.eventId:null;const requestedEvent=requestedId?cal.events.find(e=>e.id===requestedId):null;const eventLinkStatus=!requestedId?null:!requestedEvent?.completedAt&&requestedEvent?.approved&&requestedEvent.kind==='probe'&&requestedEvent.end>Date.now()?(visibleEvent(requestedEvent)?null:'not-relevant'):'unavailable';const now=Date.now(),events=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&e.end>now&&visibleEvent(e));
-   const participation=await eventParticipation(env,events,roster,now,{memberId:record.memberId,includeCounts:true});
+   const participation=await eventParticipation(env,events,roster,now,{memberId:record.memberId,includeCounts:true,personalSource:m.source});
    const result={...cal,eventLinkStatus,memberName:roster?.members.find(m=>m.id===record.memberId)?.name||'',uncertainReplies:true,birthday:guest?null:birthday,fitnessTrainer:guest,leader,events:events.map(event=>{
     const stats=participation.get(event.id),recipient=isRecipient(event,record.memberId),organizes=event.organizerId===record.memberId,manage=canManage(event);
     const showCount=recipient||organizes||manage;
@@ -23713,9 +23748,10 @@ g.PortalHydrants={schema,route};
    if(!leader)fail('Nur Gruppenführer können Plätze tauschen.',403);
    if(cal.stale)fail('Kalenderstand veraltet. Bitte erneut laden.',503);
    const current=(await eventParticipation(env,[event],roster,Date.now(),{includeSeatPlan:true})).get(event.id);
-   const proposal=await seatPlan(env,m.source,event,current?.seatInput,{change:data,editable:event.end>Date.now()});
+   const proposal=await seatPlan(env,m.source,event,current?.seatInput,{change:data,editable:event.end>Date.now(),memberId:record.memberId});
    if(!proposal)fail('Für diesen Termin gibt es keine tauschbare Fahrzeugbesetzung.',409);
-   return {staffingProposal:proposal};
+   const {ownRole,...staffingProposal}=proposal;
+   return {staffingProposal,ownRole};
   }
   if(path==='/admin/portal/staffing-plan'){
    if(cal.stale)fail('Kalenderstand veraltet. Bitte erneut laden.',503);
@@ -23762,7 +23798,7 @@ g.PortalHydrants={schema,route};
    if(!isRecipient(event,record.memberId))fail('Dieser Termin betrifft dich nicht.',403);
    if(!['yes','excused','maybe','open'].includes(data.status)||!REV.test(data.requestId||'')||!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion<0)fail('Ungültige Rückmeldung.',400);
    const replyResult=async(status,version,updatedAt)=>{
-    const participation=(await eventParticipation(env,[event],roster,Date.now(),{memberId:event.minimumParticipation||status==='yes'?record.memberId:undefined,includeCounts:true})).get(event.id);
+    const participation=(await eventParticipation(env,[event],roster,Date.now(),{memberId:event.minimumParticipation||status==='yes'?record.memberId:undefined,includeCounts:true,personalSource:m.source})).get(event.id);
     return {ok:true,status,version,updatedAt,confirmedCount:participation.confirmed,...(hasParticipationRules(event)?{participation}:{})};
    };
    const old=await env.DB.prepare('SELECT * FROM portal_replies WHERE event=? AND member=?').bind(event.id,record.memberId).first(),previous=await open(env,old,'portal-reply:'+event.id+':'+record.memberId);
@@ -24358,7 +24394,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"f4b5f8ed3456785a64499d0a42fe53910687e6752b43a41a5d487037726ef951",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"8ccf9ff2cd82c3b2c8ea2112c15e419c1011d65b1eae25adfd8d14c9ba1b6522",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

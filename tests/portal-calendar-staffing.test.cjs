@@ -274,12 +274,28 @@ test('Berechtigter Sitztausch mit Reserve bleibt terminbezogen, geschützt und �
  const invalid=reserve.find(x=>x.targets['LF10:Maschinist']);
  assert.equal((await f.call('staffing-swap',{...args,from:invalid.key,to:'LF10:Maschinist'},leader)).status,409);
  const repliesBefore=f.sql.prepare('SELECT * FROM portal_replies').all();
+ const departingSeat=first.assignments.find(x=>x.vehicle+':'+x.role===seat);
+ const arriving=f.people[f.members.findIndex(p=>p.name===holding.name)];
+ const departing=f.people[f.members.findIndex(p=>p.name===departingSeat.name)];
+ assert.deepEqual((await f.list(arriving)).participation.ownRole,{role:'Reserve'});
+ const previousRole=(await f.list(departing)).participation.ownRole;
+ assert.equal(previousRole.vehicle+':'+previousRole.role,seat);
  const saved=await f.call('staffing-swap',args,leader);
  assert.equal(saved.status,200,JSON.stringify(saved.value));
  assert.equal((await f.call('staffing-swap',args,leader)).status,409,'älterer Stand überschreibt nichts');
  const result=await overview(),target=result.assignments.find(x=>x.vehicle+':'+x.role===seat);
  assert.equal(target.name,holding.name,'Reserve sitzt auf dem gewählten Platz');
  assert.equal(result.swap.rows.find(x=>x.key===holding.key).name,first.assignments.find(x=>x.vehicle+':'+x.role===seat).name);
+ const currentRole=(await f.list(arriving)).participation.ownRole;
+ assert.deepEqual(currentRole,{role:target.role,vehicle:target.vehicle,...(target.requirement?{requirement:target.requirement}:{}),...(target.withoutBreathing!==undefined?{withoutBreathing:target.withoutBreathing}:{})});
+ assert.deepEqual((await f.list(departing)).participation.ownRole,{role:'Reserve'});
+ assert.deepEqual(saved.value.ownRole,(await f.list(leader)).participation.ownRole??null);
+ assert.deepEqual(Object.keys(saved.value).sort(),['ownRole','staffingProposal']);
+ assert.equal(result.ownRole,undefined);
+ const list=(await f.list(arriving)).participation;
+ for(const key of ['seatInput','proposal','swap','staffingProposal'])assert.equal(list[key],undefined);
+ assert.ok(f.people.every(person=>!JSON.stringify(list).includes(person.memberId)));
+
  assert.deepEqual(f.sql.prepare('SELECT * FROM portal_replies').all(),repliesBefore);
  const station=await f.call('staffing-plan',{eventId},null,true);
  assert.equal(station.status,200,JSON.stringify(station.value));
@@ -287,8 +303,43 @@ test('Berechtigter Sitztausch mit Reserve bleibt terminbezogen, geschützt und �
  assert.equal(station.value.plan.reserve[0],station.value.plan.changed[0].previousMemberId);
  assert.equal((await f.call('staffing-plan',{eventId},member)).status,404);
  assert.equal((await f.list(member)).participation.staffingProposal,undefined);
- const removed=f.people[f.members.findIndex(p=>p.name===holding.name)];
- assert.equal((await f.answer(removed,'excused',1)).status,200);
+ assert.equal((await f.answer(arriving,'excused',1)).status,200);
+ assert.equal((await f.list(arriving)).participation.ownRole,undefined);
+ assert.deepEqual((await f.list(departing)).participation.ownRole,previousRole,'invalidierte Sitzpläne überschreiben die persönliche Rolle nicht');
  const stale=(await f.call('staffing-plan',{eventId},null,true)).value.plan;
  assert.equal(stale.invalidated,true);assert.equal(stale.changed.length,0);
+});
+
+
+test('Zwei besetzte Plätze tauschen persönliche Vorschläge beim Speichern, Laden und erneuten Lesen einer Zusage',async()=>{
+ const f=await setup('Allgemeine Probe',13),leader=f.people[0],eventId=f.eventId;
+ assert.equal((await f.classify({})).status,200);
+ for(const index of [0,2,3]){
+  const member=f.members[index];
+  member.leader=true;member.replyRoles=['Maschinist'];member.staffingProfile.vehicles=['LF'];
+ }
+ assert.equal((await f.call('roster',{members:f.members,replyFunctionsVersion:1},null,true)).status,200);
+ const jobs=new Map();
+ for(const person of f.people.slice(0,-1)){
+  const job={eventId,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()};
+  jobs.set(person,job);
+  assert.equal((await f.call('reply',job,person)).status,200);
+ }
+ const overview=(await f.call('overview',{eventId},leader)).value.staffingProposal;
+ const personAt=key=>f.people[f.members.findIndex(p=>p.name===overview.assignments.find(x=>x.vehicle+':'+x.role===key)?.name)];
+ // Start with the leader so the response to the person making the swap is verified too.
+ const old=(await f.list(leader)).participation.ownRole,from=old.vehicle+':'+old.role;
+ const row=overview.swap.rows.find(r=>r.key===from);
+ const to=Object.keys(row.targets).find(key=>!key.startsWith('R:')&&row.targets[key]===''&&personAt(key));
+ assert.ok(to,'fixture includes a qualified seat-to-seat exchange');
+ const partner=personAt(to);
+ const saved=await f.call('staffing-swap',{eventId,from,to,version:overview.swap.version,base:overview.swap.base},leader);
+ assert.equal(saved.status,200,JSON.stringify(saved.value));
+ assert.equal(saved.value.ownRole.vehicle+':'+saved.value.ownRole.role,to);
+ assert.deepEqual((await f.list(leader)).participation.ownRole,saved.value.ownRole);
+ const after=(await f.list(partner)).participation.ownRole;
+ assert.equal(after.vehicle+':'+after.role,from);
+ const replay=await f.call('reply',jobs.get(partner),partner);
+ assert.equal(replay.status,200);
+ assert.deepEqual(replay.value.participation.ownRole,after);
 });

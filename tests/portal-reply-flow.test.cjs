@@ -36,9 +36,24 @@ test('Bei unbestätigter Antwort bleiben Kalender und Wiederholung bedienbar',()
 });
 test('Langsame Nachweise sperren fertige Kalendertermine nicht weiter',async()=>{
  let finishEvidence;const evidence=new Promise(resolve=>finishEvidence=resolve),status={};
- const c=vm.createContext({access:{},busy:false,pending:null,document:{hidden:false},generation:1,loaded:false,paintToday(){},controls(){},refreshEvidence:()=>evidence,$:()=>status,api:async()=>({configured:true,fetchedAt:Date.now()}),paint(){},schedule(){},Date,g:{}});
+ const c=vm.createContext({access:{},busy:false,pending:null,document:{hidden:false},generation:1,staffingRevision:0,loaded:false,paintToday(){},controls(){},refreshEvidence:()=>evidence,$:()=>status,api:async()=>({configured:true,fetchedAt:Date.now()}),paint(){},schedule(){},Date,g:{}});
  vm.runInContext(source.slice(source.indexOf(' async function refresh('),source.indexOf(' function paint(')),c);
  let ready=0;const refresh=c.refresh(()=>ready++);await new Promise(resolve=>setImmediate(resolve));assert.equal(ready,1,'startup readiness does not wait for evidence');
  assert.equal(c.loaded,true);assert.equal(c.busy,false);
  finishEvidence();await refresh;
+});
+
+test('Ein parallel geladener alter Kalenderstand überschreibt den bestätigten Platztausch nicht',async()=>{
+ const responses=[],painted=[],status={};
+ const c=vm.createContext({access:{},busy:false,pending:null,document:{hidden:false},generation:1,staffingRevision:0,loaded:true,paintToday(){},controls(){},$:()=>status,api:()=>new Promise(resolve=>responses.push(resolve)),paint:r=>painted.push(r.role),schedule(){},Date,g:{}});
+ vm.runInContext(source.slice(source.indexOf(' async function refresh('),source.indexOf(' function paint(')),c);
+ const refresh=c.refresh();
+ c.staffingRevision++;
+ responses[0]({configured:true,fitnessTrainer:true,fetchedAt:Date.now(),role:'Alter Platz'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(painted,[]);
+ assert.equal(responses.length,2);
+ responses[1]({configured:true,fitnessTrainer:true,fetchedAt:Date.now(),role:'Neuer Platz'});
+ await refresh;
+ assert.deepEqual(painted,['Neuer Platz']);
 });

@@ -174,7 +174,7 @@ const root=path.resolve(__dirname,'..');
    assert.deepEqual({eventId,from,to,base,version},{eventId:job.event,from:'LF10:Melder',to:'R:0',base:'fixture-base',version:0});
    proposalFixture={...proposalFixture,assignments:crews.map(x=>x.vehicle==='LF10'&&x.role==='Melder'?{...x,name:'Beispiel Reserve'}:x),
     swap:{...proposalFixture.swap,changed:true,version:1,rows:swapRows.map(x=>x.key==='R:0'?{...x,name:'LF10 Testperson 8',changed:true}:x.key===melder.key?{...x,changed:true}:x)}};
-   return route.fulfill({headers,json:{staffingProposal:proposalFixture}});
+   return route.fulfill({headers,json:{staffingProposal:proposalFixture,ownRole:{role:'Reserve'}}});
   });
   await eventCard.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).click();
   await proposal.locator('summary').click();
@@ -231,6 +231,7 @@ const root=path.resolve(__dirname,'..');
    const box=await overview.boundingBox();sizes['h2o-platztausch']={width:Math.round(box.width),height:Math.round(box.height)};
    fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');
   }
+  const ownRole=eventCard.locator('.portal-own-role');
   const reserve=proposal.getByRole('button',{name:'Beispiel Reserve · Reserve'});
   page.once('dialog',d=>d.dismiss());await reserve.click();assert.equal(requestCount,0);
   page.once('dialog',d=>d.accept());await reserve.click();
@@ -239,8 +240,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await proposal.locator('.portal-swap-reserve').getByText('LF10 Testperson 8',{exact:true}).count(),1);
   await overview.getByRole('button',{name:'Schließen',exact:true}).click();
   await page.unroute(overviewUrl);
-  const ownRole=eventCard.locator('.portal-own-role');
-  await ownRole.getByText('Gruppenführer',{exact:true}).waitFor();
+  await ownRole.getByText('Reserve',{exact:true}).waitFor();
   await eventCard.locator('[data-reply="yes"]').click();
   await page.waitForFunction(id=>document.getElementById('portal-event-'+id)?.dataset.status==='open',job.event);
   assert.equal(await entry.evaluate(n=>n.hasAttribute('open')),true,'withdrawing a reply keeps the card open');

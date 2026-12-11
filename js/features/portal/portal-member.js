@@ -1,6 +1,6 @@
 /* Calendar replies are absolute, versioned choices. Failed writes are never shown as saved. */
 (function(g){
- 'use strict';const $=id=>document.getElementById('portal-'+id);let access=null,generation=0,busy=false,pending=null,timer=null,loaded=false,visible=false,deepLinkDone=false,latestResult=null;
+ 'use strict';const $=id=>document.getElementById('portal-'+id);let access=null,generation=0,busy=false,pending=null,timer=null,loaded=false,visible=false,deepLinkDone=false,latestResult=null,staffingRevision=0;
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const date=event=>eventIsToday(event)?'Heute · '+(event.allDay?'ganztägig':new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(event.start))+' Uhr'):new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',...(event.allDay?{}:{hour:'2-digit',minute:'2-digit'})}).format(new Date(event.start))+(event.allDay?' · ganztägig':' Uhr');
  function eventIsToday(event){return calendarDay(event.start)===calendarDay(Date.now());}
@@ -312,7 +312,15 @@
    if(groups.some(group=>group.title==='Atemschutz'))details.append(node('p','Angezeigt werden die hinterlegten Nachweise. Die konkrete Einsatzfreigabe prüft die verantwortliche Führungskraft.'));
   }catch(e){if(version===generation){evidencePriority([],'Nachweise konnten nicht aktuell geprüft werden. Bitte den Datenstand unter „Meine Nachweise“ beachten.');status.textContent=e.status===404?'Die Nachweisanzeige benötigt das aktuelle Portal-Update. Bitte die Verwaltung informieren.':(navigator.onLine===false?'Offline. ':'')+'Nachweise konnten nicht aktuell geprüft werden. '+(details.children.length?'Angezeigt bleibt der zuletzt geladene Stand.':'Bitte erneut aktualisieren.');}}
  }
- async function refresh(onReady){paintToday();if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{const result=await api('list',globalThis.webkit?.messageHandlers?.h2oWidget?{widget:true}:{});if(version!==generation)return;loaded=true;paint(result);if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady();}await evidence;}}
+ async function refresh(onReady){paintToday();if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{
+  // Do not repaint an old list if a swap was confirmed while it was loading.
+  let result,requestedStaffing;
+  do{
+   requestedStaffing=staffingRevision;
+   result=await api('list',globalThis.webkit?.messageHandlers?.h2oWidget?{widget:true}:{});
+   if(version!==generation)return;
+  }while(requestedStaffing!==staffingRevision);
+  loaded=true;paint(result);if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady();}await evidence;}}
  let overviewDialog=null,overviewRequest=0;
  function closeOverview(){overviewRequest++;overviewDialog?.close();}
  function staffingSeat(assignment,compact=false){
@@ -390,9 +398,20 @@
     if(issue!==''){status.textContent=issue;return;}
     const first=buttons.get(selected).name;
     if(!confirm(first+' ('+title(source)+') und '+name+' ('+title(row)+') tauschen?'))return;
+    const swapGeneration=generation;
     saving=true;status.textContent='Tausch wird gespeichert …';paintSwap();
     try{
      const result=await api('staffing-swap',{eventId:event.id,from:selected,to:key,version:swap.version,base:swap.base});
+     if(swapGeneration!==generation)return;
+     // This is the server-confirmed role of the signed-in member, not the
+     // selected seat. Update the card without collapsing or refocusing it.
+     const current=latestResult?.events.find(item=>item.id===event.id);
+     if(Object.hasOwn(result,'ownRole'))staffingRevision++;
+     if(current?.participation&&Object.hasOwn(result,'ownRole')){
+      if(result.ownRole&&current.status==='yes')current.participation.ownRole=result.ownRole;
+      else delete current.participation.ownRole;
+      paintEventParticipation(document.getElementById('portal-event-'+event.id)?.querySelector('.portal-event-participation'),current);
+     }
      if(!proposal.isConnected)return;
      const replacement=staffingProposal(result.staffingProposal,event);replacement.open=true;proposal.replaceWith(replacement);replacement.querySelector('.portal-swap-tools button')?.focus({preventScroll:true});
     }catch(error){status.textContent=error.message||'Tausch konnte nicht bestätigt werden.';reload.hidden=false;}
