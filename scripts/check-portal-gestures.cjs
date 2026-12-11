@@ -14,9 +14,9 @@ const root=path.resolve(__dirname,'..');
  const detailsReply=value=>page.locator('#portal-event-test-event [data-reply="'+value+'"]');
  const ready=()=>page.waitForFunction(()=>!document.getElementById('portal-refresh').disabled);
  await ready();await page.locator('.portal-agenda-toggle').click();const initialReads=reads;await detailsReply('maybe').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='maybe');await ready();assert.equal(replies,1);
- assert.equal(await page.locator('.portal-answer').textContent(),'✓ Rückmeldung gespeichert.');assert.equal(await page.locator('.portal-event').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');assert.equal(await page.locator('.is-event-day strong').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 117, 36)');
+ assert.equal(await page.locator('.portal-answer').textContent(),'✓ Rückmeldung gespeichert.');assert.equal(await page.locator('.portal-event').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');assert.equal(await page.locator('.portal-event-date,.portal-calendar-week-grid').count(),0);
  await toggle.click();await detailsReply('yes').click();await page.waitForFunction(()=>document.querySelector('.portal-event').dataset.status==='yes');await ready();assert.equal(reads,initialReads,'Antworten laden Termine und Nachweise nicht erneut');supported=false;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();await toggle.click();await detailsReply('maybe').click();assert.equal(replies,2);assert.match(await page.locator('#portal-status').textContent(),/Cloudflare-Dienst aktualisieren/);
- await page.locator('.portal-event-date').click();const calendar=page.getByRole('dialog');assert.equal(await calendar.isVisible(),true);assert.match(await calendar.getByRole('link',{name:'Tag im Kalender öffnen'}).getAttribute('href'),/^https:\/\/calendar.google.com/);
+ await page.locator('.portal-event-time').click();const calendar=page.getByRole('dialog');assert.equal(await calendar.isVisible(),true);assert.match(await calendar.getByRole('link',{name:'Tag im Kalender öffnen'}).getAttribute('href'),/^https:\/\/calendar.google.com/);
  assert.equal(await calendar.getByRole('link',{name:'Termin übernehmen',exact:false}).count(),0,'individual imports stay removed even with older snapshots');assert.equal(await calendar.locator('a[download]').count(),0);assert.match(await calendar.locator('.portal-calendar-note').textContent(),/Daten und Sicherheit abonnieren/);assert.equal(replies,2,'Kalender verändert keine Rückmeldung');
  for(const width of [320,390,768]){await page.setViewportSize({width,height:844});assert.equal(await calendar.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);}
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(root,'../portal-calendar-menu.png')});await calendar.getByRole('button',{name:'Schließen'}).click();assert.equal(await calendar.isVisible(),false);
@@ -28,8 +28,8 @@ const root=path.resolve(__dirname,'..');
  await swipe(300,210,100,210);assert.equal(await page.locator('#portal-page-deckel').isVisible(),true);await ready();await swipe(100,210,300,210);assert.equal(await page.locator('#portal-page-terms').isVisible(),true);await ready();
  await swipe(200,450,205,250);assert.equal(await page.locator('#portal-page-terms').isVisible(),true);
  await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
- const dateBox=await page.locator('.portal-event-date').boundingBox(),touch={x:dateBox.x+dateBox.width*.7,y:dateBox.y+dateBox.height/2};
- await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x-52,y:touch.y+10}]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'kurzer Wisch über Datum reagiert vor Loslassen');
+ const dateBox=await page.locator('.portal-event-time').boundingBox(),touch={x:dateBox.x+dateBox.width*.7,y:dateBox.y+dateBox.height/2};
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x-52,y:touch.y+10}]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'kurzer Wisch über Uhrzeit reagiert vor Loslassen');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touch.x+60,y:touch.y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await page.locator('#portal-page-deckel').isVisible(),true,'keine Umkehr oder zweiter Wechsel');assert.equal(await calendar.isVisible(),false,'Wischen öffnet keinen Kalender');assert.equal(replies,2);
  // A reply changes only its own card and leaves keyboard focus on a visible control.
  many=true;supported=true;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();
@@ -61,6 +61,6 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await page.locator('#portal-event-test-event').getAttribute('data-status'),answer);
   }
  }
- assert.deepEqual(errors,[]);console.log('Portal: ? speichern/zurücknehmen, neutrale Karte mit violettem Zahlenfenster, alter Worker, echte Touch-Wischgesten sowie Tastaturfokus sowie Auf- und Zuklappen späterer Karten geprüft.');
+ assert.deepEqual(errors,[]);console.log('Portal: ? speichern/zurücknehmen, neutrale Karte ohne Datumsleiste, alter Worker, echte Touch-Wischgesten sowie Tastaturfokus sowie Auf- und Zuklappen späterer Karten geprüft.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 

@@ -164,10 +164,12 @@ test('Nachweiskarten zeigen den Status in der Übersicht und die Frist beim Öff
  assert.ok(area.querySelectorAll('span').some(n=>n.textContent==='× Abgelaufen'));assert.ok(area.querySelectorAll('span').some(n=>n.textContent==='✓ Gültig'));assert.equal(sections[0].querySelectorAll('h4').length,0);assert.equal(f.nodes.get('portal-priority').dataset.state,'expired');
 });
 
-test('Terminkarte ordnet Thema vor Datum an und zeigt Ort und Kleidung kompakt',()=>{
+test('Geöffnete Terminkarte zeigt keine Datumsleiste und öffnet den Kalender über die Uhrzeit',()=>{
  const f=fixture();f.c.paint({events:[{...event('test',Date.now()+60000),title:'Technische Hilfe',location:'GH Wasser',clothing:'Einsatz'}]});
  const info=f.events.querySelector('article').querySelector('div');
- assert.equal(info.children[0].className,'portal-event-badges');assert.equal(info.children[1].tagName,'h3');assert.equal(info.children[1].textContent,'Technische Hilfe');assert.equal(info.children[2].className,'portal-event-date');
+ assert.equal(info.children[0].className,'portal-event-badges');assert.equal(info.children[1].tagName,'h3');assert.equal(info.children[1].textContent,'Technische Hilfe');assert.equal(info.children[2].className,'portal-event-details');
+ assert.equal(info.querySelector('.portal-event-date'),undefined);const clock=info.querySelector('.portal-event-time');assert.match(clock.attributes['aria-label'],/Kalender öffnen/);assert.equal(clock.tagName,'button');
+ let opened;f.c.g={H2OCalendar:{show:e=>opened=e.id}};clock.onclick();assert.equal(opened,'test');
  const rows=info.querySelectorAll('p').filter(n=>n.className==='portal-event-meta');assert.deepEqual(rows.map(n=>n.children[1].children[0]?.textContent||n.children[1].textContent),['GH Wasser','Einsatzkleidung']);
 });
 test('Rückmeldungsdialog bleibt getrennt und verwirft verspätete Antworten nach Schließen',async()=>{
@@ -205,7 +207,7 @@ test('G26.2 reicht weiterhin nicht für Atemschutz; optionale G26.3 erzeugt bei 
 test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztägig',()=>{
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
- const when=f.events.querySelector('article').querySelector('div').children[2];assert.match(when.children[0].children[0].children[0].textContent,/^Heute · /);assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
+assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
  assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').textContent,'Heute · 19:00');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
@@ -227,13 +229,13 @@ test('Heute richtet sich nach dem Berliner Kalendertag, auch über die UTC-Tages
  const f=fixture(),Base=Date;
  for(const [now,today,next] of [['2026-10-18T22:30:00Z','2026-10-19T21:30:00Z','2026-10-19T22:00:00Z'],['2026-12-18T23:30:00Z','2026-12-19T22:30:00Z','2026-12-19T23:00:00Z']]){
   f.c.Date=class extends Base{static now(){return Base.parse(now);}};
-  assert.equal(f.c.eventDayLabel({start:Base.parse(today)}),'Heute');assert.notEqual(f.c.eventDayLabel({start:Base.parse(next)}),'Heute');
+  assert.equal(f.c.eventIsToday({start:Base.parse(today)}),true);assert.equal(f.c.eventIsToday({start:Base.parse(next)}),false);
  }
 });
 test('Nach Tageswechsel zeigt derselbe Termin wieder sein Datum',()=>{
  const f=fixture(),Base=Date,termin={start:Base.parse('2026-10-19T17:00:00Z')};
- f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T20:00:00Z');}};assert.equal(f.c.eventDayLabel(termin),'Heute');
- f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T22:01:00Z');}};assert.match(f.c.eventDayLabel(termin),/19.10.2026/);
+ f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T20:00:00Z');}};assert.equal(f.c.eventIsToday(termin),true);
+ f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T22:01:00Z');}};assert.equal(f.c.eventIsToday(termin),false);assert.match(vm.runInContext('date({start:Date.parse("2026-10-19T17:00:00Z")})',f.c),/19\.10\.2026/);
 });
 
 
@@ -260,35 +262,13 @@ test('Terminkarten kürzen nur eine wiederholte Terminart vor dem Thema',()=>{
 });
 
 
-test('Wochenblatt markiert nur weitere persönliche Termine derselben Berliner Woche, auch am selben Tag',()=>{
- const {c}=fixture(),current=event('current',Date.parse('2026-10-25T09:00:00Z')),others=[current,event('same',Date.parse('2026-10-25T10:00:00Z')),event('monday',Date.parse('2026-10-18T22:30:00Z')),event('outside',Date.parse('2026-10-25T23:30:00Z'))],week=c.calendarWeek(current,others);
- assert.deepEqual(Array.from(week.days,d=>d.iso),['2026-10-19','2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24','2026-10-25']);assert.equal(week.days[6].selected,true);assert.equal(week.days[6].otherCount,1);assert.equal(week.days[0].otherCount,1);assert.equal(week.otherCount,2);assert.equal(c.calendarWeek(current,[current]).otherCount,0);
-});
-test('Wochenblatt bleibt am Jahreswechsel und beim Beginn der Sommerzeit korrekt',()=>{
- const {c}=fixture();for(const [stamp,first,last] of [['2027-01-01T09:00Z','2026-12-28','2027-01-03'],['2026-03-29T09:00Z','2026-03-23','2026-03-29']]){const e=event('test',Date.parse(stamp)),w=c.calendarWeek(e,[e]);assert.equal(w.days[0].iso,first);assert.equal(w.days[6].iso,last);assert.equal(w.days.filter(d=>d.selected).length,1);}
-});
 
 
 test('Zusage wird allein durch Auswahl angezeigt; die Uhrzeit bleibt die Startzeit der jeweiligen Karte',()=>{
- const f=fixture(),start=Date.now()+86400000,events=[event('one',start,'yes'),event('two',start+3*3600000,'excused')];f.c.paint({events});const cards=f.events.querySelectorAll('article');const rows=cards[0].querySelectorAll('p').filter(n=>n.className==='portal-event-meta'||n.className==='portal-event-meta portal-event-time');assert.equal(rows[0].children[1].textContent,'GH Wasser');assert.equal(rows[1].className,'portal-event-meta portal-event-time');assert.equal(cards[0].querySelectorAll('strong').find(n=>n.className==='portal-answer portal-answer-yes').textContent,'');for(let i=0;i<events.length;i++){const expected=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(events[i].start))+' Uhr';assert.equal(cards[i].querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,expected);}
+ const f=fixture(),start=Date.now()+86400000,events=[event('one',start,'yes'),event('two',start+3*3600000,'excused')];f.c.paint({events});const cards=f.events.querySelectorAll('article');const row=cards[0].querySelector('.portal-event-meta');assert.equal(row.children[1].textContent,'GH Wasser');assert.equal(cards[0].querySelector('.portal-event-time').tagName,'button');assert.equal(cards[0].querySelectorAll('strong').find(n=>n.className==='portal-answer portal-answer-yes').textContent,'');for(let i=0;i<events.length;i++){const expected=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(events[i].start))+' Uhr';assert.equal(cards[i].querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,expected);}
 });
 
 
-test('Wochenblatt zeigt wieder den Wochenzeitraum und hebt genau einen Termintag ohne Zusatzbeschriftung hervor',()=>{
- const {c}=fixture(),current=event('current',Date.parse('2026-11-24T15:30:00Z'));
- c.Date=class extends Date{static now(){return Date.parse('2026-11-23T08:00Z');}};
- const others=[current,event('monday',Date.parse('2026-11-23T18:00:00Z')),event('saturday',Date.parse('2026-11-28T18:00:00Z'))];
- for(const status of ['open','yes','excused','maybe']){
-  current.status=status;const {day}=c.weekView(current,others),heading=day.children[0],cells=day.children[1].children;
-  assert.equal(heading.textContent,c.calendarWeek(current,others).heading);
-  assert.equal(heading.dataset.compact,c.calendarWeek(current,others).compact);
-  assert.equal(day.children[2].textContent,'Dienstag, 24. November 2026');
-  assert.equal(cells.filter(cell=>cell.className.includes('is-event-day')).length,1);
-  assert.equal(cells[1].querySelector('strong').textContent,'24');
-  assert.equal(cells[1].children.length,2);assert.equal(day.querySelectorAll('span').some(n=>n.className==='portal-calendar-event-marker'),false);
-  assert.equal(cells[0].children.length,2);assert.equal(cells[5].children.length,2);
- }
-});
 
 
 test('Monatsmarke zeigt den Berliner Monat des Termins, auch an Monatsgrenzen',()=>{
