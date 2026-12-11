@@ -100,8 +100,6 @@
   }
   const content=node('span');
   content.className='portal-agenda-content';
-  const preview=globalThis.PortalWhatsAppPreview?.card(event);
-  if(preview){preview.classList.add('portal-motif-thumb');content.append(preview);}
   const clock=event.allDay?'Ganztägig':agendaClockFormat.format(stamp);
   const topic=node('strong',eventTopic(event));
   topic.className='portal-agenda-topic';
@@ -546,36 +544,17 @@
   bridge.postMessage({action:'update',stale:!!result.stale,event:events[0],events,reply:result.widgetReply||null});
  }
  // Share only displayed appointment data and its public, non-authorizing response link.
- function whatsappTermLink(event,preview){
+ function whatsappTermLink(event){
   if(!/^[A-Za-z0-9_-]{43}$/.test(event.id||'')||!Number.isFinite(event.start))throw Error('Ungültiger Termin.');
   const when=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',...(event.allDay?{}:{hour:'2-digit',minute:'2-digit'})}).format(new Date(event.start))+(event.allDay?' · ganztägig':' Uhr');
-  const text=['📣 *BITTE ABSTIMMEN*','🚒 Feuerwehr Wasser · *'+(event.title||event.sessionType||'Termin')+'*',when,'📍 '+(event.location||'GH Wasser'),'','👇 Rückmeldung in H₂O:',(preview||'https://ffw-wasser.github.io/home/termin.html?event='+event.id)].join('\n');
+  const text=['📣 *BITTE ABSTIMMEN*','🚒 Feuerwehr Wasser · *'+(event.title||event.sessionType||'Termin')+'*',when,'📍 '+(event.location||'GH Wasser'),'','👇 Rückmeldung in H₂O:','https://ffw-wasser.github.io/home/termin.html?event='+event.id].join('\n');
   return 'https://wa.me/?text='+encodeURIComponent(text);
  }
  function whatsappShareButton(event){
   const share=node('button','In WhatsApp teilen');share.type='button';share.className='portal-whatsapp-share';
   const shareIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');shareIcon.setAttribute('viewBox','0 0 24 24');shareIcon.setAttribute('aria-hidden','true');shareIcon.setAttribute('focusable','false');
   const sharePath=document.createElementNS('http://www.w3.org/2000/svg','path');sharePath.setAttribute('d','M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .11 5.36.1 11.95c0 2.11.55 4.17 1.6 5.99L0 24l6.23-1.63a11.97 11.97 0 0 0 5.83 1.49h.01C18.66 23.86 24 18.5 24 11.91c0-3.19-1.24-6.18-3.48-8.43ZM12.07 21.84a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.7.97.99-3.61-.24-.37a9.89 9.89 0 0 1-1.51-5.29c0-5.48 4.46-9.94 9.94-9.94a9.87 9.87 0 0 1 7.03 2.92 9.88 9.88 0 0 1 2.91 7.03c0 5.48-4.46 9.88-9.94 9.88Zm5.45-7.43c-.3-.15-1.77-.87-2.04-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.11 3.22 5.11 4.51.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.69.25-1.29.17-1.42-.07-.12-.27-.19-.57-.34Z');shareIcon.append(sharePath);share.prepend(shareIcon);
-  share.setAttribute('aria-label','Termin in WhatsApp teilen: '+event.title);
-  if(!globalThis.PortalWhatsAppPreview){share.onclick=()=>g.open(whatsappTermLink(event),'_blank','noopener,noreferrer');return share;}
-  const wrap=node('div');wrap.className='portal-whatsapp-wrap';share.setAttribute('aria-expanded','false');
-  share.onclick=()=>{
-   const existing=wrap.querySelector('.portal-motif-tools');
-   if(existing){existing.hidden=!existing.hidden;share.setAttribute('aria-expanded',String(!existing.hidden));return;}
-   const current=latestResult?.events?.find(e=>e.id===event.id)||event;
-   wrap.append(globalThis.PortalWhatsAppPreview.panel({...event,whatsappPreview:current.whatsappPreview},{
-    api,shareURL:preview=>whatsappTermLink(event,preview),onSaved:preview=>{
-     current.whatsappPreview=preview;event.whatsappPreview=preview;
-     const card=document.getElementById('portal-event-'+event.id),entry=card?.parentElement;
-     const info=card?.querySelector('.portal-event-content'),summary=entry?.querySelector('.portal-agenda-content');
-     info?.querySelector('.portal-motif-hero')?.remove();summary?.querySelector('.portal-motif-thumb')?.remove();
-     if(!preview)return;
-     const hero=globalThis.PortalWhatsAppPreview.card(current),thumb=globalThis.PortalWhatsAppPreview.card(current);
-     if(hero&&info){hero.classList.add('portal-motif-hero');info.querySelector('.portal-event-details')?.before(hero);}
-     if(thumb&&summary){thumb.classList.add('portal-motif-thumb');summary.prepend(thumb);}
-    }
-   }));share.setAttribute('aria-expanded','true');
-  };wrap.append(share);return wrap;
+  share.setAttribute('aria-label','Termin in WhatsApp teilen: '+event.title);share.onclick=()=>g.open(whatsappTermLink(event),'_blank','noopener,noreferrer');return share;
  }
  function fitnessFull(event){
   const capacity=event.participation;
@@ -682,7 +661,6 @@
   const {day,data:weekData}=weekView(event,upcoming),clock=node('strong',event.allDay?'Ganztägig':new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(event.start))+' Uhr');clock.className='portal-event-clock';time.textContent='';time.append(day);if(weekData.otherCount)when.setAttribute('aria-label',date(event)+' – '+weekData.otherCount+' weitere Termine in dieser Woche – Kalender öffnen');
 
   if(event.participation){const box=node('div');box.className='portal-event-participation';box.setAttribute('role','status');paintEventParticipation(box,event);info.append(box);}
-  const motif=globalThis.PortalWhatsAppPreview?.card(event);if(motif){motif.classList.add('portal-motif-hero');info.append(motif);}
   const details=node('div');details.className='portal-event-details';const practical=node('div');practical.className='portal-event-practical';details.append(practical);info.append(details);
   for(const [symbol,label,value] of [['📍','Ort',event.location||'GH Wasser'],['👕','Kleidung',event.clothing==='Einsatz'?'Einsatzkleidung':event.clothing]]){if(!value)continue;const row=node('p'),icon=node('span',symbol),text=node('span',value);row.className='portal-event-meta';icon.setAttribute('aria-hidden','true');row.setAttribute('aria-label',label+': '+value);if(label==='Kleidung'&&['Einsatzkleidung','Tagesdienst'].includes(value)){text.className='portal-clothing-label';text.dataset.clothing=value;text.title=value;const full=node('span',value),short=node('span',value==='Einsatzkleidung'?'Einsatzkl.':'Tagesd.');full.className='portal-clothing-full';short.className='portal-clothing-short';short.setAttribute('aria-hidden','true');text.textContent='';text.append(full,short);}row.append(icon,text);practical.append(row);if(label==='Ort'){const clockRow=node('p'),clockIcon=node('span','◷');clockRow.className='portal-event-meta portal-event-time';clockIcon.setAttribute('aria-hidden','true');clockRow.setAttribute('aria-label','Beginn: '+clock.textContent);clockRow.append(clockIcon,clock);practical.append(clockRow);}}
   if(event.observerOnly===true&&!event.organizes){
