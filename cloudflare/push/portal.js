@@ -10,6 +10,7 @@
   'CREATE TABLE IF NOT EXISTS portal_event_reminders (event TEXT PRIMARY KEY,reminded_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS portal_groups (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)',
   ...g.PortalEvidence.schema,
+  ...(g.PortalWhatsAppMotifs?.schema||[]),
   ...(g.PortalBrezelResults?.schema||[]),
   ...(g.CalendarInvitations?.schema||[]),
   ...(g.PortalCalendarSubscriptions?.schema||[]),
@@ -773,7 +774,7 @@
   }
  }
  async function scheduled(env){
-  await ready(env);await env.DB.prepare('DELETE FROM portal_seat_plans WHERE expires_at<=?').bind(Date.now()).run();await purgeCheckins(env);await g.PortalBrezelResults.purgeCelebrations(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
+  await ready(env);await env.DB.prepare('DELETE FROM portal_seat_plans WHERE expires_at<=?').bind(Date.now()).run();await purgeCheckins(env);await g.PortalWhatsAppMotifs?.purge(env);await g.PortalBrezelResults.purgeCelebrations(env);const c=await config(env);if(!c)return;const cal=await decorate(env,await calendar(env,false,c),null);if(cal.stale)return;
   await pruneFinishedEvents(env,cal);
   await env.DB.prepare('DELETE FROM portal_sends WHERE created_at<?').bind(Date.now()-30*DAY).run();
   await env.DB.prepare('DELETE FROM portal_replies WHERE updated_at<?').bind(Date.now()-400*DAY).run();
@@ -805,12 +806,17 @@
    if(widgetReply)path='/portal/reply';
   const accessRoster=admin?null:await open(env,await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first(),'portal-roster');
   const guest=!admin&&accessRoster?.members.find(person=>person.id===record.memberId)?.fitnessTrainer===true;
-  const fitnessScope=['/portal/list','/portal/year','/portal/overview','/portal/staffing-swap','/portal/remind','/portal/reply','/portal/widget-status','/portal/notification'].includes(path);
+  const fitnessScope=['/portal/list','/portal/year','/portal/overview','/portal/staffing-swap','/portal/whatsapp/prepare','/portal/whatsapp/clear','/portal/remind','/portal/reply','/portal/widget-status','/portal/notification'].includes(path);
   const {manages:trainerEvent,visible:visibleEvent}=!admin&&fitnessScope?await fitnessAccess(env,accessRoster,record.memberId):{};
   const leader=!guest&&accessRoster?.members.some(person=>person.id===record.memberId&&person.leader===true)===true;
   const canManage=event=>leader||trainerEvent(event);
   if(guest&&!fitnessScope&&!['/portal/calendar-subscription','/portal/native-push','/portal/push-devices','/portal/subscribe','/portal/unsubscribe'].includes(path))fail('Diese Funktion ist für Gäste gesperrt.',403);
   if(path.startsWith('/portal/passkey/'))return g.WhatsAppPasskeys.route(path.slice('/portal/passkey/'.length),data,env,record);
+  if(path.startsWith('/portal/whatsapp/')){
+   if(!leader)fail('Der Motivkatalog ist nur für Gruppenführer freigegeben.',403);
+   const action=path.slice('/portal/whatsapp/'.length);
+   if(action!=='prepare'&&action!=='clear')return g.PortalWhatsAppMotifs.manage(env,m.source,data,action);
+  }
   if(path==='/portal/brezel/publish'||path==='/portal/brezel/celebrate'){
    if(!accessRoster?.members.some(person=>person.id===record.memberId&&person.fitnessTrainer!==true))fail('Nur verifizierte Mitglieder können Brezel-Ergebnisse melden.',403);
    return path.endsWith('/publish')?g.PortalBrezelResults.publish(env,m.source,record.memberId,data.summary):
@@ -1092,12 +1098,14 @@
   if(path==='/portal/list'){
    const ownBirthday=!guest&&cal.events.some(e=>e.kind==='birthday'&&e.memberId===record.memberId&&berlinDay(e.start)===berlinDay(Date.now())),birthdayRow=ownBirthday?await env.DB.prepare('SELECT * FROM portal_birthdays WHERE member=? AND year=?').bind(record.memberId,Number(berlinDay(Date.now()).slice(0,4))).first():null,birthday=ownBirthday?{today:true,awarded:!!birthdayRow,awardUnits:birthdayRow?(await open(env,birthdayRow,'birthday:'+record.memberId+':'+berlinDay(Date.now()).slice(0,4))).awardUnits:(await birthdayPolicy(env)).value.awardUnits}:null;const replies=(await env.DB.prepare('SELECT * FROM portal_replies WHERE member=?').bind(record.memberId).all()).results,map=new Map();for(const row of replies)map.set(row.event,{status:(await open(env,row,'portal-reply:'+row.event+':'+record.memberId)).status,version:row.version,updatedAt:row.updated_at||null});const requestedId=typeof data.eventId==='string'&&/^[A-Za-z0-9_-]{43}$/.test(data.eventId)?data.eventId:null;const requestedEvent=requestedId?cal.events.find(e=>e.id===requestedId):null;const eventLinkStatus=!requestedId?null:!requestedEvent?.completedAt&&requestedEvent?.approved&&requestedEvent.kind==='probe'&&requestedEvent.end>Date.now()?(visibleEvent(requestedEvent)?null:'not-relevant'):'unavailable';const now=Date.now(),events=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&e.end>now&&visibleEvent(e));
    const participation=await eventParticipation(env,events,roster,now,{memberId:record.memberId,includeCounts:true});
+   const previews=await g.PortalWhatsAppMotifs?.cards(env,m.source);
    const result={...cal,eventLinkStatus,memberName:roster?.members.find(m=>m.id===record.memberId)?.name||'',uncertainReplies:true,birthday:guest?null:birthday,fitnessTrainer:guest,leader,events:events.map(event=>{
     const stats=participation.get(event.id),recipient=isRecipient(event,record.memberId),organizes=event.organizerId===record.memberId,manage=canManage(event);
-    const showCount=recipient||organizes||manage;
+    const showCount=recipient||organizes||manage,preview=previews?.get(event.id);
     const showParticipation=hasParticipationRules(event)&&(!stats.minimum||showCount);
     return {...memberEvent(event,record.memberId),...(showCount?{confirmedCount:stats.confirmed}:{}),
      ...(showParticipation?{participation:stats}:{}),canReply:recipient&&stats.state!=='cancelled',canManage:manage,
+     ...(preview?.start===event.start?{whatsappPreview:{id:preview.id,motif:preview.motif}}:{}),
      calendarManaged:false,calendarLinkOnly:true,...(recipient&&map.get(event.id)||{status:'open',version:0})};
    })};
    if(data.widget===true){const upcoming=g.CalendarPresentation.widgetEvents(result.events);result.widgetReply=await widgetGrant(env,auth,upcoming);}
@@ -1105,6 +1113,11 @@
   }
   if(path==='/admin/portal/list')return {...cal,attendanceModeVersion:1,calendarLinkOnly:true,googleInstructionVersion:1,recipientFeatureVersion:2,locationVersion:1,clothingVersion:1,attendanceTypeVersion:1,staffingVersion:1};
   const event=cal.events.find(e=>e.id===data.eventId&&(!e.completedAt&&e.approved&&e.kind==='probe')&&(admin||visibleEvent?.(e)));if(!event)fail('Termin wurde abgesagt oder ist nicht mehr im Kalender.',404);
+  if(path==='/portal/whatsapp/prepare'||path==='/portal/whatsapp/clear'){
+   if(!leader)fail('Der Motivkatalog ist nur für Gruppenführer freigegeben.',403);
+   if(cal.stale||event.end<=Date.now())fail('Termin nicht aktuell. Bitte neu laden.',409);
+   return path.endsWith('/clear')?g.PortalWhatsAppMotifs.clear(env,m.source,event):g.PortalWhatsAppMotifs.prepare(env,m.source,event,data);
+  }
   if(path==='/portal/widget-status'){
    if(cal.stale)fail('Kalenderstand veraltet. Bitte H₂O öffnen.',503);
    const participant=isRecipient(event,record.memberId);

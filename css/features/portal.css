@@ -1646,3 +1646,23 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 .portal-swap-seat:not([hidden]):not(:disabled){cursor:pointer;touch-action:manipulation}
 .portal-swap-seat:not([hidden]):active{background:rgb(21 63 106 / .12)}
 .portal-swap-changed strong{color:#125d4b;text-decoration:underline;text-underline-offset:.18em}
+
+/* WhatsApp: one quiet artwork slot in compact and expanded appointments. */
+.portal-whatsapp-wrap{min-width:0;grid-column:1/-1}
+.portal-motif-tools{display:grid;min-width:0;gap:.55rem;margin:.5rem 0;padding:.7rem;border:1px solid #c9dbe6;border-radius:12px;background:#eff7fb}
+.portal-motif-tools[hidden],.portal-motif-tools [hidden]{display:none}
+.portal-motif-tools h3,.portal-motif-tools p{margin:0}
+.portal-motif-tools label:not(.portal-motif-checkbox){display:grid;gap:.3rem}
+.portal-motif-tools select,.portal-motif-tools input{max-width:100%;min-width:0}
+.portal-motif-tools canvas{display:block;width:100%;aspect-ratio:1200/630;border-radius:8px}
+.portal-motif-tools .portal-motif-checkbox{display:flex;align-items:center;gap:.5rem}
+.portal-motif-tools details{display:grid;padding:.45rem;background:white;border-radius:8px}
+.portal-motif-tools details>*+*{margin-block-start:.4rem}
+.portal-motif-tools summary{cursor:pointer;font-weight:650}
+.portal-motif-tools a{justify-self:start;min-height:44px;align-content:center}
+.portal-motif-tools p:empty{display:none}
+.portal-motif-card{display:block;object-fit:cover;border-radius:8px}
+.portal-agenda-entry:not([open]) .portal-agenda-content:has(>.portal-motif-thumb){position:relative;padding-inline-end:40px}
+.portal-agenda-content>.portal-motif-thumb{position:absolute;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);width:34px;height:34px;object-position:86% 50%}
+.portal-agenda-entry[open] .portal-motif-thumb{display:none}
+.portal-event-content>.portal-motif-hero{width:100%;max-height:180px;aspect-ratio:1200/630;object-fit:contain;object-position:center;background:#112e49;margin:.35rem 0}

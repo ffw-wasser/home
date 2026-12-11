@@ -4,6 +4,28 @@ Grundfunktion veröffentlicht mit PR #68, kompaktere Buttons mit PR #69.
 Die hier beschriebene sprachliche und strukturelle Überarbeitung ist für
 Release-Kandidat `2026.10.22.21` in PR #70 vorbereitet und noch nicht veröffentlicht.
 
+## Motivkatalog für den Gruppenlink (neuer Ablauf)
+
+Google Kalender bleibt die Terminquelle. In H₂O unter **Rückmeldungen ansehen →
+In WhatsApp teilen** wählen Gruppenführer ein vorgeschlagenes oder ein eigenes
+Motiv. Ein eigenes undatiertes JPEG, PNG oder WebP lässt sich mit einem Namen
+in den gemeinsamen, verschlüsselten Katalog aufnehmen. Es wird beim Einlesen
+neu als JPEG ausgegeben, ohne Original-Metadaten. Maximal 20 eigene Motive.
+
+Der Browser setzt standardmäßig Titel und Datum auf das Motiv; beides lässt sich
+für die Vorschau ausblenden. Erst **Motiv speichern & Link vorbereiten** macht
+das zusammengesetzte Bild über einen nicht gelisteten Link abrufbar und zeigt
+es in der Terminkarte. Keine Personendaten aus H₂O werden auf das Bild gesetzt.
+**Ohne Bild teilen** bleibt verfügbar. WhatsApp wird erst beim eigentlichen
+Teilen geöffnet; H₂O versendet keine Nachrichten an die Gruppe.
+
+Ein Motiv kann vom Termin entfernt werden. Bei Austausch oder Ablauf ist das
+alte Bild nicht mehr am H₂O-Server verfügbar; der bestehende Link führt weiter
+zur geschützten Rückmeldung. In WhatsApp gespeicherte Vorschauen können erhalten
+bleiben. Gültigkeit höchstens 45 Tage nach Erstellung bzw. sieben Tage nach dem
+Termin, je nachdem, was früher eintritt. Katalog und Bilder liegen in separaten
+additiven Tabellen; keine Kalender- oder Rückmeldedaten werden geändert.
+
 ## Bedienung
 
 - Gruppenführer: Termine → Rückmeldungen ansehen → Personen erinnern.
