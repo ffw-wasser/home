@@ -111,7 +111,9 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
  assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
  assert.equal(await rail.nth(1).locator('article').count(),1);
- assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).isVisible(),true);
+ assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).count(),1,'empty day label remains in accessible markup');
+ assert.equal(await rail.nth(2).locator('.portal-agenda-empty-day').evaluate(n=>getComputedStyle(n).clipPath),'inset(50%)');
+ assert.ok((await rail.nth(2).boundingBox()).height<(await rail.first().boundingBox()).height,'non-today empty days are compact');
  // The open card spans the entire agenda width and keeps the date above it.
  const expandedGeometry=entry=>entry.evaluate(n=>{
   const row=n.closest('.portal-agenda-day-row'),date=row.querySelector('.portal-agenda-day');
@@ -125,10 +127,20 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   await portal.setViewportSize(viewport);
   const entry=rail.nth(1).locator('.portal-agenda-entry'),toggle=entry.locator('.portal-agenda-toggle');
   assert.deepEqual(await expandedGeometry(entry),{full:true,dateClear:true,mainFits:true,mainWidth:viewport.width});
+  const cardY=()=>toggle.evaluate(n=>{
+   const main=document.getElementById('deckel-main'),m=main.getBoundingClientRect(),r=n.getBoundingClientRect();
+   return {y:r.top,visible:r.top>=m.top-1&&r.bottom<=m.bottom+1,min:main.scrollTop<=1,max:main.scrollHeight-main.clientHeight-main.scrollTop<=1};
+  });
+  const stable=(before,after)=>after.visible&&(Math.abs(before.y-after.y)<=2||(after.y<before.y?after.min:after.max));
+  await toggle.scrollIntoViewIfNeeded();
+  const before=await cardY();
   await toggle.click();
+  const after=await cardY();
+  assert.ok(stable(before,after),'collapse preserves the position of the arrow '+JSON.stringify({viewport,before,after}));
   const compact=await entry.evaluate(n=>n.getBoundingClientRect().left>n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect().right);
   assert.equal(compact,true,'closing restores the card beside the date');
   await toggle.click();
+  assert.ok(stable(after,await cardY()),'opening keeps the arrow in view at the same position');
  }
  // Another appointment on the same day stays compact and in order.
  layoutSameDay=true;
@@ -161,7 +173,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await launch.locator('.portal-icon-checkin').count(),1);
  assert.equal(await portal.locator('#deckel-nav #memberCheckinButton').count(),1);
  assert.equal(await portal.locator('.deckel-header #memberCheckinButton, #portal-section #memberCheckinButton').count(),0);
- assert.equal(await portal.locator('.deckel-header #portal-today-date').isVisible(),true);
+ assert.equal(await portal.locator('.deckel-header #portal-today-date').count(),0,'no duplicate date in the header');
  assert.equal(submissions,0,'the menu does not send a check-in before scanning');
  // An expanded appointment can be scrolled to its reply controls.
  for(const status of ['open','yes','excused','maybe']){

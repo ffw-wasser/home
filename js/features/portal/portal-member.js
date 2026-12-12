@@ -10,14 +10,6 @@
  const agendaMonthFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',month:'long',year:'numeric'});
  const agendaWeekdayFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'short'});
  const agendaClockFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
- function paintToday(now=Date.now()){
-  const date=$('today-date');
-  if(!date)return;
-  const day=calendarDay(now);
-  if(date.dateTime===day)return;
-  date.dateTime=day;
-  date.textContent=agendaDateFormat.format(now);
- }
  function agendaStatus(event){
   if(event.participation?.state==='cancelled')return ['info','Abgesagt'];
   if(event.observerOnly&&!event.organizes)return ['info','Nur zur Information'];
@@ -79,6 +71,20 @@
   const toggle=entry.querySelector('.portal-agenda-toggle');
   toggle.setAttribute('aria-expanded',String(open));
   toggle.setAttribute('aria-label',(open?'Termin zuklappen: ':'Termin aufklappen: ')+toggle.dataset.topic);
+ }
+ // The arrow stays under the user's finger while the date moves above the card.
+ function toggleAgendaAtPosition(entry,open){
+  const arrow=entry.querySelector('.portal-agenda-toggle'),scroller=document.getElementById('deckel-main');
+  const top=scroller&&arrow.getBoundingClientRect().top;
+  setAgendaOpen(entry,open);
+  if(scroller){
+   const delta=arrow.getBoundingClientRect().top-top;
+   if(Math.abs(delta)>1)scroller.scrollBy({top:delta,behavior:'instant'});
+  }
+ }
+ function confirmAgendaReplyHaptic(status){
+  if(document.hidden||!['yes','excused'].includes(status))return;
+  try{g.webkit?.messageHandlers?.h2oHaptics?.postMessage({action:'threshold'});}catch{}
  }
  function agendaEntry(event,card,result,{featured,open}){
   const entry=node('div');
@@ -151,7 +157,7 @@
   toggle.className='portal-agenda-toggle';
   toggle.dataset.topic=topic.textContent;
   toggle.setAttribute('aria-controls',card.id);
-  toggle.onclick=()=>setAgendaOpen(entry,!entry.hasAttribute('open'));
+  toggle.onclick=()=>toggleAgendaAtPosition(entry,!entry.hasAttribute('open'));
   summary.append(content,toggle);
   entry.append(summary,card);
   setAgendaOpen(entry,open);
@@ -298,7 +304,7 @@
    if(groups.some(group=>group.title==='Atemschutz'))details.append(node('p','Angezeigt werden die hinterlegten Nachweise. Die konkrete Einsatzfreigabe prüft die verantwortliche Führungskraft.'));
   }catch(e){if(version===generation){evidencePriority([],'Nachweise konnten nicht aktuell geprüft werden. Bitte den Datenstand unter „Meine Nachweise“ beachten.');status.textContent=e.status===404?'Die Nachweisanzeige benötigt das aktuelle Portal-Update. Bitte die Verwaltung informieren.':(navigator.onLine===false?'Offline. ':'')+'Nachweise konnten nicht aktuell geprüft werden. '+(details.children.length?'Angezeigt bleibt der zuletzt geladene Stand.':'Bitte erneut aktualisieren.');}}
  }
- async function refresh(onReady){paintToday();if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{
+ async function refresh(onReady){if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{
   // Do not repaint an old list if a swap was confirmed while it was loading.
   let result,requestedStaffing;
   do{
@@ -649,6 +655,7 @@
   if(!hasEvents){
    const empty=node('span',stale?'Kein Termin im letzten Stand':'Kein Termin');
    empty.className='portal-agenda-empty-day';
+   if(!isToday)row.className+=' portal-agenda-day-quiet';
    content.className+=' portal-agenda-empty-row';
    content.append(empty);
   }
@@ -734,8 +741,9 @@
   const hint=card.querySelector('.portal-choice-hint');if(hint)hint.hidden=!answered;
   if(answered&&entry.hasAttribute('open')){
    const focusWasInside=card.contains(document.activeElement);
-   setAgendaOpen(entry,false);
-   if(focusWasInside)entry.querySelector('.portal-agenda-toggle').focus();
+   if(focusWasInside){
+    toggleAgendaAtPosition(entry,false);entry.querySelector('.portal-agenda-toggle').focus({preventScroll:true});
+   }else setAgendaOpen(entry,false);
   }
  }
  async function reply(event,status){if(busy||pending||event.status===status)return;pending={eventId:event.id,status,expectedVersion:event.version,requestId:crypto.randomUUID()};await retry();}
@@ -754,7 +762,7 @@
     const event=latestResult.events.find(e=>e.id===job.eventId);
     if(event){event.status=saved.status;event.version=saved.version;event.confirmedCount=saved.confirmedCount;if(saved.participation)event.participation=saved.participation;updateReplyCard(event);if(typeof syncNativeWidget==='function')syncNativeWidget(latestResult);}
    }else loaded=false;
-   outcome='saved';$('status').textContent='✓ Rückmeldung gespeichert.';
+   outcome='saved';$('status').textContent='✓ Rückmeldung gespeichert.';confirmAgendaReplyHaptic(saved.status);
   }catch(e){
    if(version===generation){
     if([400,401,403,404,409,423].includes(e.status))pending=null;
@@ -766,7 +774,7 @@
   }
  }
  function clear({preserveNativeState=false}={}){if(!preserveNativeState&&typeof syncNativeWidget==='function')syncNativeWidget(null);responseBadge();g.DeckelPush?.clear({unsubscribeNative:!preserveNativeState});g.PortalYearPlan?.lock();g.PortalHydrantsView?.clear();g.PortalTraining?.clear();globalThis.PortalEvidenceEditor?.clear();globalThis.H2OIdentity?.setMemberName?.('');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=true;g.H2OGFBreathing?.clear();closeOverview();g.TheaterPhone?.clear();generation++;evidencePriority([]);if($('evidence'))$('evidence').hidden=true;$('evidence-details')?.replaceChildren();if($('evidence-status'))$('evidence-status').textContent='';access=null;busy=false;pending=null;loaded=false;visible=false;deepLinkDone=false;latestResult=null;clearTimeout(timer);if($('section'))$('section').hidden=true;$('events')?.replaceChildren();if($('birthday')){$('birthday').hidden=true;$('birthday').textContent='';}if($('status'))$('status').textContent='';g.DeckelMobile?.sync();}
- async function render(snapshot,{onReady}={}){paintToday();const p=new URLSearchParams(location.hash.slice(1)),next=snapshot.actions?{...snapshot.actions,alias:g.H2OIdentity?.credentials()?.alias||p.get('a')}:null;if(!next?.central){clear();$('section').hidden=false;$('evidence').hidden=false;$('evidence-status').textContent='Für persönliche Nachweise bitte die Verwaltung um einen verbundenen Portalzugang bitten.';visible=true;$('status').textContent='Für Proben und Termine muss die Verwaltung deinen Portalzugang mit dem Kontodienst verbinden.';g.DeckelMobile?.sync();onReady?.();return;}const changed=next.alias!==access?.alias||next.revision!==access?.revision||next.origin!==access?.origin;if(changed)clear();access=next;g.TheaterPhone?.connect(next);$('section').hidden=false;visible=true;g.DeckelMobile?.sync();g.DeckelPush?.render(next);await refresh(onReady);g.H2OOnboarding?.offerOptions?.();}
+ async function render(snapshot,{onReady}={}){const p=new URLSearchParams(location.hash.slice(1)),next=snapshot.actions?{...snapshot.actions,alias:g.H2OIdentity?.credentials()?.alias||p.get('a')}:null;if(!next?.central){clear();$('section').hidden=false;$('evidence').hidden=false;$('evidence-status').textContent='Für persönliche Nachweise bitte die Verwaltung um einen verbundenen Portalzugang bitten.';visible=true;$('status').textContent='Für Proben und Termine muss die Verwaltung deinen Portalzugang mit dem Kontodienst verbinden.';g.DeckelMobile?.sync();onReady?.();return;}const changed=next.alias!==access?.alias||next.revision!==access?.revision||next.origin!==access?.origin;if(changed)clear();access=next;g.TheaterPhone?.connect(next);$('section').hidden=false;visible=true;g.DeckelMobile?.sync();g.DeckelPush?.render(next);await refresh(onReady);g.H2OOnboarding?.offerOptions?.();}
  function init(){if($('priority-open'))$('priority-open').onclick=openEvidence;$('refresh').onclick=refresh;g.addEventListener('portal-pagechange',event=>{closeOverview();if(['portal-section','portal-evidence'].includes(event.detail.page)){refresh();schedule();}else clearTimeout(timer);});$('retry').onclick=retry;document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else{refresh();schedule();}});g.addEventListener('hashchange',clear);}
  function openEvent(id){
   if(typeof id!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(id))return;

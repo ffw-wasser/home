@@ -369,15 +369,10 @@ body.portal-terms-header .deckel-title {
   overflow-wrap: anywhere;
 }
 .portal-terms-header #portal-member-name,
-#portal-today-date[hidden],
 #memberCheckinButton[hidden] { display: none; }
-#portal-today-date {
-  display: block;
-  margin-top: .15rem;
-  color: var(--portal-muted);
-  font-size: .875rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+body.portal-terms-header .deckel-title img {
+  width: 36px;
+  height: 36px;
 }
 body.portal-terms-header #deckel-main { padding-top: 8px; }
 
