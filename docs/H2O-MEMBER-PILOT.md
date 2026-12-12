@@ -114,7 +114,7 @@ Ein signiertes Mitgliederpaket liegt deshalb noch nicht vor.
 
 1. Auf dem eigenen iPhone TestFlight verwenden und den freigegebenen H₂O-Testbuild installieren.
 2. H₂O über das installierte App-Symbol öffnen und den vorhandenen Passkey oder das Passwort verwenden.
-3. Kalenderabo und Mitteilungen bei der ersten Einrichtung auswählen oder überspringen.
+3. Nach der Anmeldung öffnen sich direkt die Termine. Kalenderabo und Mitteilungen sind freiwillig unter Mehr → Konto & Sicherheit erreichbar.
 4. Das optionale Widget zum Home-Bildschirm hinzufügen. Das ist keine zweite App-Installation.
 
 Der gemeinsame Installations-QR unter Verwaltung → H₂O Portal öffnet `install.html`.
