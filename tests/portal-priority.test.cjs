@@ -88,9 +88,11 @@ test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppie
  f.c.Date=class extends Date{static now(){return now;}};
  const result={uncertainReplies:true,events:[event('next',now+10000,'maybe'),event('tomorrow',now+86400000),event('december',now+4*86400000)]};
  f.c.paint(result);
- assert.equal(f.events.children[0].className,'portal-agenda-today');
- assert.equal(f.events.children[1].children[0].textContent,'Demnächst');
- assert.deepEqual(f.events.children[1].children.slice(1).map(group=>group.children[0].textContent),['November 2026','Dezember 2026']);
+ assert.deepEqual(f.events.children.map(month=>month.children[0].textContent),['November 2026','Dezember 2026']);
+ const days=f.events.querySelectorAll('.portal-agenda-day-row');
+ assert.deepEqual(days.map(d=>d.dataset.day),['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04']);
+ assert.equal(days[0].querySelector('time').attributes['aria-current'],'date');
+ assert.equal(days[2].querySelector('.portal-agenda-empty-day').textContent,'Kein Termin');
  assert.ok(f.events.querySelector('.portal-agenda-summary').querySelector('.portal-agenda-status').textContent==='Unsicher');
  f.events.querySelector('.portal-agenda-toggle').onclick();f.c.paint(result);
  assert.equal(f.events.querySelector('.portal-agenda-entry').hasAttribute('open'),true);
@@ -118,7 +120,7 @@ test('Nachweishinweis zeigt nur Handlungsbedarf und kennzeichnet einen nicht bes
  f.c.evidencePriority([{items:[{label:'G26.3',status:'expired',until:'2020-01-01'},{label:'FFI',status:'missing'},{label:'Unterweisung AGT',status:'soon',until:'2026-11-01'}]}]);assert.equal(box.hidden,false);assert.equal(box.dataset.state,'expired');assert.equal(content.children.length,3);assert.match(content.children[0].textContent,/Abgelaufen/);assert.match(content.children[1].textContent,/fehlt/);assert.match(content.children[2].textContent,/Bald fällig/);
  f.c.evidencePriority([],'Stand nicht bestätigt');assert.equal(box.dataset.state,'unknown');assert.equal(content.children.length,1);assert.equal(content.children[0].textContent,'Stand nicht bestätigt');f.c.evidencePriority([]);assert.equal(box.hidden,true);assert.equal(content.children.length,0);
 });
-test('Laufende Termine zeigen keine wirkungslosen Rückmeldeaktionen mehr',()=>{const f=fixture(),now=Date.now();f.c.paint({events:[event('running',now-1000)]});assert.equal(f.events.querySelector('article').querySelectorAll('button').filter(b=>b.dataset.reply).length,0);assert.match(f.events.querySelectorAll('strong').find(n=>n.className.startsWith('portal-answer')).textContent,/geschlossen/);});
+test('Laufende Termine zeigen keine wirkungslosen Rückmeldeaktionen mehr',()=>{const f=fixture(),now=Date.now();f.c.paint({events:[event('running',now-1000)]});assert.equal(f.events.querySelector('article').querySelectorAll('button').filter(b=>b.dataset.reply).length,0);assert.match(f.events.querySelectorAll('strong').find(n=>n.className?.startsWith('portal-answer')).textContent,/geschlossen/);});
 
 test('Fehlender Abgleich und Abruffehler werden im Überblick sichtbar, alte Nachweise bleiben beim Fehler erhalten',async()=>{
  const f=fixture();for(const id of ['portal-evidence','portal-evidence-status','portal-evidence-details'])f.nodes.set(id,new Node());
@@ -208,22 +210,22 @@ test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztäg
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
 assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
- assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').textContent,'Heute · 19:00');
+ assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').textContent,'19:00 Uhr');
+ assert.equal(f.events.querySelector('.portal-agenda-today-label').textContent,'Heute');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
-test('Nur der oberste Termin wird hervorgehoben und zeigt Morgen oder das Datum',()=>{
+test('Der erste Termin bleibt hervorgehoben, ohne die Datumsleiste zu wiederholen',()=>{
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-24T20:00:00Z');}};
  const tomorrow=event('tomorrow',Date.parse('2026-10-25T18:30:00Z'));
  const later=event('later',Date.parse('2026-10-26T18:30:00Z'));
  f.c.paint({events:[tomorrow,later]});
  const entries=f.events.querySelectorAll('.portal-agenda-entry').filter(n=>n.dataset.eventId);
  assert.equal(entries[0].className,'portal-agenda-entry portal-agenda-featured');
- assert.equal(f.events.children[0],entries[0]);
- assert.equal(f.events.children[1].children[0].textContent,'Demnächst');
+ assert.equal(entries[0].parentElement.parentElement.dataset.day,'2026-10-25');
+ assert.equal(entries[1].parentElement.parentElement.dataset.day,'2026-10-26');
  assert.equal(entries[1].className,'portal-agenda-entry');
- assert.equal(entries[0].querySelector('time').textContent,'Morgen · 19:30');
- f.c.paint({events:[later]});
- assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').textContent,'Mo., 26. Okt. · 19:30');
+ assert.equal(entries[0].querySelector('time').textContent,'19:30 Uhr');
+ assert.equal(f.events.querySelector('.portal-agenda-day-row').dataset.day,'2026-10-24');
 });
 test('Heute richtet sich nach dem Berliner Kalendertag, auch über die UTC-Tagesgrenze',()=>{
  const f=fixture(),Base=Date;
@@ -265,14 +267,36 @@ test('Terminkarten kürzen nur eine wiederholte Terminart vor dem Thema',()=>{
 
 
 test('Zusage wird allein durch Auswahl angezeigt; die Uhrzeit bleibt die Startzeit der jeweiligen Karte',()=>{
- const f=fixture(),start=Date.now()+86400000,events=[event('one',start,'yes'),event('two',start+3*3600000,'excused')];f.c.paint({events});const cards=f.events.querySelectorAll('article');const row=cards[0].querySelector('.portal-event-meta');assert.equal(row.children[1].textContent,'GH Wasser');assert.equal(cards[0].querySelector('.portal-event-time').tagName,'button');assert.equal(cards[0].querySelectorAll('strong').find(n=>n.className==='portal-answer portal-answer-yes').textContent,'');for(let i=0;i<events.length;i++){const expected=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(events[i].start))+' Uhr';assert.equal(cards[i].querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,expected);}
+ const f=fixture(),start=Date.now()+86400000,events=[event('one',start,'yes'),event('two',start+3*3600000,'excused')];f.c.paint({events});const cards=f.events.querySelectorAll('article');const row=cards[0].querySelectorAll('p').find(n=>n.className==='portal-event-meta');assert.equal(row.children[1].textContent,'GH Wasser');assert.equal(cards[0].querySelector('.portal-event-time').tagName,'button');assert.equal(cards[0].querySelectorAll('strong').find(n=>n.className==='portal-answer portal-answer-yes').textContent,'');for(let i=0;i<events.length;i++){const expected=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}).format(new Date(events[i].start))+' Uhr';assert.equal(cards[i].querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,expected);}
 });
 
 
 
 
-test('Monatsmarke zeigt den Berliner Monat des Termins, auch an Monatsgrenzen',()=>{
- const {c}=fixture();for(const [start,label] of [['2026-10-26T18:00:00Z','Okt'],['2026-10-31T23:30:00Z','Nov'],['2026-12-31T23:30:00Z','Jan']])assert.equal(c.eventMonthLabel(event('month',Date.parse(start))),label);
+test('Terminfreie Woche, Berliner Tagesgrenze und zwei Termine unter demselben Datum',()=>{
+ const f=fixture(),base=Date,now=base.parse('2026-12-30T23:30:00Z');f.c.Date=class extends base{static now(){return now;}};
+ f.c.paint({events:[]});
+ assert.deepEqual(f.events.querySelectorAll('.portal-agenda-day-row').map(n=>n.dataset.day),['2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06']);
+ assert.equal(f.events.querySelectorAll('.portal-agenda-empty-day').length,7);
+ f.c.paint({events:[],configured:false});assert.equal(f.events.children.length,0);
+ const start=base.parse('2026-12-31T23:30:00Z');
+ f.c.paint({events:[event('two',start+60000),event('one',start)]});
+ const rows=f.events.querySelectorAll('.portal-agenda-day-row'),jan=rows[1];
+ assert.equal(jan.dataset.day,'2027-01-01');
+ assert.equal(jan.querySelectorAll('article').length,2);
+ assert.equal(jan.querySelectorAll('.portal-agenda-day').length,1);
+ assert.deepEqual(jan.querySelectorAll('article').map(n=>n.id),['portal-event-one','portal-event-two']);
+ assert.equal(f.events.children[1].children[0].textContent,'Januar 2027');
+});
+test('Lange Terminlücke bleibt fortlaufend und der Sprung öffnet keine Karte',()=>{
+ const f=fixture(),base=Date,now=base.parse('2026-11-01T10:00:00Z');f.c.Date=class extends base{static now(){return now;}};
+ const next=event('next',now+12*86400000);
+ f.c.paint({events:[next],stale:true});
+ assert.equal(f.events.querySelectorAll('.portal-agenda-day-row').length,13);
+ assert.equal(f.events.querySelector('.portal-agenda-empty-day').textContent,'Kein Termin im letzten Stand');
+ const button=f.events.querySelector('.portal-agenda-next'),entry=f.events.querySelector('.portal-agenda-entry'),toggle=entry.querySelector('.portal-agenda-toggle');
+ assert.equal(button.textContent,'Zum nächsten Termin');button.onclick();
+ assert.equal(toggle.focused,true);assert.equal(toggle.scrolled,true);assert.equal(entry.hasAttribute('open'),false);
 });
 
 test('Terminmarkierung zählt nur nach Erinnerung offene Antworten und verschwindet nach Bestätigung oder Terminbeginn',()=>{
