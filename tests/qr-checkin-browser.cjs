@@ -109,6 +109,11 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const rail=portal.locator('.portal-agenda-day-row');
  assert.equal(await rail.count(),7,'empty days remain visible for the full initial week');
  assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
+ const todayRow=rail.first();
+ assert.equal(await todayRow.locator('[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
+ assert.equal(await todayRow.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(250, 239, 241)');
+ assert.equal(await todayRow.locator('.portal-agenda-today-label').textContent(),'Heute');
+
  assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
  assert.equal(await rail.nth(1).locator('article').count(),1);
  assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).count(),1,'empty day label remains in accessible markup');
@@ -281,6 +286,34 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await launch.isVisible(),false,'a signed-in guest has no check-in entry');
  assert.equal(await portal.evaluate(()=>checkinWasExposed),false,'the guest action is never exposed while loading');
  layoutGuest=false;assert.deepEqual(portalErrors,[]);
+ // Verify the live member layout with a fixed Berlin holiday week.
+ const holidayStart=Date.parse('2026-12-25T18:00:00Z');
+ layoutSecond=false;event.start=holidayStart;event.end=holidayStart+3600000;
+ await portal.clock.setFixedTime(new Date('2026-12-22T12:00:00Z'));
+ await reloadAppointments();
+ await portal.evaluate(()=>DeckelMobile.show(true));
+ const vacation=portal.locator('.portal-agenda-day-row[data-day="2026-12-23"]');
+ const both=portal.locator('.portal-agenda-day-row[data-day="2026-12-25"]');
+ assert.equal(await vacation.locator('.portal-agenda-day-mark[data-kind=school]').textContent(),'Weihnachtsferien');
+ assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 204)');
+ assert.equal(await both.locator('.portal-agenda-day-mark[data-kind=public]').textContent(),'1. Weihnachtsfeiertag');
+ assert.equal(await both.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(227, 243, 221)');
+ assert.match(await both.locator('time').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
+ for(const width of [320,390,844]){
+  await portal.setViewportSize({width,height:width===844?390:740});
+  const entry=both.locator('.portal-agenda-entry'),toggle=entry.locator('.portal-agenda-toggle');
+  await toggle.click();
+  const bounds=await expandedGeometry(entry);
+  assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,'holiday markers preserve full width '+width);
+  assert.ok(await both.locator('.portal-agenda-day-marks').evaluate(n=>n.getBoundingClientRect().bottom<=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-entry').getBoundingClientRect().top));
+  await toggle.click();
+ }
+ await portal.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
+ await reloadAppointments();
+ assert.equal(await both.locator('time[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
+ assert.deepEqual(await both.locator('.portal-agenda-day-mark').allTextContents(),['1. Weihnachtsfeiertag','Weihnachtsferien']);
+ assert.equal(await both.locator('.portal-agenda-featured').count(),1,'upcoming appointment on today is still highlighted');
+ await portal.clock.setFixedTime(new Date());
  // A link opened externally can wait for sign-in on a fresh page.
  await portal.goto('about:blank');
  await portal.goto(qrUrl);
