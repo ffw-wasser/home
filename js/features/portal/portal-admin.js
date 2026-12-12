@@ -597,8 +597,35 @@ continue;}
   });
  }
  function createInvitation(){return identityTicket(false);}
- function clearInstallation(){const panel=$('installation'),code=$('installation-code'),image=$('installation-qr');if(panel)panel.hidden=true;if(code)code.hidden=true;if(image)image.removeAttribute('src');}
- function showInstallation(){admin();$('installation-qr').src='assets/install/h2o-install.svg';$('installation-code').hidden=false;}
+ function clearInstallation(){
+  const panel=$('installation'),code=$('installation-code'),image=$('installation-qr'),field=$('installation-url'),feedback=$('installation-feedback');
+  if(panel)panel.hidden=true;
+  if(code)code.hidden=true;
+  if(image)image.removeAttribute('src');
+  if(field)field.value='';
+  if(feedback)feedback.textContent='';
+ }
+ function showInstallation(){
+  admin();
+  $('installation-url').value=$('installation-open').href;
+  $('installation-qr').src='assets/install/h2o-install.svg';
+  $('installation-code').hidden=false;
+ }
+ async function copyInstallation(){
+  admin();
+  const panel=$('installation'),code=$('installation-code'),field=$('installation-url'),feedback=$('installation-feedback');
+  if(panel.hidden||code.hidden||!field.value)return;
+  feedback.textContent='';
+  try{
+   await navigator.clipboard.writeText($('installation-open').href);
+   if(!panel.hidden&&!code.hidden)feedback.textContent='Installationslink kopiert.';
+  }catch{
+   if(panel.hidden||code.hidden)return;
+   field.focus();
+   field.select();
+   feedback.textContent='Automatisches Kopieren nicht möglich. Den markierten Link bitte manuell kopieren.';
+  }
+ }
  function lock(){reminderVersion=null;reminderDirty=false;document.getElementById('portal-reminder-save').disabled=true;clearInstallation();g.PortalSubscriptionAdmin?.clear();g.CalendarPrivateSourceAdmin?.clear();g.CalendarGroupAccessAdmin?.clear();g.GoogleCalendarAdmin?.clear();g.CalendarDisplayAdmin?.clear();if(expiryTimer&&typeof clearTimeout==='function')clearTimeout(expiryTimer);expiryTimer=null;expandedGroups.clear();reviewEditors.clear();reviewSelection.clear();selectingEvents=false;groupEditing=null;groupSnapshot=null;groupDraft=null;groupsDirty=false;document.getElementById('calendar-help-groups')?.replaceChildren();document.getElementById('portal-keyword-groups')?.replaceChildren();document.getElementById('portal-calendar-administration').hidden=true;document.getElementById('portal-calendar-admin-open').hidden=false;document.getElementById('portal-calendar-admin-status').textContent='';const connectionStatus=document.getElementById('portal-calendar-connection-status');if(connectionStatus)connectionStatus.textContent='';generation++;calendarGeneration++;calendarInitialized=false;reviewLoading=false;reviewLastLoad=0;reviewSnapshot=null;$('review-load').hidden=true;reviewEdited.clear();reviewOpen.clear();reviewPinned.clear();reviewQuery='';reviewFilter='all';reviewShowSaved=true;if($('review-search'))$('review-search').value='';$('review-auto').disabled=true;$('review-events').replaceChildren();$('review-status').textContent='';clearInvitation();$('member').replaceChildren();document.getElementById('portal-admin-status').textContent='';}
  function chosen(){const linked=safeStorage.getItem('h2o_calendar_session');if(linked)try{const v=JSON.parse(linked);if(v.session===currentSessionId&&v.session)return v.event;}catch{}return selected;}
  async function replies(){const id=chosen();if(!id){replyData=null;paintReplies();return;}if(replyData?.event?.id!==id){replyData=null;paintReplies();}const result=await request('replies',{eventId:id});if(chosen()!==id)return;replyData=result;autoStageCalendarReplies();g.renderMembers?.();paintReplies();}
@@ -768,6 +795,7 @@ continue;}
  function init(){
   try{localStorage.removeItem('h2o_calendar_public_origin');}catch{}
   if($('installation-show'))$('installation-show').onclick=()=>run(async()=>showInstallation());
+  if($('installation-copy'))$('installation-copy').onclick=()=>run(copyInstallation);
   if(editEvent){const back=node('a','Zurück zum Google Kalender');back.href='https://calendar.google.com/calendar/u/0/r';back.rel='noreferrer';document.getElementById(CALENDAR).prepend(back);g.addEventListener('load',()=>showView(CALENDAR),{once:true});}
 
   $('identity-recover').onclick=()=>identityTicket(true);

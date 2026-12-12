@@ -35,10 +35,28 @@ const root=path.resolve(__dirname,'..');
   await admin.goto('https://ffw-wasser.github.io/home/index.html');await admin.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});await admin.locator('#appStartup').waitFor({state:'hidden'});
   assert.equal(await admin.locator('#portal-admin-installation').isVisible(),false);
   await admin.evaluate(async()=>{requireAdmin=()=>true;adminUnlocked=true;resetAdminTimeout();oneDriveAdministrationReady=()=>true;oneDriveStateConfirmed=true;oneDriveReadState=async()=>({members:[]});PortalSubscriptionAdmin.load=async()=>{};showView('settingsPortalView');await PortalAdmin.load();});
+  await admin.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'https://ffw-wasser.github.io'});
+  await admin.evaluate(()=>history.replaceState(null,'','?qa=not-part-of-link#synthetic'));
+  const field=admin.getByLabel('Installationslink',{exact:true}),copy=admin.getByRole('button',{name:'Link kopieren',exact:true});
+  assert.equal(await field.isVisible(),false);assert.equal(await copy.isVisible(),false);
   await admin.locator('#portal-admin-installation-show').click();await admin.waitForFunction(()=>document.getElementById('portal-admin-installation-qr').naturalWidth>0);
   assert.equal(await admin.locator('#portal-admin-installation-qr').getAttribute('src'),'assets/install/h2o-install.svg');
+  const installUrl='https://ffw-wasser.github.io/home/install.html',feedback=admin.locator('#portal-admin-installation-feedback');
+  assert.equal(await field.inputValue(),installUrl);
+  assert.equal(await admin.getByRole('link',{name:'Installationsseite öffnen'}).getAttribute('href'),installUrl);
+  await copy.click();await feedback.getByText('Installationslink kopiert.',{exact:true}).waitFor();
+  assert.equal(await admin.evaluate(()=>navigator.clipboard.readText()),installUrl);
+  await admin.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('test denial');}}}));
+  await copy.click();await feedback.getByText(/manuell kopieren/).waitFor();
+  assert.deepEqual(await field.evaluate(n=>[n===document.activeElement,n.selectionStart,n.selectionEnd]),[true,0,installUrl.length]);
+  for(const viewport of [{width:320,height:740},{width:768,height:1024},{width:1024,height:768}]){
+   await admin.setViewportSize(viewport);
+   assert.ok(await copy.evaluate(n=>{const r=n.getBoundingClientRect();return r.height>=44&&r.left>=0&&r.right<=innerWidth;}));
+   assert.ok(await field.evaluate(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}));
+  }
+  await admin.setViewportSize({width:768,height:1024});
   await admin.locator('#portal-admin-installation').screenshot({path:path.join(root,'qa/ios-store/installation-geraetehaus-ipad.png'),animations:'disabled'});
-  await admin.evaluate(()=>PortalAdmin.lock());assert.equal(await admin.locator('#portal-admin-installation').isVisible(),false);assert.equal(await admin.locator('#portal-admin-installation-qr').getAttribute('src'),null);await admin.close();
+  await admin.evaluate(()=>PortalAdmin.lock());assert.equal(await admin.locator('#portal-admin-installation').isVisible(),false);assert.equal(await admin.locator('#portal-admin-installation-qr').getAttribute('src'),null);assert.equal(await field.inputValue(),'');assert.equal(await copy.isVisible(),false);await admin.close();
   console.log('PASS common installation: correct platform, no dead Apple link, approved store hosts only and mobile redirect, 360px layout.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
