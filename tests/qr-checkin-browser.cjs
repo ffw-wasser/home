@@ -155,7 +155,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await sameDay.count(),2);
  const sameDayGeometry=async()=>{
   const [date,first,second]=await Promise.all([sameDayDate.boundingBox(),sameDay.first().boundingBox(),sameDay.last().boundingBox()]);
-  assert.ok(first.y+first.height<=second.y,'same-day cards do not overlap or reorder');
+  assert.ok(second.y-first.y-first.height>=9,'same-day cards are visibly separate and stay in order');
   return {firstFull:first.x===date.x,secondFull:second.x===date.x};
  };
  assert.deepEqual(await sameDayGeometry(),{firstFull:true,secondFull:false});
@@ -196,8 +196,16 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
    assert.ok(fit.buttons.length===3&&fit.buttons.every(b=>b.height>=44&&b.bottom<fit.mainBottom&&!b.overflow),'all replies remain visible and tappable '+JSON.stringify({viewport,status,fit}));
   }
  }
+ // White cards are visually separate from the agenda background.
+ assert.equal(await portal.locator('#deckel-main').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(230, 236, 242)');
+ assert.equal(await portal.locator('.portal-agenda-entry[open]').evaluate(n=>getComputedStyle(n).borderColor),'rgb(156, 171, 185)');
  // Later cards and the leader's additional action also fit when scrolled into view.
  layoutLeader=true;layoutSecond=true;event.status='yes';await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
+ const adjacentGap=await portal.locator('.portal-agenda-entry').first().evaluate(n=>{
+  const next=n.closest('.portal-agenda-day-row').nextElementSibling.querySelector('.portal-agenda-entry');
+  return next.getBoundingClientRect().top-n.getBoundingClientRect().bottom;
+ });
+ assert.ok(adjacentGap>=12,'neighboring days with appointments are visually separate');
  for(const viewport of [{width:375,height:667},{width:390,height:780},{width:768,height:1024}]){
   await portal.setViewportSize(viewport);
   for(const card of await portal.locator('#portal-events .portal-event').all()){

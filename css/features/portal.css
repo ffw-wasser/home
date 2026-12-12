@@ -743,6 +743,9 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 @media(max-width:360px){.portal-overview-dialog{padding:14px}.portal-overview-status{padding:10px}}
 
 /* Member appointment agenda and expandable appointment details. */
+body.h2o-portal.portal-terms-header > #deckel-main {
+  background: #e6ecf2;
+}
 #portal-section {
   --agenda-border: var(--line, #d9d3ce);
 }
@@ -784,6 +787,11 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   grid-template-columns: var(--agenda-day-width) minmax(0, 1fr);
   column-gap: var(--agenda-rail-gap);
 }
+/* Give neighboring appointment cards air without stretching the quiet days. */
+.portal-agenda-day-row:has(.portal-agenda-entry) + .portal-agenda-day-row:has(.portal-agenda-entry) {
+  margin-block-start: .35rem;
+}
+.portal-agenda-entry + .portal-agenda-entry { margin-block-start: .3rem; }
 .portal-agenda-day-content {
   display: grid;
   gap: .375rem;
@@ -877,10 +885,15 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   box-shadow: none;
 }
 .portal-agenda-entry {
-  border: 1px solid var(--agenda-border);
+  border: 1px solid #b9c5d0;
   border-radius: .875rem;
   background: var(--card, #fff);
+  box-shadow: 0 1px 3px rgb(22 46 70 / 7%);
   min-width: 0;
+}
+.portal-agenda-entry[open] {
+  border-color: #9cabb9;
+  box-shadow: 0 3px 8px rgb(22 46 70 / 12%);
 }
 .portal-agenda-summary {
   display: grid;
