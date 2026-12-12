@@ -36,6 +36,11 @@ function inspect(){
   });
   assert.ok(layout.width>=44&&layout.height>=44&&!layout.clipped,'navigation at '+width+': '+JSON.stringify(layout));
  }for(const target of ['portal-section','portal-evidence','account','portal-points','deckel-more','portal-challenge','more-security','more-water','more-contacts','more-help']){await page.evaluate(id=>DeckelMobile.jump(id),target);await page.waitForFunction(()=>!document.getElementById('portal-refresh').disabled);if(target==='portal-section'){
+ const dates=await page.locator('.portal-agenda-day').evaluateAll(chips=>chips.map(chip=>{
+  const [weekday,number]=[...chip.children].map(part=>part.getBoundingClientRect()),bounds=chip.getBoundingClientRect();
+  return {day:chip.dateTime,fits:Math.abs(weekday.top-number.top)<1&&weekday.left>=bounds.left-1&&number.right<=bounds.right+1&&weekday.right<=number.left+.5};
+ }));
+ assert.ok(dates.length>=7&&dates.every(date=>date.fits),'single-line dates at '+width+': '+JSON.stringify(dates));
  for(const height of [600,900]){await page.setViewportSize({width,height});await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
  const positions=await page.evaluate(()=>{const cards=document.querySelectorAll('.portal-agenda-summary'),main=document.getElementById('deckel-main');return {second:cards[1].getBoundingClientRect().top,bottom:main.getBoundingClientRect().bottom};});
  assert.ok(Number.isFinite(positions.second)&&positions.second>0,'next appointment has a valid layout');

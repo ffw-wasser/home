@@ -750,7 +750,7 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   --agenda-border: var(--line, #d9d3ce);
 }
 #portal-events {
-  --agenda-day-width: clamp(42px, 12vw, 52px);
+  --agenda-day-width: clamp(3.125rem, 12vw, 3.25rem);
   --agenda-rail-gap: clamp(6px, 2.5vw, 12px);
   --agenda-public-holiday: #e3f3dd;
   --agenda-school-holiday: #ffffcc;
@@ -836,17 +836,11 @@ body.h2o-portal.portal-terms-header > #deckel-main {
 }
 /* Keep every date in the timeline without repeating “Kein Termin”. */
 .portal-agenda-day-quiet .portal-agenda-day {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  column-gap: .15em;
   min-height: 0;
   padding: .08em 0;
   background: #e9edf0;
   color: #495e72;
 }
-.portal-agenda-day-quiet .portal-agenda-day strong { font-size: inherit; }
 .portal-agenda-day-quiet .portal-agenda-empty-row { box-shadow: none; }
 .portal-agenda-day-quiet .portal-agenda-empty-row:not(:has(.portal-agenda-day-marks))::before {
   content: "";
@@ -947,8 +941,11 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   outline-color: #fff1dc;
 }
 .portal-agenda-day {
-  display: grid;
-  place-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25em;
+  white-space: nowrap;
   box-sizing: border-box;
   min-height: 42px;
   padding: .23em 0;
@@ -957,7 +954,6 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   background: #e6eef7;
   color: #254666;
   text-align: center;
-  text-transform: uppercase;
   font-size: .875rem;
   font-weight: 750;
   line-height: 1.2;
@@ -968,11 +964,11 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   color: #fff;
 }
 .portal-agenda-day strong {
-  font-size: 1.05rem;
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-/* Same yellow/green semantics as the year plan; the blue today chip takes precedence. */
+/* Same yellow/green semantics as the year plan; the Today chip takes precedence. */
 .portal-agenda-day-row[data-school-holiday] > .portal-agenda-day:not([aria-current=date]) {
   background: var(--agenda-school-holiday);
   color: #604b34;
