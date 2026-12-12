@@ -106,12 +106,18 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-toggle').click();
- // Collapsing the week strip leaves a readable, accessible clock action.
+ const rail=portal.locator('.portal-agenda-day-row');
+ assert.equal(await rail.count(),7,'empty days remain visible for the full initial week');
+ assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
+ assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
+ assert.equal(await rail.nth(1).locator('article').count(),1);
+ assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).isVisible(),true);
+ // The left date rail leaves a readable, accessible clock action on the right.
  for(const width of [320,390,768])for(const scale of [150,200,250]){
   await portal.setViewportSize({width,height:1024});await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const card=portal.locator('#portal-events .portal-event').first(),clock=card.getByRole('button',{name:/Kalender öffnen/});
   assert.equal(await card.locator('.portal-event-date,.portal-calendar-week-grid').count(),0);
-  assert.equal(await portal.locator('.portal-agenda-summary time').first().isVisible(),true,'date remains visible in the summary');
+  assert.equal(await rail.nth(1).locator('time.portal-agenda-day').isVisible(),true,'date remains visible next to the card');
   assert.ok(await clock.evaluate(n=>n.getBoundingClientRect().height>=44&&n.scrollWidth<=n.clientWidth+1),'clock action fits, including 44px touch height '+width+'/'+scale);
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
@@ -127,10 +133,10 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   const entry=portal.locator('#portal-events .portal-agenda-entry').first();
   if(status!=='open')assert.equal(await entry.evaluate(n=>n.hasAttribute('open')),false,'a newly received reply closes the appointment');
   if(!await entry.evaluate(n=>n.hasAttribute('open')))await entry.locator('.portal-agenda-toggle').click();
-  const colours=await portal.locator('#portal-events .portal-event').first().evaluate(n=>({card:getComputedStyle(n).backgroundColor,border:['Top','Right','Bottom','Left'].map(side=>getComputedStyle(n)['border'+side+'Color']),button:n.querySelector('[aria-pressed=true]')?getComputedStyle(n.querySelector('[aria-pressed=true]')).backgroundColor:null}));assert.equal(colours.card,'rgb(255, 255, 255)','reply never recolours the complete card');assert.deepEqual(colours.border,['rgb(118, 44, 58)',...Array(3).fill('rgb(204, 214, 224)')],'Bordeaux top marks the card start; other edges remain neutral');if(status!=='open'){assert.notEqual(colours.button,'rgba(0, 0, 0, 0)','chosen reply has a subtle tinted surface');}
+  const colours=await portal.locator('#portal-events .portal-event').first().evaluate(n=>({card:getComputedStyle(n).backgroundColor,border:['Top','Right','Bottom','Left'].map(side=>getComputedStyle(n.parentElement)['border'+side+'Color']),button:n.querySelector('[aria-pressed=true]')?getComputedStyle(n.querySelector('[aria-pressed=true]')).backgroundColor:null}));assert.equal(colours.card,'rgb(255, 255, 255)','reply never recolours the complete card');assert.ok(colours.border.every(edge=>edge===colours.border[0]),'the opened card keeps a neutral border on all sides');if(status!=='open'){assert.notEqual(colours.button,'rgba(0, 0, 0, 0)','chosen reply has a subtle tinted surface');}
   for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:780},{width:390,height:844},{width:768,height:1024}]){
    await portal.setViewportSize(viewport);await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:0,behavior:'instant'}));
-   const month=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{const leaf=n.querySelector('.portal-month-tab').getBoundingClientRect(),topic=n.querySelector('h3').getBoundingClientRect();const card=n.getBoundingClientRect(),details=n.querySelector('.portal-event-details'),meta=n.querySelector('.portal-event-practical'),choices=n.querySelector('.portal-choices');return {width:leaf.width,height:leaf.height,bottom:leaf.bottom,topicTop:topic.top,above:leaf.top<card.top,beside:!choices||choices.getBoundingClientRect().left>=meta.getBoundingClientRect().right};});assert.ok(month.width>=30&&month.height>=24&&month.bottom<=month.topicTop+1&&!month.above&&month.beside,'month leaf hangs down without covering the topic '+JSON.stringify({viewport,month}));
+   const month=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{const leaf=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect(),card=n.getBoundingClientRect(),meta=n.querySelector('.portal-event-practical').getBoundingClientRect(),choices=n.querySelector('.portal-choices')?.getBoundingClientRect();return {width:leaf.width,height:leaf.height,right:leaf.right,cardLeft:card.left,distinct:!choices||choices.left>=meta.right-1||choices.top>=meta.bottom-1};});assert.ok(month.width>=40&&month.height>=40&&month.right<month.cardLeft&&month.distinct,'date stays left of the card without overlapping controls '+JSON.stringify({viewport,month}));
 
    const fit=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{n.scrollIntoView({block:'start',behavior:'instant'});const card=n.getBoundingClientRect(),main=document.getElementById('deckel-main').getBoundingClientRect();return {top:card.top,bottom:card.bottom,mainTop:main.top,mainBottom:main.bottom,buttons:[...n.querySelectorAll('.portal-choices button')].map(b=>{const r=b.getBoundingClientRect();return {height:r.height,bottom:r.bottom,overflow:b.scrollWidth>b.clientWidth+1};})};});
    assert.ok(fit.top>=fit.mainTop-1&&fit.bottom<=fit.mainBottom-2,'whole appointment fits '+JSON.stringify({viewport,status,fit}));
@@ -155,10 +161,10 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   for(const card of await portal.locator('#portal-events .portal-event').all()){
    const layout=await card.evaluate(n=>{
     const details=n.querySelector('.portal-event-details'),practical=n.querySelector('.portal-event-practical');
-    const replies=n.querySelector('.portal-reply-switch'),month=n.querySelector('.portal-month-tab'),badges=n.querySelector('.portal-event-badges');
+    const replies=n.querySelector('.portal-reply-switch'),rail=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day');
     const text=[n.querySelector('h3'),n.querySelector('.portal-overview-open span'),...n.querySelectorAll('.portal-event-meta > :last-child'),...replies.querySelectorAll('button')];
     return {stacked:replies.getBoundingClientRect().top>=practical.getBoundingClientRect().bottom&&replies.clientWidth===details.clientWidth,
-     monthClear:month.getBoundingClientRect().bottom<=badges.getBoundingClientRect().top,
+     railClear:rail.getBoundingClientRect().right<n.getBoundingClientRect().left&&rail.scrollWidth<=rail.clientWidth+1,
      clothingVisible:n.querySelector('.portal-clothing-full').getClientRects().length>0,
      overflow:[...[n,details].filter(el=>el.scrollWidth>el.clientWidth+1),...text.filter(el=>{
       const bounds=el.getBoundingClientRect(),range=document.createRange();
@@ -166,7 +172,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
       return el.scrollWidth>el.clientWidth+1||[...range.getClientRects()].some(r=>r.left<bounds.left-1||r.right>bounds.right+1);
      })].map(el=>el.className||el.textContent)};
    });
-   assert.deepEqual(layout,{stacked:true,monthClear:true,clothingVisible:true,overflow:[]},'room for enlarged text '+width+'/'+scale);
+   assert.deepEqual(layout,{stacked:true,railClear:true,clothingVisible:true,overflow:[]},'room for enlarged text '+width+'/'+scale);
    const overview=card.getByRole('button',{name:'Rückmeldungen ansehen'});
    await overview.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
    const geometry=await overview.evaluate(n=>{
