@@ -757,7 +757,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   padding-bottom: .45rem;
   border-bottom: 1px solid var(--agenda-border);
   color: var(--portal-muted, #425d77);
-  font-size: .79rem;
+  font-size: .875rem;
   letter-spacing: .075em;
   text-transform: uppercase;
 }
@@ -798,7 +798,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 .portal-agenda-empty-day {
   padding-block: .2rem;
   color: var(--portal-muted, #425d77);
-  font-size: .8125rem;
+  font-size: .875rem;
   overflow-wrap: anywhere;
 }
 .portal-agenda-today-label {
@@ -807,7 +807,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   border-radius: .65rem;
   background: #dceaf8;
   color: #143b63;
-  font-size: .75rem;
+  font-size: .875rem;
   font-weight: 750;
 }
 #portal-events .portal-agenda-next {
@@ -887,7 +887,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   color: #254666;
   text-align: center;
   text-transform: uppercase;
-  font-size: .6875rem;
+  font-size: .875rem;
   font-weight: 750;
   line-height: 1.2;
 }
@@ -1675,7 +1675,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   padding: .2em .5em;
   background: #e6eef7;
   color: #254666;
-  font-size: .75rem;
+  font-size: .875rem;
   white-space: normal;
 }
 #portal-events .portal-agenda-entry .portal-event-observer .portal-event-badges span:first-child {
@@ -1698,7 +1698,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #portal-events .portal-agenda-entry .portal-reply-switch button {
     grid-column: auto;
     justify-content: center;
-    font-size: .85rem;
+    font-size: .875rem;
     text-align: center;
     padding-inline: .2rem;
     background: var(--reply-surface);
