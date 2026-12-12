@@ -8,7 +8,7 @@ async function route(config,device='desktop',failed=false){
   fetch:async(url,options)=>{requests.push({url,options});return {ok:!failed,json:async()=>config};}};
  vm.runInNewContext(source,sandbox);await new Promise(resolve=>setImmediate(resolve));return {nodes,destinations,requests};
 }
-const ios='https://apps.apple.com/de/app/h2o-portal/id1234567890',android='https://play.google.com/apps/internaltest/1234567890';
+const ios='https://apps.apple.com/de/app/h2o-portal/id1234567890',android='https://play.google.com/store/apps/details?id=de.feuerwehrwasser.h2o';
 test('Phone routing uses approved exact store URLs without forwarding member information',async()=>{
  for(const [device,target] of [['apple',ios],['ipad',ios],['android',android],['desktop',null]]){
   const r=await route({ios,android},device);assert.deepEqual(r.destinations,target?[target]:[]);
@@ -17,10 +17,11 @@ test('Phone routing uses approved exact store URLs without forwarding member inf
  }
 });
 test('Unapproved store destinations, embedded secrets and malformed links stay unavailable',async()=>{
- for(const value of ['https://evil.example/install','https://play.google.com.evil.example/apps/internaltest/123','http://play.google.com/apps/internaltest/123','https://user:secret@play.google.com/apps/internaltest/123','https://play.google.com:444/apps/internaltest/123',android+'?token=private',android+'#setup=private','javascript:alert(1)',null]){
+ for(const value of ['https://evil.example/install','https://play.google.com.evil.example/apps/internaltest/123','http://play.google.com/apps/internaltest/123','https://user:secret@play.google.com/apps/internaltest/123','https://play.google.com:444/apps/internaltest/123','https://play.google.com/apps/internaltest/1234567890','https://play.google.com/store/apps/details?id=de.example.app',android+'&token=private',android+'&id=de.example.app',android+'#setup=private','javascript:alert(1)',null]){
   const r=await route({ios:value,android:value},'android');assert.deepEqual(r.destinations,[]);assert.equal(r.nodes.get('android-store')?.href,undefined);
  }
  const pending=await route({ios:null,android},'apple');assert.deepEqual(pending.destinations,[]);assert.equal(pending.nodes.get('apple-store')?.href,undefined);
  const failed=await route({},'android',true);assert.deepEqual(failed.destinations,[]);assert.match(failed.nodes.get('install-state').textContent,/nicht verfügbar/);
+ const configured=require('../native/store/install-links.json');assert.equal(configured.android,android);
  const beta='https://testflight.apple.com/join/Ab12Cd34';assert.deepEqual((await route({ios:beta},'apple')).destinations,[beta]);
 });

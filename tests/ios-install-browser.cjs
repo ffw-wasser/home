@@ -21,11 +21,11 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    const out=path.join(root,'qa/ios-store');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'installation-'+device+'.png'),animations:'disabled'});
    // Android remains installable while the Apple invitation is still pending.
-   android='https://play.google.com/apps/internaltest/1234567890';await page.reload();
+   android='https://play.google.com/store/apps/details?id=de.feuerwehrwasser.h2o';await page.reload();
    if(device==='android')await page.waitForURL(android);
    else{assert.equal(await page.locator('#android-store').getAttribute('href'),android);assert.equal(await page.locator('#android-store').isVisible(),device==='desktop');}
    ios='https://evil.example/install';android=null;await page.goto('https://ffw-wasser.github.io/home/install.html');assert.equal(await page.locator('#apple-store').getAttribute('href'),null);
-   ios='https://apps.apple.com/de/app/h2o-portal/id1234567890';android='https://play.google.com/apps/internaltest/1234567890';await page.reload();
+   ({ios,android}=require('../native/store/install-links.json'));await page.reload();
    if(device==='desktop'){await page.locator('#apple-store[href]').waitFor({state:'attached'});assert.equal(await page.locator('#apple-store').getAttribute('href'),ios);assert.equal(await page.locator('#android-store').getAttribute('href'),android);}
    else await page.waitForURL(device==='apple'?ios:android);
    assert.deepEqual(errors,[]);await page.close();
