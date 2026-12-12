@@ -118,8 +118,8 @@ Ein signiertes Mitgliederpaket liegt deshalb noch nicht vor.
 4. Das optionale Widget zum Home-Bildschirm hinzufügen. Das ist keine zweite App-Installation.
 
 Der gemeinsame Installations-QR unter Verwaltung → H₂O Portal öffnet `install.html`.
-Die Seite erkennt das Handy: Android öffnet den internen Google-Play-Test; für Apple
-bleibt bis zur Freigabe des Store-Links ein Hinweis mit Browseralternative sichtbar.
+Die Seite erkennt das Handy: Android öffnet den offiziellen Google-Play-Eintrag,
+Apple den App Store. Die Browseralternative bleibt verfügbar.
 `native/store/install-links.json` enthält nur öffentliche, streng geprüfte Store-URLs.
 
 Neue Mitglieder werden anschließend vor Ort verifiziert: Identität prüfen, Mitglied

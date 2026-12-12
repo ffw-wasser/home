@@ -11,9 +11,12 @@
    function approved(value,platform){
     try{
      const url=new URL(value);
-     if(url.protocol!=='https:'||url.username||url.password||url.port||url.search||url.hash)return null;
-     const allowed=platform==='android'?url.hostname==='play.google.com'&&/^\/apps\/internaltest\/\d+$/.test(url.pathname):
-      url.hostname==='apps.apple.com'&&/^\/(?:[a-z]{2}\/)?app\/(?:[A-Za-z0-9%_-]+\/)?id\d+$/.test(url.pathname)||url.hostname==='testflight.apple.com'&&/^\/join\/[A-Za-z0-9]{8}$/.test(url.pathname);
+     if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash)return null;
+     if(platform==='android'){
+      return url.hostname==='play.google.com'&&url.pathname==='/store/apps/details'&&url.search==='?id=de.feuerwehrwasser.h2o'?url:null;
+     }
+     if(url.search)return null;
+     const allowed=url.hostname==='apps.apple.com'&&/^\/(?:[a-z]{2}\/)?app\/(?:[A-Za-z0-9%_-]+\/)?id\d+$/.test(url.pathname)||url.hostname==='testflight.apple.com'&&/^\/join\/[A-Za-z0-9]{8}$/.test(url.pathname);
      return allowed?url:null;
     }catch{return null;}
    }
