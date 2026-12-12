@@ -332,3 +332,24 @@ test('Beobachter sehen Information ohne Abstimmung und ohne Rückmeldungs-Badge;
  f.c.paint({events:[{...e,observerOnly:false,canReply:true}]});
  assert.equal(f.events.querySelector('article').querySelectorAll('button').filter(button=>button.dataset.reply).length,3);
 });
+
+test('Terminleiste verwendet dieselben gesetzlichen Feiertage und Ferien wie der Jahresplan',()=>{
+ const f=fixture(),base=Date,now=base.parse('2026-12-22T23:30:00Z');f.c.Date=class extends base{static now(){return now;}};
+ for(const file of ['public-holidays','school-holidays'])vm.runInContext(fs.readFileSync('js/features/portal/'+file+'.js','utf8'),f.c);
+ const start=base.parse('2026-12-25T18:00:00Z');
+ f.c.paint({events:[event('holiday',start),event('after',base.parse('2027-01-11T18:00:00Z'))]});
+ const row=day=>f.events.querySelectorAll('.portal-agenda-day-row').find(n=>n.dataset.day===day);
+ const marks=day=>row(day).querySelectorAll('.portal-agenda-day-mark').map(n=>[n.textContent,n.dataset.kind]);
+ assert.deepEqual(marks('2026-12-23'),[['Weihnachtsferien','school']]);
+ assert.equal(row('2026-12-24').dataset.schoolHoliday,'true');
+ assert.deepEqual(marks('2026-12-24'),[],'do not repeat the vacation label daily');
+ assert.match(row('2026-12-24').querySelector('.portal-agenda-day').attributes['aria-label'],/Weihnachtsferien/);
+ assert.equal(row('2026-12-25').dataset.publicHoliday,'true');
+ assert.equal(row('2026-12-25').dataset.schoolHoliday,'true');
+ assert.deepEqual(marks('2026-12-25'),[['1. Weihnachtsfeiertag','public']]);
+ assert.equal(row('2026-12-25').querySelector('article').id,'portal-event-holiday');
+ assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,0,'holidays do not preempt the appointment highlight');
+ assert.deepEqual(marks('2027-01-01'),[['Neujahr','public'],['Weihnachtsferien','school']]);
+ assert.equal(row('2027-01-09').dataset.schoolHoliday,'true');
+ assert.equal(row('2027-01-10').dataset.schoolHoliday,undefined);
+});

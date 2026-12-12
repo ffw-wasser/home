@@ -749,6 +749,8 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 #portal-events {
   --agenda-day-width: clamp(42px, 12vw, 52px);
   --agenda-rail-gap: clamp(6px, 2.5vw, 12px);
+  --agenda-public-holiday: #e3f3dd;
+  --agenda-school-holiday: #ffffcc;
   min-width: 0;
 }
 .portal-agenda-group { margin: 0 0 1.15rem; min-width: 0; }
@@ -799,7 +801,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   grid-column: 1;
   grid-row: 1;
 }
-.portal-agenda-day-content:has(> .portal-agenda-entry[open]) > :is(.portal-agenda-today-label, .portal-agenda-entry) {
+.portal-agenda-day-content:has(> .portal-agenda-entry[open]) > :is(.portal-agenda-today-label, .portal-agenda-day-marks, .portal-agenda-entry) {
   grid-column: 2;
 }
 .portal-agenda-day-content:has(> .portal-agenda-entry[open]) > .portal-agenda-entry[open] {
@@ -838,7 +840,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 }
 .portal-agenda-day-quiet .portal-agenda-day strong { font-size: inherit; }
 .portal-agenda-day-quiet .portal-agenda-empty-row { box-shadow: none; }
-.portal-agenda-day-quiet .portal-agenda-empty-row::before {
+.portal-agenda-day-quiet .portal-agenda-empty-row:not(:has(.portal-agenda-day-marks))::before {
   content: "";
   width: 1rem;
   border-top: 1px solid var(--agenda-border);
@@ -952,8 +954,37 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
+/* Same yellow/green semantics as the year plan; the blue today chip takes precedence. */
+.portal-agenda-day-row[data-school-holiday] > .portal-agenda-day:not([aria-current=date]) {
+  background: var(--agenda-school-holiday);
+  color: #604b34;
+}
+.portal-agenda-day-row[data-public-holiday] > .portal-agenda-day:not([aria-current=date]) {
+  background: var(--agenda-public-holiday);
+  color: #285127;
+}
+.portal-agenda-day-row[data-school-holiday][data-public-holiday] > .portal-agenda-day:not([aria-current=date]) {
+  box-shadow: inset 0 -3px #ded57f;
+}
+.portal-agenda-day-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  gap: .25rem .4rem;
+  min-width: 0;
+}
+.portal-agenda-day-mark {
+  padding: .05em .48em;
+  border-radius: .45rem;
+  font-size: .875rem;
+  font-weight: 650;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.portal-agenda-day-mark[data-kind=school] { background: var(--agenda-school-holiday); color: #604b34; }
+.portal-agenda-day-mark[data-kind=public] { background: var(--agenda-public-holiday); color: #285127; }
 @media (forced-colors: active) {
-  .portal-agenda-day { border-color: CanvasText; }
+  .portal-agenda-day, .portal-agenda-day-mark { border: 1px solid CanvasText; }
   .portal-agenda-day[aria-current=date] { border-color: Highlight; }
   .portal-agenda-month::before { background: CanvasText; }
 }

@@ -645,12 +645,27 @@
   row.dataset.day=day;
   date.className='portal-agenda-day';
   date.dateTime=day;
-  date.setAttribute('aria-label',agendaDateFormat.format(stamp));
+  const holidays=globalThis.PublicHolidays?.forDay(day)??[];
+  const breaks=globalThis.SchoolHolidays?.forDay(day)??[];
+  const schoolLabels=breaks.filter(period=>isToday||period.start===day||day.endsWith('-01-01'));
+  if(holidays.length)row.dataset.publicHoliday='true';
+  if(breaks.length)row.dataset.schoolHoliday='true';
+  const dateLabel=[agendaDateFormat.format(stamp),...holidays.map(h=>h.name),...breaks.map(h=>h.name)].join(' · ');
+  date.setAttribute('aria-label',dateLabel);
+  if(holidays.length||breaks.length)date.title=dateLabel;
   date.append(node('span',agendaWeekdayFormat.format(stamp).replace(/\.$/,'')),node('strong',day.slice(-2)));
   content.className='portal-agenda-day-content';
   if(isToday){
    date.setAttribute('aria-current','date');
    const today=node('span','Heute');today.className='portal-agenda-today-label';content.append(today);
+  }
+  if(holidays.length||schoolLabels.length){
+   const marks=node('div');marks.className='portal-agenda-day-marks';
+   for(const [items,type] of [[holidays,'public'],[schoolLabels,'school']])for(const item of items){
+    const mark=node('span',item.name);mark.className='portal-agenda-day-mark';mark.dataset.kind=type;
+    marks.append(mark);
+   }
+   content.append(marks);
   }
   if(!hasEvents){
    const empty=node('span',stale?'Kein Termin im letzten Stand':'Kein Termin');
