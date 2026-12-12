@@ -214,18 +214,34 @@ assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-e
  assert.equal(f.events.querySelector('.portal-agenda-today-label').textContent,'Heute');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
-test('Der erste Termin bleibt hervorgehoben, ohne die Datumsleiste zu wiederholen',()=>{
- const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-24T20:00:00Z');}};
- const tomorrow=event('tomorrow',Date.parse('2026-10-25T18:30:00Z'));
- const later=event('later',Date.parse('2026-10-26T18:30:00Z'));
- f.c.paint({events:[tomorrow,later]});
- const entries=f.events.querySelectorAll('.portal-agenda-entry').filter(n=>n.dataset.eventId);
- assert.equal(entries[0].className,'portal-agenda-entry portal-agenda-featured');
- assert.equal(entries[0].parentElement.parentElement.dataset.day,'2026-10-25');
- assert.equal(entries[1].parentElement.parentElement.dataset.day,'2026-10-26');
- assert.equal(entries[1].className,'portal-agenda-entry');
- assert.equal(entries[0].querySelector('time').textContent,'19:30 Uhr');
- assert.equal(f.events.querySelector('.portal-agenda-day-row').dataset.day,'2026-10-24');
+test('Die Karte wird erst am Berliner Termintag hervorgehoben und danach nicht mehr',()=>{
+ const f=fixture(),Base=Date;
+ let now=Base.parse('2026-10-24T21:59:59Z');
+ f.c.Date=class extends Base{static now(){return now;}};
+ const next=event('next',Base.parse('2026-10-25T18:30:00Z'));
+ const laterToday=event('later-today',Base.parse('2026-10-25T19:30:00Z'));
+ const later=event('later',Base.parse('2026-10-26T18:30:00Z'));
+ const running={...event('running',Base.parse('2026-10-24T21:00:00Z')),end:Base.parse('2026-10-25T01:00:00Z')};
+ const result={events:[next,laterToday,later,running]};
+ f.c.paint(result);
+ assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,1);
+ assert.equal(f.events.querySelector('.portal-agenda-featured').dataset.eventId,'running');
+ assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').textContent,'Läuft bereits');
+ const first=()=>f.events.querySelector('.portal-agenda-featured')?.dataset.eventId;
+ now=Base.parse('2026-10-24T22:00:00Z');
+ f.c.paint(result);
+ const entries=f.events.querySelectorAll('.portal-agenda-entry');
+ assert.equal(entries[0].className,'portal-agenda-entry','laufender Termin vom Vortag wird nicht hervorgehoben');
+ assert.equal(entries[1].parentElement.parentElement.dataset.day,'2026-10-25');
+ assert.equal(first(),'next');
+ assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').textContent,'19:30 Uhr');
+ assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,1,'nur der nächste heutige Termin');
+ now=next.end;
+ f.c.paint(result);assert.equal(first(),'later-today');
+ now=laterToday.end;
+ f.c.paint(result);
+ assert.equal(f.events.querySelectorAll('.portal-agenda-entry').length,1);
+ assert.equal(first(),undefined,'morgen bleibt neutral, auch wenn heute nichts mehr kommt');
 });
 test('Heute richtet sich nach dem Berliner Kalendertag, auch über die UTC-Tagesgrenze',()=>{
  const f=fixture(),Base=Date;

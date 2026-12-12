@@ -664,7 +664,7 @@
  list.replaceChildren();
  const now=Date.now(),upcoming=eventSections(result.events,now),today=calendarDay(now);
  if(result.configured===false)return;
- const next=upcoming[0];
+ const next=upcoming[0],featuredToday=upcoming.find(event=>calendarDay(event.start)===today);
  if(next&&agendaNoon(calendarDay(next.start))-agendaNoon(today)>=7*agendaDayLength){
   const jump=node('button','Zum nächsten Termin');jump.type='button';jump.className='portal-agenda-next';
   jump.onclick=()=>{
@@ -688,8 +688,8 @@
   const {row,content}=agendaDayRow(day,stamp,day===today,events.length>0,result.stale);
   monthGroup.append(row);
   for(const event of events){
-   const featured=event===next;
-   const card=node('article');card.className='portal-event'+(event.observerOnly===true?' portal-event-observer':'');card.dataset.status=event.participation?.state!=='cancelled'&&['yes','excused','maybe'].includes(event.status)?event.status:'open';card.id='portal-event-'+event.id;const info=node('div');info.className='portal-event-content';info.setAttribute('aria-label','Termininformationen');card.append(info);const badges=node('div');badges.className='portal-event-badges';const topic=eventTopic(event);if(featured)badges.append(node('span',event.start<=now?'Läuft bereits':'Nächster Termin'));if(String(event.sessionType||'').trim()){badges.append(node('span',event.sessionType));}if(event.organizes)badges.append(node('span','Du organisierst'));if(badges.childElementCount)info.append(badges);info.append(node('h3',topic));
+   const featured=event===featuredToday;
+   const card=node('article');card.className='portal-event'+(event.observerOnly===true?' portal-event-observer':'');card.dataset.status=event.participation?.state!=='cancelled'&&['yes','excused','maybe'].includes(event.status)?event.status:'open';card.id='portal-event-'+event.id;const info=node('div');info.className='portal-event-content';info.setAttribute('aria-label','Termininformationen');card.append(info);const badges=node('div');badges.className='portal-event-badges';const topic=eventTopic(event);if(event.start<=now)badges.append(node('span','Läuft bereits'));else if(featured)badges.append(node('span','Heute'));if(String(event.sessionType||'').trim()){badges.append(node('span',event.sessionType));}if(event.organizes)badges.append(node('span','Du organisierst'));if(badges.childElementCount)info.append(badges);info.append(node('h3',topic));
    if(event.attendanceType==='Fitness'||event.sessionType==='Fitness')card.className+=' portal-event-fitness';
    const clock=node('strong',event.allDay?'Ganztägig':agendaClockFormat.format(new Date(event.start))+' Uhr');clock.className='portal-event-clock';
 
