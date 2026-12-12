@@ -109,6 +109,11 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const rail=portal.locator('.portal-agenda-day-row');
  assert.equal(await rail.count(),7,'empty days remain visible for the full initial week');
  assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
+ const todayRow=rail.first();
+ assert.equal(await todayRow.locator('[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
+ assert.equal(await todayRow.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(250, 239, 241)');
+ assert.equal(await todayRow.locator('.portal-agenda-today-label').textContent(),'Heute');
+
  assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
  assert.equal(await rail.nth(1).locator('article').count(),1);
  assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).count(),1,'empty day label remains in accessible markup');
@@ -303,6 +308,11 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   assert.ok(await both.locator('.portal-agenda-day-marks').evaluate(n=>n.getBoundingClientRect().bottom<=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-entry').getBoundingClientRect().top));
   await toggle.click();
  }
+ await portal.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
+ await reloadAppointments();
+ assert.equal(await both.locator('time[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
+ assert.deepEqual(await both.locator('.portal-agenda-day-mark').allTextContents(),['1. Weihnachtsfeiertag','Weihnachtsferien']);
+ assert.equal(await both.locator('.portal-agenda-featured').count(),1,'upcoming appointment on today is still highlighted');
  await portal.clock.setFixedTime(new Date());
  // A link opened externally can wait for sign-in on a fresh page.
  await portal.goto('about:blank');

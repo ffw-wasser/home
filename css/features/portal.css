@@ -854,14 +854,19 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   overflow: hidden;
   white-space: nowrap;
 }
+/* Highlight the day itself, including when there are no appointments. */
+.portal-agenda-day-row:has(> .portal-agenda-day[aria-current=date]) {
+  border-radius: .65rem;
+  background: #faeff1;
+}
 .portal-agenda-today-label {
   justify-self: start;
   padding: .2em .55em;
   border-radius: .65rem;
-  background: #dceaf8;
-  color: #143b63;
+  background: #f0d7df;
+  color: #692039;
   font-size: .875rem;
-  font-weight: 750;
+  font-weight: 800;
 }
 #portal-events .portal-agenda-next {
   margin: 0 0 .75rem;
@@ -945,8 +950,8 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   line-height: 1.2;
 }
 .portal-agenda-day[aria-current=date] {
-  border-color: #163d62;
-  background: #163d62;
+  border-color: #782b3c;
+  background: #782b3c;
   color: #fff;
 }
 .portal-agenda-day strong {
@@ -985,7 +990,7 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 .portal-agenda-day-mark[data-kind=public] { background: var(--agenda-public-holiday); color: #285127; }
 @media (forced-colors: active) {
   .portal-agenda-day, .portal-agenda-day-mark { border: 1px solid CanvasText; }
-  .portal-agenda-day[aria-current=date] { border-color: Highlight; }
+  .portal-agenda-day[aria-current=date], .portal-agenda-today-label { border: 1px solid Highlight; }
   .portal-agenda-month::before { background: CanvasText; }
 }
 .portal-agenda-content {
