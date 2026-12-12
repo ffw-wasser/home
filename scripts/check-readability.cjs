@@ -47,6 +47,9 @@ function inspect(){
     return bridge.backgroundColor===getComputedStyle(d).backgroundColor
      &&Math.abs(parseFloat(bridge.blockSize)-(next.getBoundingClientRect().top-d.getBoundingClientRect().bottom))<1;
    }),
+   schoolLabel:getComputedStyle(days[1].querySelector('.portal-agenda-day-mark[data-kind=school]')).backgroundColor,
+   schoolDate:getComputedStyle(days[1].querySelector('.portal-agenda-day')).backgroundColor,
+   today:getComputedStyle(days[0].querySelector('.portal-agenda-day')).backgroundColor,
    card:getComputedStyle(days[1].querySelector('.portal-agenda-entry')).backgroundColor,
    holiday:getComputedStyle(days[3].querySelector('.portal-agenda-day')).backgroundColor,
    empty:!days[3].querySelector('.portal-agenda-entry')};
@@ -54,7 +57,10 @@ function inspect(){
  assert.notEqual(band.backgrounds[0],band.backgrounds[1],'the band does not include non-holiday days');
  assert.ok(band.backgrounds.slice(1).every(color=>color===band.backgrounds[1])&&band.contiguous&&band.empty,'a connected band covers holidays with and without appointments');
  assert.notEqual(band.card,band.backgrounds[1],'the appointment card remains distinct');
- assert.notEqual(band.holiday,band.backgrounds[1],'public-holiday date remains distinct');
+ assert.equal(band.schoolLabel,'rgba(0, 0, 0, 0)','school holidays have plain text instead of a badge');
+ assert.equal(band.schoolDate,'rgb(230, 238, 247)','school holidays use the normal date-chip background');
+ assert.equal(band.holiday,'rgb(227, 243, 221)','the public-holiday date remains green');
+ assert.equal(band.today,'rgb(120, 43, 60)','Today remains bordeaux');
  for(const height of [600,900]){await page.setViewportSize({width,height});await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
  const positions=await page.evaluate(()=>{const cards=document.querySelectorAll('.portal-agenda-summary'),main=document.getElementById('deckel-main');return {second:cards[1].getBoundingClientRect().top,bottom:main.getBoundingClientRect().bottom};});
  assert.ok(Number.isFinite(positions.second)&&positions.second>0,'next appointment has a valid layout');
