@@ -509,21 +509,10 @@ body.h2o-portal .portal-training-page .training-card{background-image:none;borde
 .h2o-onboarding h2{margin:0 0 16px}
 .h2o-onboarding .onboarding-secondary{background:transparent;color:#164b64;border:1px solid #b8cad1}
 .h2o-onboarding nav button{flex:1}
-.h2o-onboarding #installSection{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
-.h2o-onboarding #installSection>summary,.h2o-onboarding #installSection>p:not(#installStatus),.h2o-onboarding #installIllustration,.h2o-onboarding label[for="installPlatform"],.h2o-onboarding #installPlatform,.h2o-onboarding .install-navigation{display:none}
-.h2o-onboarding #installSteps{list-style:none;padding:0;margin:20px 0}
-.h2o-onboarding #installSteps li{font-size:1.25rem;line-height:1.6}
 .h2o-onboarding{overflow-y:auto;overscroll-behavior:contain}
-.h2o-onboarding .onboarding-install-image{display:block;width:100%;max-height:128px;object-fit:contain;margin:6px auto 12px}
-.h2o-onboarding .onboarding-install-list{list-style:decimal;padding-left:1.4em;margin:12px 0}
-.h2o-onboarding .onboarding-install-list li{font-size:1rem;line-height:1.45;margin:0 0 12px}
 .is-system-guide .install-navigation{display:none}
-.h2o-onboarding #installSection.is-system-guide #installIllustration{display:block;width:100%;margin:16px 0}
-.h2o-onboarding #installSection.is-system-guide>#installAfterSteps{display:block;font-size:1rem}
-.h2o-onboarding #installSection.is-system-guide #installSteps{list-style:decimal;padding-left:1.4em;margin:16px 0}
-.h2o-onboarding #installSection.is-system-guide #installSteps li{font-size:1.125rem;line-height:1.5;margin:12px 0}
 .h2o-onboarding #identity-password-login-form h3,.h2o-onboarding #identity-password-set-form>p{display:none}
-.h2o-onboarding #identity-message:empty,.h2o-onboarding #installStatus:empty{display:none}
+.h2o-onboarding #identity-message:empty{display:none}
 body:has(#h2o-onboarding[open]) #identity-entry{visibility:hidden}
 
 /* Account sections use the shared cards once, without a second card around them. */
@@ -543,7 +532,6 @@ body.h2o-portal #deckel-main #identity-security-slot>#identity-panel{background:
 /* Personal assignment is cleared with the existing authenticated portal lifecycle. */
 .deckel-header .deckel-title .portal-member-name{font-size:.75rem;font-weight:400;line-height:1.35;margin:3px 0 0;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere;color:inherit;opacity:.85}
 .h2o-onboarding nav:not(:has(button:not([hidden]))){display:none}
-.h2o-onboarding[data-step="calendar"] #identity-calendar-settings>h3,.h2o-onboarding[data-step="calendar"] #identity-calendar-settings>p:first-of-type{display:none}
 
 .h2o-onboarding .onboarding-review-link{display:block;padding:12px 0;font-size:.875rem;color:#164b64}
 

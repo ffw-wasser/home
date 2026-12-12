@@ -743,6 +743,23 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 @media(max-width:360px){.portal-overview-dialog{padding:14px}.portal-overview-status{padding:10px}}
 
 /* Member appointment agenda and expandable appointment details. */
+.portal-setup-hint:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .3rem;
+  margin: 0 0 .65rem;
+}
+#portal-section .portal-setup-hint button {
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: .3rem .6rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  font-size: .875rem;
+}
 body.h2o-portal.portal-terms-header > #deckel-main {
   background: #e6ecf2;
 }

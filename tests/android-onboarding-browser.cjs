@@ -13,26 +13,25 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   H2OIdentity.session=()=>({alias:'a'.repeat(32)});H2OIdentity.credentials=()=>({alias:'a'.repeat(32),key:'synthetic-android-token-123456789'});
   H2OPortal.api=async(path,body)=>{if(path==='native-push'&&body.platform!=='android')throw Error('Android platform must select FCM');return {ok:true,ready:true,registered:body.action==='subscribe'};};
   await DeckelPush.render({origin:'https://synthetic.invalid',alias:'a'.repeat(32),revision:'synthetic',capability:'synthetic'});
-  H2OOnboarding.signedIn();DeckelInstall.refresh();
+  H2OOnboarding.accessReady();H2OOnboarding.signedIn();DeckelInstall.refresh();
+  document.getElementById("portal-section").hidden=false;DeckelMobile.show(true);DeckelMobile.jump("portal-section");
  });
- const wizard=page.locator('#h2o-onboarding');
+ const wizard=page.locator('#h2o-onboarding'),hint=page.locator('#portal-setup-hint');
  await page.evaluate(()=>H2OIdentity.setMemberName('Muster Mitglied'));assert.equal(await page.locator('#portal-member-name').innerText(),'Angemeldet als Muster Mitglied');
  await page.evaluate(()=>H2OPortal.clear());assert.equal(await page.locator('#portal-member-name').isVisible(),false);
- await page.evaluate(async()=>{H2OIdentity.setMemberName('Zweite Person');nativeRequests.length=0;await DeckelPush.render({origin:'https://synthetic.invalid',alias:'a'.repeat(32),revision:'synthetic',capability:'synthetic'});});
- assert.equal(await page.locator('#portal-member-name').innerText(),'Angemeldet als Zweite Person');await wizard.getByRole('heading',{name:'Feuerwehrkalender einrichten?',exact:true}).waitFor();
- async function capture(name){
-  if(process.env.CAPTURE_ANDROID_HELP){const folder=path.join(root,'assets/help/guide'),box=await wizard.boundingBox(),sizes=JSON.parse(fs.readFileSync(path.join(folder,'screens.json'),'utf8'));await wizard.screenshot({path:path.join(folder,name+'.jpg'),type:'jpeg',quality:80});sizes[name]={width:Math.round(box.width),height:Math.round(box.height)};fs.writeFileSync(path.join(folder,'screens.json'),JSON.stringify(sizes,null,2)+'\n');}
- }
- await capture('h2o-android-kalender');
- assert.equal(await page.locator('#nativeRetired').isVisible(),false);assert.equal(await page.locator('#installSection').isVisible(),false);
- assert.doesNotMatch(await wizard.innerText(),/Zum Home-Bildschirm hinzufügen/);assert.deepEqual(await page.evaluate(()=>nativeRequests),['status']);
- if(process.env.QA_OUTPUT){fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await wizard.screenshot({path:path.join(process.env.QA_OUTPUT,'android-kalender.png')});}
- await wizard.getByRole('button',{name:'Ohne Kalender weiter',exact:true}).click();await wizard.getByRole('button',{name:'Mitteilungen erlauben',exact:true}).click();
- await wizard.getByText('Mitteilungen auf diesem Android-Gerät aktiviert.',{exact:true}).waitFor();assert.deepEqual(await page.evaluate(()=>nativeRequests),['status','request']);
- for(const width of [320,390,768])for(const scale of [100,200]){await page.setViewportSize({width,height:1000});await page.evaluate(s=>document.documentElement.style.fontSize=s+'%',scale);assert.equal(await wizard.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);}
+ await page.evaluate(async()=>{H2OIdentity.setMemberName('Zweite Person');document.getElementById('portal-section').hidden=false;nativeRequests.length=0;await DeckelPush.render({origin:'https://synthetic.invalid',alias:'a'.repeat(32),revision:'synthetic',capability:'synthetic'});});
+ assert.equal(await page.locator('#portal-member-name').innerText(),'Angemeldet als Zweite Person');
+ await wizard.waitFor({state:'hidden'});await hint.waitFor({state:'visible'});
+ assert.equal(await wizard.getByRole('link',{name:'Apple-Prüfdemo öffnen',exact:true}).count(),0);
+ assert.equal(await page.locator('#nativeRetired').isVisible(),false);
+ assert.equal(await page.locator('#installSection').isVisible(),false);
+ assert.deepEqual(await page.evaluate(()=>nativeRequests),['status']);
+ for(const width of [320,390,768])for(const scale of [100,200]){await page.setViewportSize({width,height:1000});await page.evaluate(s=>document.documentElement.style.fontSize=s+'%',scale);assert.equal(await hint.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);}
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='100%');
- if(process.env.QA_OUTPUT)await wizard.screenshot({path:path.join(process.env.QA_OUTPUT,'android-mitteilungen.png')});
- await capture('h2o-android-mitteilungen');
- await wizard.getByRole('button',{name:'H₂O öffnen',exact:true}).click();await page.evaluate(()=>H2OOnboarding.offerOptions());assert.equal(await wizard.isVisible(),false);
- assert.deepEqual(errors,[]);console.log('PASS Android native setup: no home-install instruction; calendar then notifications; no permission request before click; repeat login does not repeat setup; responsive layout.');
+ if(process.env.QA_OUTPUT){fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await hint.screenshot({path:path.join(process.env.QA_OUTPUT,'freiwillige-optionen.png')});}
+ await page.locator('#portal-setup-options').click();await page.locator('#more-security').waitFor({state:'visible'});
+ assert.equal(await hint.evaluate(n=>n.hidden),true);
+ await page.getByRole('button',{name:'Mitteilungen erlauben',exact:true}).click();
+ await page.getByText('Mitteilungen auf diesem Android-Gerät aktiviert.',{exact:true}).waitFor();assert.deepEqual(await page.evaluate(()=>nativeRequests),['status','request']);
+ assert.deepEqual(errors,[]);console.log('PASS native setup: direct to Termine; permissions only via voluntary settings; responsive hint.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
