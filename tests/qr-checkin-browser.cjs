@@ -102,8 +102,8 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.deepEqual(errors,[]);await page.close();
  // Real portal layout: the QR action is a separate navigation item.
  const portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let submissions=0,statusReads=0;portal.on('pageerror',e=>portalErrors.push(e.message));
- const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false,layoutGuest=false;
- await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
+ const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false,layoutGuest=false,layoutSameDay=false;
+ await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSameDay?[event,{...event,id:'qr-layout-same-day',start:event.start+1}]:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-toggle').click();
  const rail=portal.locator('.portal-agenda-day-row');
@@ -112,12 +112,48 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
  assert.equal(await rail.nth(1).locator('article').count(),1);
  assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).isVisible(),true);
- // The left date rail leaves a readable, accessible clock action on the right.
+ // The open card spans the entire agenda width and keeps the date above it.
+ const expandedGeometry=entry=>entry.evaluate(n=>{
+  const row=n.closest('.portal-agenda-day-row'),date=row.querySelector('.portal-agenda-day');
+  const a=row.getBoundingClientRect(),d=date.getBoundingClientRect(),b=n.getBoundingClientRect();
+  const main=document.getElementById('deckel-main');
+  return {full:Math.abs(a.left-b.left)<1&&Math.abs(a.right-b.right)<1,
+   dateClear:d.height>=40&&d.bottom<=b.top&&date.scrollWidth<=date.clientWidth+1,
+   mainFits:main.scrollWidth<=main.clientWidth+1,mainWidth:main.getBoundingClientRect().width};
+ });
+ for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){
+  await portal.setViewportSize(viewport);
+  const entry=rail.nth(1).locator('.portal-agenda-entry'),toggle=entry.locator('.portal-agenda-toggle');
+  assert.deepEqual(await expandedGeometry(entry),{full:true,dateClear:true,mainFits:true,mainWidth:viewport.width});
+  await toggle.click();
+  const compact=await entry.evaluate(n=>n.getBoundingClientRect().left>n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect().right);
+  assert.equal(compact,true,'closing restores the card beside the date');
+  await toggle.click();
+ }
+ // Another appointment on the same day stays compact and in order.
+ layoutSameDay=true;
+ const reloadAppointments=()=>portal.evaluate(()=>H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}}));
+ await reloadAppointments();
+ const sameDay=rail.nth(1).locator('.portal-agenda-entry'),sameDayDate=rail.nth(1).locator('.portal-agenda-day');
+ assert.equal(await sameDay.count(),2);
+ const sameDayGeometry=async()=>{
+  const [date,first,second]=await Promise.all([sameDayDate.boundingBox(),sameDay.first().boundingBox(),sameDay.last().boundingBox()]);
+  assert.ok(first.y+first.height<=second.y,'same-day cards do not overlap or reorder');
+  return {firstFull:first.x===date.x,secondFull:second.x===date.x};
+ };
+ assert.deepEqual(await sameDayGeometry(),{firstFull:true,secondFull:false});
+ await sameDay.first().locator('.portal-agenda-toggle').click();
+ await sameDay.last().locator('.portal-agenda-toggle').click();
+ assert.deepEqual(await sameDayGeometry(),{firstFull:false,secondFull:true});
+ layoutSameDay=false;
+ await reloadAppointments();
+ await sameDay.first().locator('.portal-agenda-toggle').click();
+ // The calendar action remains readable and large enough to tap.
  for(const width of [320,390,768])for(const scale of [150,200,250]){
   await portal.setViewportSize({width,height:1024});await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const card=portal.locator('#portal-events .portal-event').first(),clock=card.getByRole('button',{name:/Kalender öffnen/});
   assert.equal(await card.locator('.portal-event-date,.portal-calendar-week-grid').count(),0);
-  assert.equal(await rail.nth(1).locator('time.portal-agenda-day').isVisible(),true,'date remains visible next to the card');
+  assert.equal(await rail.nth(1).locator('time.portal-agenda-day').isVisible(),true,'date remains visible when opened');
   assert.ok(await clock.evaluate(n=>n.getBoundingClientRect().height>=44&&n.scrollWidth<=n.clientWidth+1),'clock action fits, including 44px touch height '+width+'/'+scale);
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
@@ -136,7 +172,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   const colours=await portal.locator('#portal-events .portal-event').first().evaluate(n=>({card:getComputedStyle(n).backgroundColor,border:['Top','Right','Bottom','Left'].map(side=>getComputedStyle(n.parentElement)['border'+side+'Color']),button:n.querySelector('[aria-pressed=true]')?getComputedStyle(n.querySelector('[aria-pressed=true]')).backgroundColor:null}));assert.equal(colours.card,'rgb(255, 255, 255)','reply never recolours the complete card');assert.ok(colours.border.every(edge=>edge===colours.border[0]),'the opened card keeps a neutral border on all sides');if(status!=='open'){assert.notEqual(colours.button,'rgba(0, 0, 0, 0)','chosen reply has a subtle tinted surface');}
   for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:780},{width:390,height:844},{width:768,height:1024}]){
    await portal.setViewportSize(viewport);await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:0,behavior:'instant'}));
-   const month=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{const leaf=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect(),card=n.getBoundingClientRect(),meta=n.querySelector('.portal-event-practical').getBoundingClientRect(),choices=n.querySelector('.portal-choices')?.getBoundingClientRect();return {width:leaf.width,height:leaf.height,right:leaf.right,cardLeft:card.left,distinct:!choices||choices.left>=meta.right-1||choices.top>=meta.bottom-1};});assert.ok(month.width>=40&&month.height>=40&&month.right<month.cardLeft&&month.distinct,'date stays left of the card without overlapping controls '+JSON.stringify({viewport,month}));
+   const month=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{const leaf=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect(),card=n.getBoundingClientRect(),meta=n.querySelector('.portal-event-practical').getBoundingClientRect(),choices=n.querySelector('.portal-choices')?.getBoundingClientRect();return {width:leaf.width,height:leaf.height,dateBottom:leaf.bottom,cardTop:card.top,distinct:!choices||choices.left>=meta.right-1||choices.top>=meta.bottom-1};});assert.ok(month.width>=40&&month.height>=40&&month.dateBottom<=month.cardTop&&month.distinct,'date stays above the card without overlapping controls '+JSON.stringify({viewport,month}));
 
    const fit=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{n.scrollIntoView({block:'start',behavior:'instant'});const card=n.getBoundingClientRect(),main=document.getElementById('deckel-main').getBoundingClientRect();return {top:card.top,bottom:card.bottom,mainTop:main.top,mainBottom:main.bottom,buttons:[...n.querySelectorAll('.portal-choices button')].map(b=>{const r=b.getBoundingClientRect();return {height:r.height,bottom:r.bottom,overflow:b.scrollWidth>b.clientWidth+1};})};});
    assert.ok(fit.top>=fit.mainTop-1&&fit.bottom<=fit.mainBottom-2,'whole appointment fits '+JSON.stringify({viewport,status,fit}));
@@ -164,7 +200,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
     const replies=n.querySelector('.portal-reply-switch'),rail=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day');
     const text=[n.querySelector('h3'),n.querySelector('.portal-overview-open span'),...n.querySelectorAll('.portal-event-meta > :last-child'),...replies.querySelectorAll('button')];
     return {stacked:replies.getBoundingClientRect().top>=practical.getBoundingClientRect().bottom&&replies.clientWidth===details.clientWidth,
-     railClear:rail.getBoundingClientRect().right<n.getBoundingClientRect().left&&rail.scrollWidth<=rail.clientWidth+1,
+     railClear:rail.getBoundingClientRect().bottom<=n.getBoundingClientRect().top&&rail.scrollWidth<=rail.clientWidth+1,
      clothingVisible:n.querySelector('.portal-clothing-full').getClientRects().length>0,
      overflow:[...[n,details].filter(el=>el.scrollWidth>el.clientWidth+1),...text.filter(el=>{
       const bounds=el.getBoundingClientRect(),range=document.createRange();
