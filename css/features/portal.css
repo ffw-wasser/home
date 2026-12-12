@@ -787,6 +787,29 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
   gap: .375rem;
   min-width: 0;
 }
+/* Only open cards span both tracks. Keep the date above the card (or next
+   to a preceding compact card) and preserve compact siblings on the right. */
+.portal-agenda-day-row:has(.portal-agenda-entry[open]) {
+  row-gap: .375rem;
+}
+.portal-agenda-day-content:has(> .portal-agenda-entry[open]) {
+  display: contents;
+}
+.portal-agenda-day-row > .portal-agenda-day {
+  grid-column: 1;
+  grid-row: 1;
+}
+.portal-agenda-day-content:has(> .portal-agenda-entry[open]) > :is(.portal-agenda-today-label, .portal-agenda-entry) {
+  grid-column: 2;
+}
+.portal-agenda-day-content:has(> .portal-agenda-entry[open]) > .portal-agenda-entry[open] {
+  grid-column: 1 / -1;
+}
+@media (orientation: landscape) and (max-width: 1000px) and (max-height: 500px) {
+  #deckel-main:has(> #portal-page-terms:not([hidden]) .portal-agenda-entry[open]) {
+    max-width: none;
+  }
+}
 .portal-agenda-empty-row {
   display: flex;
   flex-wrap: wrap;
