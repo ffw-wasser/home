@@ -496,9 +496,11 @@ continue;}
 
   }catch(e){if(version===calendarGeneration){if(reviewSnapshot)reviewSnapshot.stale=true;$('review-status').textContent='Termine konnten nicht aktualisiert werden. '+e.message;$('review-auto').disabled=true;$('review-load').hidden=false;}}finally{if(version===calendarGeneration){reviewLoading=false;reviewControls();}}
  }
- let invitationTimer=null,shareMessage='',shareExpiry=0;
+ let invitationTimer=null,shareMessage='',shareExpiry=0,invitationKind='',invitationNotice='',shareBusy=false,shareDone=false,copyDone=false;
  const accessActions=()=>[$('invite'),$('restore'),$('identity-recover')];
- function updateAccessActions(){for(const button of accessActions())button.disabled=busy||!$('member').value;$('emergency').hidden=!$('member').value;}
+ function updateAccessActions(){const active=invitationKind==='start'?$('invite'):invitationKind==='restore'?$('restore'):invitationKind==='reset'?$('identity-recover'):null;for(const button of accessActions())button.disabled=busy||!$('member').value||button===active;$('emergency').hidden=!$('member').value;}
+ function updateShareActions(){$('share').disabled=shareBusy||shareDone;$('copy').disabled=shareBusy||copyDone;}
+ function invitationStatus(detail=''){$('qr-status').textContent=invitationNotice+(detail?' '+detail:'');}
  async function identityTicket(kind){
   const reset=kind==='reset',button=$(reset?'identity-recover':kind==='restore'?'restore':'invite');
   if(busy||button.disabled)return;
@@ -509,7 +511,7 @@ continue;}
    const name=$('member').selectedOptions[0].textContent;
    const prompt=reset?'Zugang von '+name+' wirklich sperren? Passkeys, Passwort, Anmeldungen und das Kalenderabo werden ungültig.':
     (kind==='restore'?'Neuen Anmeldelink für ':'Einladung für ')+name+' erstellen? '+(kind==='restore'?'Bestehende Anmeldungen bleiben aktiv. ':'')+'Identität vorher prüfen.';
-   if(!confirm(prompt)){$('qr-status').textContent='';return;}
+   if(!confirm(prompt)){invitationStatus();return;}
    clearInvitation();$('qr-status').textContent='Link wird vorbereitet …';
    if(reset)await syncRoster();admin();if(version!==generation)return;
    const record=await g.DrinksMobile.preparePortalAccess(id,()=>version===generation,reset);admin();
@@ -519,28 +521,30 @@ continue;}
    if(!/^[\w-]{43}$/.test(result.code||'')||!Number.isFinite(result.expiresAt)||result.expiresAt<=Date.now()||result.expiresAt>Date.now()+(24*60+1)*60000)throw Error('Keine gültige Freigabe erhalten. Bitte erneut versuchen.');
    const url=new URL('deckel.html',location.href);url.search='';url.hash=(reset?'setup=':'einladung=')+result.code;
    shareMessage=(kind==='start'?'Hier ist dein persönlicher Link fürs H₂O Portal. Tippe auf den Link und dann auf „Zugang einrichten“.':'Hier ist dein persönlicher Link, um deinen Zugang zum H₂O Portal wiederherzustellen.')+' Einmalig 24 Stunden gültig.\n'+url.href;
-   shareExpiry=result.expiresAt;$('share-choices').hidden=false;$('share').hidden=typeof navigator.share!=='function';
-   $('qr-status').textContent=(reset?'Alter Zugang gesperrt. ':'')+'Nur im Einzelchat mit '+name+' teilen.';
+   shareExpiry=result.expiresAt;invitationKind=kind;$('share-choices').hidden=false;$('share').hidden=typeof navigator.share!=='function';
+   invitationNotice=(kind==='start'?'Einladungslink erstellt.':reset?'Alter Zugang gesperrt. Neuer Zugangslink erstellt.':'Wiederherstellungslink erstellt. Bestehende Zugänge bleiben erhalten.')+' Einmalig 24 Stunden gültig. Nur im Einzelchat mit '+name+' teilen.';invitationStatus();updateShareActions();
    invitationTimer=setTimeout(()=>{clearInvitation();$('qr-status').textContent='Link abgelaufen. Bitte einen neuen erstellen.';},Math.max(0,result.expiresAt-Date.now()));
    ($('share').hidden?$('copy'):$('share')).focus();
   },$('qr-status'));}finally{button.setAttribute('aria-busy','false');updateAccessActions();}
  }
  async function shareInvitation(copy){
   const version=generation,message=shareMessage;
+  if(shareBusy||(copy?copyDone:shareDone))return;
   try{admin();}catch{clearInvitation();return;}
+  if(!message||Date.now()>=shareExpiry){clearInvitation();return;}
+  shareBusy=true;updateShareActions();
   try{
-   if(!message||Date.now()>=shareExpiry){clearInvitation();return;}
    if(copy)await navigator.clipboard.writeText(message);
    else await navigator.share({text:message});
-   if(version===generation&&message===shareMessage)$('qr-status').textContent=copy?'Nachricht kopiert. In den WhatsApp-Einzelchat einfügen.':'Nur im Einzelchat mit dem ausgewählten Mitglied teilen.';
+   if(version===generation&&message===shareMessage){if(copy)copyDone=true;else shareDone=true;invitationStatus(copy?'Nachricht kopiert.':'Teilen abgeschlossen.');}
   }catch(error){
    if(version!==generation||message!==shareMessage||error.name==='AbortError'||!adminUnlocked||Date.now()>=shareExpiry)return;
-   if(copy){$('copy-text').value=message;$('copy-manual').hidden=false;$('copy-text').focus();$('copy-text').select();$('qr-status').textContent='Die Nachricht kann unten manuell kopiert werden.';}
-   else $('qr-status').textContent='Teilen nicht möglich. Bitte „Nachricht kopieren“ wählen.';
-  }
+   if(copy){$('copy-text').value=message;$('copy-manual').hidden=false;$('copy-text').focus();$('copy-text').select();invitationStatus('Nachricht unten manuell kopieren.');}
+   else invitationStatus('Teilen nicht möglich. Bitte „Nachricht kopieren“ wählen.');
+  }finally{if(version===generation&&message===shareMessage){shareBusy=false;updateShareActions();}}
  }
  function clearInvitation(){
-  shareMessage='';shareExpiry=0;$('share-choices').hidden=true;$('copy-manual').hidden=true;$('copy-text').value='';
+  shareMessage='';shareExpiry=0;invitationKind='';invitationNotice='';shareBusy=false;shareDone=false;copyDone=false;$('share-choices').hidden=true;$('copy-manual').hidden=true;$('copy-text').value='';updateShareActions();updateAccessActions();
   if(invitationTimer!==null){clearTimeout(invitationTimer);invitationTimer=null;}
   $('qr-status').textContent='';
  }

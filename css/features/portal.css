@@ -1888,3 +1888,10 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #settingsPortalView .portal-admin-help summary{cursor:pointer;font-weight:650}
 #settingsPortalView #portal-admin-copy-manual[hidden]{display:none}
 #settingsPortalView #portal-admin-copy-text{resize:vertical;overflow-wrap:anywhere}
+
+/* Completed portal access actions must look inactive, including primary buttons. */
+.portal-admin-access .portal-admin-actions button:disabled,
+.portal-admin-access .portal-admin-help button:disabled {
+  background: #e2e5e7; color: #647078; border-color: #b7c0c5;
+  box-shadow: none; opacity: 1; cursor: default; transform: none;
+}
