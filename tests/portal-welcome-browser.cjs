@@ -16,6 +16,7 @@ const root=path.resolve(__dirname,'..');
   showView('settingsPortalView');
  });
  await page.locator('#portal-admin-member option').nth(1).waitFor({state:'attached'});await page.locator('#portal-admin-member').selectOption('welcome-a');
+ await page.locator('#portal-admin-show-qr').evaluate(e=>e.closest('details').open=true);
  page.once('dialog',dialog=>dialog.accept());await page.locator('#portal-admin-show-qr').click();
  const qr=page.locator('#portal-admin-qr');await qr.waitFor({state:'visible'});
  const personal=await page.locator('#portal-admin-link').getAttribute('href');

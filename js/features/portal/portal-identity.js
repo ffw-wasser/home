@@ -7,6 +7,13 @@
  {const url=new URL(location.href);if(url.searchParams.has('calendarConfirm')){url.searchParams.delete('calendarConfirm');history.replaceState(null,'',url.pathname+url.search+url.hash);}}
  function takeSetupCode(){const m=/^#setup=([\w-]{43})$/.exec(location.hash);if(m||/(?:^#|&)[rak]=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);return m?.[1]||'';}
  let setupCode=takeSetupCode();
+ let invitationCode=takeInvitationCode();
+ function takeInvitationCode(){
+  const m=/^#einladung=([\w-]{43})$/.exec(location.hash);
+  // Keep the link intact only in the in-app browser so its menu can open it in Safari/Chrome.
+  if(m&&!g.DeckelInstall?.profile()?.embedded)history.replaceState(null,'',location.pathname+location.search);
+  return m?.[1]||'';
+ }
  function read(){try{const s=JSON.parse(localStorage.getItem(STORAGE));return s?.scope==='portal'&&/^[\w-]{43}$/.test(s.token)&&/^[a-f0-9]{32}$/.test(s.alias)&&s.expiresAt>Date.now()?s:null;}catch{return null;}}
  function save(s){for(const id of ['login-password','new-password','repeat-password','confirm-password','change-password'])if(el(id))el(id).value='';if(s){localStorage.setItem(STORAGE,JSON.stringify(s));localStorage.setItem('h2o-portal-identity-mode','1');}else{localStorage.removeItem(STORAGE);g.H2OPortal?.clear();}current=s;record=null;el('list')?.replaceChildren();setMemberName('');}
  async function post(path,data={},token=current?.token||read()?.token){
@@ -18,7 +25,7 @@
   if(!current)return null;
   const expected=current,stillCurrent=()=>current?.token===expected.token&&read()?.token===expected.token;
   try{const value=await post('session',{},expected.token);if(!stillCurrent())return record;if(value.alias!==expected.alias||value.revision!==expected.revision||!/^[a-f0-9]{64}$/.test(value.key))throw Error('Mitgliederzuordnung nicht bestätigt.');record={version:1,alias:value.alias,key:value.key};paint();return record;}
-  catch(e){if(!stillCurrent())return record;if(e.status===401||e.status===403){save(null);if(initialized)g.H2OOnboarding?.init(!!setupCode,true);}paint();throw e;}
+  catch(e){if(!stillCurrent())return record;if(e.status===401||e.status===403){save(null);if(initialized)g.H2OOnboarding?.init(!!setupCode,true,invitationCode);}paint();throw e;}
  }
  function supported(){if(!g.H2OPasskeys?.browserSupportsWebAuthn())throw Error('Bitte in Safari oder Chrome öffnen. Bitte den normalen Browser verwenden.');}
  async function login(code,confirmation){
@@ -39,7 +46,7 @@
  async function register(code){
   supported();const data=code?{code}:{};
   const request=await post('enroll/options',data),response=await g.H2OPasskeys.startRegistration({optionsJSON:request.options});
-  await post('enroll/verify',{...data,id:request.id,response});
+  return post('enroll/verify',{...data,id:request.id,response});
  }
  const el=id=>document.getElementById('identity-'+id);
  function setPortalVisible(visible){const panel=el('panel'),target=el(visible?'security-slot':'entry');if(panel&&target&&panel.parentElement!==target){target.append(panel);el('account').open=!visible||!(current&&record);}const install=document.getElementById('installSection');if(install&&target&&install.parentElement!==target)target.append(install);g.DeckelInstall?.refresh();}
@@ -168,7 +175,7 @@
    frame=requestAnimationFrame(tick);
   }catch{if(!closed){stream?.getTracks().forEach(track=>track.stop());video.srcObject=null;video.hidden=true;status.textContent='Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder die Freigabe manuell eingeben.';cancel.textContent='Zurück zur Eingabe';}}
  }
- function init(){if(!el('login'))return;initialized=true;if(el('scan-release'))el('scan-release').onclick=scanRelease;paint();try{if(sessionStorage.getItem('h2o-account-deleted')==='1'){sessionStorage.removeItem('h2o-account-deleted');el('message').textContent='Dein Portal-Konto wurde gelöscht. Für einen neuen Zugang wende dich an die Verwaltung.';}}catch{}if(setupCode){el('code').value=setupCode;el('code').closest('details').open=true;el('account').open=true;}pendingSetup='';g.H2OOnboarding?.init(!!setupCode);
+ function init(){if(!el('login'))return;initialized=true;if(el('scan-release'))el('scan-release').onclick=scanRelease;paint();try{if(sessionStorage.getItem('h2o-account-deleted')==='1'){sessionStorage.removeItem('h2o-account-deleted');el('message').textContent='Dein Portal-Konto wurde gelöscht. Für einen neuen Zugang wende dich an die Verwaltung.';}}catch{}if(setupCode){el('code').value=setupCode;el('code').closest('details').open=true;el('account').open=true;}pendingSetup='';g.H2OOnboarding?.init(!!setupCode,false,invitationCode);
   el('password-login-form').onsubmit=event=>{event.preventDefault();const name=el('username').value,password=el('login-password').value;el('login-password').value='';void run(async()=>{await loginPassword(name,password);el('message').textContent='';el('account').open=false;g.H2OOnboarding?.signedIn();await g.DeckelReload?.();});};
   el('password-set-form').onsubmit=event=>{event.preventDefault();const username=el('new-username').value,password=el('new-password').value,repeat=el('repeat-password').value,confirmation=el('change-password').value,code=el('code').value.trim();el('new-password').value=el('repeat-password').value=el('change-password').value='';void run(async()=>{if(password!==repeat)throw Error('Die beiden neuen Passwörter stimmen nicht überein.');const wasPassword=current?.method==='password';if(current&&!code)await login(undefined,confirmation);await post('password/set',{username,password,...(code?{code}:{})});el('code').value='';el('password-settings').open=false;if(wasPassword){save(null);await g.DeckelReload?.();}el('message').textContent='Passwort gespeichert. Jetzt mit Benutzername und Passwort anmelden.';g.H2OOnboarding?.accessReady();});};
   el('login').onclick=()=>run(async()=>{await login(g.H2OOnboarding?.loginCode?.()??el('code').value.trim());el('code').value='';el('message').textContent='';el('account').open=false;g.H2OOnboarding?.signedIn();await g.DeckelReload?.();});
@@ -178,9 +185,19 @@
   if(el('delete-account'))el('delete-account').onclick=()=>run(async()=>{if(!confirm('Persönliches Portal-Konto endgültig löschen? Alle Anmeldungen, Push-Verbindungen, Abo-Links und Portal-Rückmeldungen werden entfernt. Mitgliedschaft, Feuerwehrunterlagen und das zentrale Getränkekonto bleiben erhalten.'))return;await login();const result=await post('account/delete',{confirm:true});if(result.deleted!==true)throw Error('Die Kontolöschung wurde nicht bestätigt.');save(null);history.replaceState(null,'',location.pathname);await Promise.allSettled([g.DeckelDevice?.clearLink?.(),g.DeckelDevice?.clear?.()]);try{sessionStorage.setItem('h2o-account-deleted','1');}catch{}location.reload();});
   el('logout').onclick=()=>run(async()=>{if(/H2ONative/.test(navigator.userAgent))await g.H2ONativePush?.disable();await post('logout');save(null);history.replaceState(null,'',location.pathname+location.search);await g.DeckelDevice?.clearLink?.();location.reload();});
  }
- g.H2OIdentity={isBusy:()=>busy,refresh:paint,setMemberName,setPortalVisible,onboarding:()=>!!setupCode&&!read(),usesPortal:()=>true,forget:()=>save(null),prepare,login,loginPassword,session:()=>current||read(),credentials:()=>record,post};
+ async function guidedEnroll(code,password,username){
+  const value=password===undefined?await register(code):await post('password/set',{code,password,username});
+  try{await accept(value);}catch(error){if(!value.token||read()?.token!==value.token)throw error;}
+  invitationCode='';el('message').textContent='';el('account').open=false;
+  g.H2OOnboarding?.signedIn();await g.DeckelReload?.();g.DeckelMobile?.jump('portal-section');
+ }
+ g.H2OIdentity={guidedEnroll,getInvitation:(code,password=false)=>post('enroll/info',{code,password},null),isBusy:()=>busy,refresh:paint,setMemberName,setPortalVisible,onboarding:()=>!!(setupCode||invitationCode)&&!read(),usesPortal:()=>true,forget:()=>save(null),prepare,login,loginPassword,session:()=>current||read(),credentials:()=>record,post};
  function applySetupLink(){if(!pendingSetup||!initialized||busy)return;const next=pendingSetup;pendingSetup='';if(!current&&!read())for(const id of ['username','new-username','login-password','new-password','repeat-password','confirm-password','change-password'])if(el(id))el(id).value='';el('code').value=next;el('message').textContent='';g.H2OOnboarding?.init(true,true);}
- function receiveSetupLink(){const next=takeSetupCode();if(!next)return;setupCode=next;pendingSetup=next;applySetupLink();}
+ function receiveSetupLink(){
+  const invitation=takeInvitationCode();
+  if(invitation){if(invitation===invitationCode)return;invitationCode=invitation;setupCode='';pendingSetup='';if(initialized&&!busy)g.H2OOnboarding?.init(false,true,invitationCode);return;}
+  const next=takeSetupCode();if(!next)return;invitationCode='';setupCode=next;pendingSetup=next;applySetupLink();
+ }
  g.addEventListener('hashchange',receiveSetupLink);
  g.addEventListener('pageshow',receiveSetupLink);
  g.addEventListener('storage',event=>{if(event.key===STORAGE)location.reload();});
