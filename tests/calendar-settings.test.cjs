@@ -8,7 +8,17 @@ function fixture(allowed){
 }
 test('Kalenderverwaltung bleibt ohne Freigabe verborgen und ruft keine privaten Daten ab',async()=>{const f=fixture(false);await f.c.PortalAdmin.loadCalendar();assert.equal(f.get('portal-calendar-administration').hidden,true);assert.equal(f.requests.length,0);});
 test('Kalenderverwaltung öffnet geschützt und entfernt private Inhalte beim Sperren',async()=>{const f=fixture(true);await f.c.PortalAdmin.loadCalendar();assert.equal(f.get('portal-calendar-administration').hidden,false);assert.equal(f.get('portal-admin-review-events').children.length,0);f.c.PortalAdmin.lock();assert.equal(f.get('portal-calendar-administration').hidden,true);assert.equal(f.get('portal-calendar-admin-open').hidden,false);});
-test('Persönlicher Code lädt Mitglieder unabhängig von der Kalenderkonfiguration',async()=>{const f=fixture(true);f.get('settingsCalendarView').hidden=true;await f.c.PortalAdmin.load();assert.equal(f.requests.length,0);assert.match(f.get('portal-admin-status').textContent,/Mitglied auswählen/);});
+test('Mitgliedsauswahl lädt unabhängig vom Kalender und zeigt keine doppelte Anleitung',async()=>{
+ const f=fixture(true);f.get('settingsCalendarView').hidden=true;
+ f.c.oneDriveReadState=async()=>({members:[{id:'beispiel-1',firstName:'Anna',lastName:'Beispiel'}]});
+ await f.c.PortalAdmin.load();
+ assert.equal(f.requests.length,0);
+ const select=f.get('portal-admin-member');
+ assert.equal(select.children.length,2);
+ assert.equal(select.firstChild.textContent,'Mitglied auswählen');
+ assert.equal(select.children[1].value,'beispiel-1');
+ assert.equal(f.get('portal-admin-status').textContent,'');
+});
 
 for(const reason of ['Sperren','Quellenwechsel'])test('Verspäteter Kalenderabruf nach '+reason+' stellt keine privaten Inhalte wieder her',async()=>{
  const f=fixture(true),request=f.c.DrinksPush.request;let release,started;const pending=new Promise(r=>release=r),waiting=new Promise(r=>started=r);
