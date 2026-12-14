@@ -24,8 +24,9 @@ const {chromium}=require('playwright'),root=path.resolve(__dirname,'..');
  const button=page.locator('#portal-admin-invite'),status=page.locator('#portal-admin-qr-status'),result=page.locator('#portal-admin-share-choices');
  await button.click();await page.waitForFunction(()=>window.qaResolve);assert.equal(await button.isDisabled(),true);assert.equal(await result.isVisible(),false);
  await page.evaluate(()=>document.querySelector('#portal-admin-invite').click());assert.equal(await page.evaluate(()=>qaCalls),1);
- await page.evaluate(()=>qaResolve());await page.waitForFunction(()=>!document.querySelector('#portal-admin-invite').disabled);
- assert.equal(await result.isVisible(),true);
+ await page.evaluate(()=>qaResolve());await page.waitForFunction(()=>document.querySelector('#portal-admin-invite').getAttribute('aria-busy')==='false');
+ assert.equal(await button.isDisabled(),true);assert.equal(await result.isVisible(),true);assert.match(await status.textContent(),/Einladungslink erstellt/);
+ await page.evaluate(()=>document.querySelector('#portal-admin-invite').click());assert.equal(await page.evaluate(()=>qaCalls),1);
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('unavailable');}}}));
  await page.locator('#portal-admin-copy').click();
  assert.match(await page.locator('#portal-admin-copy-text').inputValue(),new RegExp('#einladung='+'s'.repeat(43)+'$'));
@@ -33,11 +34,14 @@ const {chromium}=require('playwright'),root=path.resolve(__dirname,'..');
  assert.equal(await page.locator('#portal-admin-qr').count(),0);
  for(const width of [320,390,768,1024,1280])for(const scale of [100,200]){await page.setViewportSize({width,height:1000});await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',scale);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'identity guide overflow '+width+'/'+scale);}
  await page.evaluate(()=>document.documentElement.style.fontSize='');
+ assert.equal(await button.isDisabled(),true);
+ await page.locator('#portal-admin-member').selectOption('qa-2');assert.equal(await result.isVisible(),false);assert.equal(await button.isEnabled(),true);
+ await page.locator('#portal-admin-member').selectOption('qa-1');
  await button.click();await page.waitForFunction(()=>qaCalls===2);await page.evaluate(()=>qaReject());await page.waitForFunction(()=>!document.querySelector('#portal-admin-invite').disabled);assert.match(await status.textContent(),/keine Verbindung/);assert.equal(await result.isVisible(),false);assert.equal(await page.locator('#portal-admin-qr').isVisible(),false);
  await button.click();await page.waitForFunction(()=>qaCalls===3);await page.locator('#portal-admin-member').selectOption('qa-2');await page.evaluate(()=>qaResolve());await page.waitForFunction(()=>!document.querySelector('#portal-admin-invite').disabled);assert.equal(await result.isVisible(),false);assert.equal(await page.locator('#portal-admin-copy-text').inputValue(),'');
  // Expiry clears all visible material; the Worker independently enforces one use and TTL.
  await page.clock.install();await button.click();await page.waitForFunction(()=>qaCalls===4);await page.evaluate(()=>qaResolve());await result.waitFor({state:'visible'});
- await page.clock.fastForward(300001);assert.equal(await result.isVisible(),false);assert.equal(await page.locator('#portal-admin-copy-text').inputValue(),'');assert.match(await status.textContent(),/abgelaufen/);
+ await page.clock.fastForward(300001);assert.equal(await result.isVisible(),false);assert.equal(await page.locator('#portal-admin-copy-text').inputValue(),'');assert.match(await status.textContent(),/abgelaufen/);assert.equal(await button.isEnabled(),true);
  // Malformed responses never expose a code or QR.
  await page.evaluate(()=>{DrinksPush.request=async(c,p)=>p.endsWith('/identity-ticket')?{code:'invalid',expiresAt:Date.now()+300000}:({evidenceVersion:1,replyFunctionsVersion:1});});
  await button.click();await page.waitForFunction(()=>!document.querySelector('#portal-admin-invite').disabled);assert.match(await status.textContent(),/gültige Freigabe/);assert.equal(await result.isVisible(),false);assert.equal(await page.locator('#portal-admin-qr').isVisible(),false);
