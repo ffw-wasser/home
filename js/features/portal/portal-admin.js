@@ -187,7 +187,7 @@
   }finally{rosterBusy=false;renderSyncStatus();const again=rosterResyncRequested;rosterResyncRequested=false;if(again)storageChanged();}
  }
  async function run(fn,feedback=null){
-  if(busy)return;busy=true;const version=generation,buttons=[...document.querySelectorAll('#portal-admin-show-qr,#portal-admin-invite,#portal-admin-restore,#portal-admin-identity-recover,#portal-calendar-administration button,#portal-calendar-administration select,#portal-calendar-administration input,#portal-calendar-administration textarea')].map(button=>[button,button.disabled]);
+  if(busy)return;busy=true;const version=generation,buttons=[...document.querySelectorAll('#portal-admin-invite,#portal-admin-restore,#portal-admin-identity-recover,#portal-calendar-administration button,#portal-calendar-administration select,#portal-calendar-administration input,#portal-calendar-administration textarea')].map(button=>[button,button.disabled]);
   for(const [button] of buttons)button.disabled=true;
   try{admin();if(feedback)feedback.textContent='Wird gespeichert …';await fn();}
   catch(e){if(version===generation){const inline=feedback&&feedback.isConnected!==false;$('status').textContent=inline?'':e.message;if(inline)feedback.textContent=e.message;const review=$('review-status');if(!inline&&review&&!document.getElementById(CALENDAR).hidden){review.textContent=e.message;$('review-load').hidden=false;}}}
@@ -497,55 +497,54 @@ continue;}
   }catch(e){if(version===calendarGeneration){if(reviewSnapshot)reviewSnapshot.stale=true;$('review-status').textContent='Termine konnten nicht aktualisiert werden. '+e.message;$('review-auto').disabled=true;$('review-load').hidden=false;}}finally{if(version===calendarGeneration){reviewLoading=false;reviewControls();}}
  }
  let invitationTimer=null,shareMessage='',shareExpiry=0;
- function drawPersonalQR(value){
-  const qr=g.qrcode(0,'M');qr.addData(value);qr.make();
-  const canvas=$('qr'),count=qr.getModuleCount(),unit=5,quiet=4;
-  canvas.width=canvas.height=(count+quiet*2)*unit;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
-  for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))ctx.fillRect((col+quiet)*unit,(row+quiet)*unit,unit,unit);
-  canvas.hidden=false;
- }
- async function identityTicket(reset=false,invitation=null){return run(async()=>{
-  admin();const id=$('member').value,version=generation;
-  if(!id)throw Error('Bitte zuerst ein Mitglied auswählen.');
-  const name=$('member').selectedOptions[0].textContent;
-  if(!confirm((reset?'Alle Passkeys, Passwortzugänge und Sitzungen von '+name+' jetzt sperren und Zugang neu freigeben?':invitation==='restore'?'Zusätzlichen Zugang für '+name+' freigeben? Bestehende Anmeldungen bleiben aktiv.':'Zugangseinrichtung für '+name+' freigeben?')+' Nur fortfahren, wenn du die Identität persönlich geprüft hast.')){$('qr-status').textContent='';return;}
-  clearInvitation();invitationLoading(true);$('qr-status').textContent='Persönlicher Zugang wird vorbereitet …';
-  // A guided invitation uses the already synced roster; never reconcile or revoke members here.
-  if(!invitation)await syncRoster();admin();if(version!==generation)return;
-  const record=await g.DrinksMobile.preparePortalAccess(id,()=>version===generation,reset);admin();
-  if(version!==generation)return;admin();
-  const result=await request('identity-ticket',{alias:record.alias,revision:record.revision,reset,...(invitation?{invitation}:{})});
-  if(version!==generation)return;admin();
-  if(!/^[\w-]{43}$/.test(result.code||'')||!Number.isFinite(result.expiresAt)||result.expiresAt<=Date.now()||result.expiresAt>Date.now()+(24*60+1)*60000)throw Error('Keine gültige Freigabe erhalten. Bitte erneut versuchen.');
-  const url=new URL('deckel.html',location.href);url.search='';url.hash=(invitation?'einladung=':'setup=')+result.code;
-  if(invitation){
-   shareMessage=(invitation==='restore'?'Hier ist dein persönlicher Link, um deinen Zugang zum H₂O Portal wiederherzustellen.':'Hier ist dein persönlicher Link fürs H₂O Portal. Tippe auf den Link und dann auf „Zugang einrichten“.')+' Nur für dich, einmalig 24 Stunden gültig.\n'+url.href;
+ const accessActions=()=>[$('invite'),$('restore'),$('identity-recover')];
+ function updateAccessActions(){for(const button of accessActions())button.disabled=busy||!$('member').value;$('emergency').hidden=!$('member').value;}
+ async function identityTicket(kind){
+  const reset=kind==='reset',button=$(reset?'identity-recover':kind==='restore'?'restore':'invite');
+  if(busy||button.disabled)return;
+  button.setAttribute('aria-busy','true');
+  try{await run(async()=>{
+   admin();const id=$('member').value,version=generation;
+   if(!id)return;
+   const name=$('member').selectedOptions[0].textContent;
+   const prompt=reset?'Zugang von '+name+' wirklich sperren? Passkeys, Passwort, Anmeldungen und das Kalenderabo werden ungültig.':
+    (kind==='restore'?'Neuen Anmeldelink für ':'Einladung für ')+name+' erstellen? '+(kind==='restore'?'Bestehende Anmeldungen bleiben aktiv. ':'')+'Identität vorher prüfen.';
+   if(!confirm(prompt)){$('qr-status').textContent='';return;}
+   clearInvitation();$('qr-status').textContent='Link wird vorbereitet …';
+   if(reset)await syncRoster();admin();if(version!==generation)return;
+   const record=await g.DrinksMobile.preparePortalAccess(id,()=>version===generation,reset);admin();
+   if(version!==generation)return;
+   const result=await request('identity-ticket',{alias:record.alias,revision:record.revision,reset,...(reset?{}:{invitation:kind})});
+   if(version!==generation)return;admin();
+   if(!/^[\w-]{43}$/.test(result.code||'')||!Number.isFinite(result.expiresAt)||result.expiresAt<=Date.now()||result.expiresAt>Date.now()+(24*60+1)*60000)throw Error('Keine gültige Freigabe erhalten. Bitte erneut versuchen.');
+   const url=new URL('deckel.html',location.href);url.search='';url.hash=(reset?'setup=':'einladung=')+result.code;
+   shareMessage=(kind==='start'?'Hier ist dein persönlicher Link fürs H₂O Portal. Tippe auf den Link und dann auf „Zugang einrichten“.':'Hier ist dein persönlicher Link, um deinen Zugang zum H₂O Portal wiederherzustellen.')+' Einmalig 24 Stunden gültig.\n'+url.href;
    shareExpiry=result.expiresAt;$('share-choices').hidden=false;$('share').hidden=typeof navigator.share!=='function';
-   $('qr-status').textContent='Für '+name+' vorbereitet. Nur im Einzelchat verschicken.';
-   invitationTimer=setTimeout(()=>{clearInvitation();$('qr-status').textContent='Einladung abgelaufen. Bitte eine neue Einladung erstellen.';},Math.max(0,result.expiresAt-Date.now()));
-   $('share').hidden?$('copy').focus():$('share').focus();return;
-  }
-  drawPersonalQR(url.href);
-  $('qr-status').textContent='';
-  $('identity-code').value=result.code;$('identity-result').hidden=false;
-  $('link').href=url.href;$('link').hidden=false;
-  $('install-guide').hidden=false;
-  $('identity-status').textContent='Nur für '+name+'. In H₂O neben der Freigabeeingabe „QR-Code scannen“ wählen und diesen persönlichen QR scannen. Einmalig 24 Stunden gültig; nur diesem Mitglied zeigen. '+(reset?'Bisherige Passkeys, Passwortzugänge und Sitzungen sind gesperrt.':'Danach Passkey oder Benutzername und Passwort einrichten.');
-  invitationTimer=setTimeout(()=>{if($('identity-code').value===result.code){clearInvitation();$('qr-status').textContent='Freigabe abgelaufen. Bitte eine neue Freigabe erstellen.';}},Math.max(0,result.expiresAt-Date.now()));
- },$('qr-status')).finally(()=>invitationLoading(false));}
- function invitationLoading(active){const button=$('show-qr');button.disabled=active||busy;button.classList.toggle('is-loading',active);button.setAttribute('aria-busy',String(active));button.textContent=active?'Portal-Code wird vorbereitet …':'Zugangseinrichtung freigeben';}
+   $('qr-status').textContent=(reset?'Alter Zugang gesperrt. ':'')+'Nur im Einzelchat mit '+name+' teilen.';
+   invitationTimer=setTimeout(()=>{clearInvitation();$('qr-status').textContent='Link abgelaufen. Bitte einen neuen erstellen.';},Math.max(0,result.expiresAt-Date.now()));
+   ($('share').hidden?$('copy'):$('share')).focus();
+  },$('qr-status'));}finally{button.setAttribute('aria-busy','false');updateAccessActions();}
+ }
  async function shareInvitation(copy){
   const version=generation,message=shareMessage;
+  try{admin();}catch{clearInvitation();return;}
   try{
-   admin();if(!message||Date.now()>=shareExpiry)throw Error('Einladung abgelaufen. Bitte eine neue Einladung erstellen.');
+   if(!message||Date.now()>=shareExpiry){clearInvitation();return;}
    if(copy)await navigator.clipboard.writeText(message);
    else await navigator.share({text:message});
-   if(version===generation)$('qr-status').textContent=copy?'Nachricht kopiert. In den WhatsApp-Einzelchat einfügen.':'Bitte in WhatsApp den Einzelchat mit dem ausgewählten Mitglied wählen.';
-  }catch(error){if(version===generation&&error.name!=='AbortError')$('qr-status').textContent=copy?'Kopieren nicht möglich. Bitte die Teilen-Funktion oder den persönlichen QR-Code nutzen.':'Teilen nicht möglich. Bitte „Nachricht kopieren“ wählen.';}
+   if(version===generation&&message===shareMessage)$('qr-status').textContent=copy?'Nachricht kopiert. In den WhatsApp-Einzelchat einfügen.':'Nur im Einzelchat mit dem ausgewählten Mitglied teilen.';
+  }catch(error){
+   if(version!==generation||message!==shareMessage||error.name==='AbortError'||!adminUnlocked||Date.now()>=shareExpiry)return;
+   if(copy){$('copy-text').value=message;$('copy-manual').hidden=false;$('copy-text').focus();$('copy-text').select();$('qr-status').textContent='Die Nachricht kann unten manuell kopiert werden.';}
+   else $('qr-status').textContent='Teilen nicht möglich. Bitte „Nachricht kopieren“ wählen.';
+  }
  }
- function clearInvitation(){shareMessage='';shareExpiry=0;$('share-choices').hidden=true;if(invitationTimer!==null){clearTimeout(invitationTimer);invitationTimer=null;}if($('identity-code')){$('identity-code').value='';$('identity-result').hidden=true;$('identity-status').textContent='';}invitationLoading(false);$('qr-status').textContent='';$('install-guide').hidden=true;const canvas=$('qr');canvas.hidden=true;canvas.width=canvas.height=0;$('link').hidden=true;$('link').removeAttribute('href');}
- async function load(){return run(async()=>{const version=generation;clearInstallation();clearInvitation();const state=await g.oneDriveReadState();if(version!==generation)return;admin();$('member').replaceChildren(node('option','Bitte Mitglied auswählen'));$('member').firstChild.value='';for(const member of state.members){const opt=node('option',[member.lastName,member.firstName].filter(Boolean).join(' '));opt.value=String(member.id);$('member').append(opt);}if($('installation'))$('installation').hidden=false;$('status').textContent='Mitglied auswählen und Einladung vorbereiten.';void g.PortalSubscriptionAdmin?.load();});}
+ function clearInvitation(){
+  shareMessage='';shareExpiry=0;$('share-choices').hidden=true;$('copy-manual').hidden=true;$('copy-text').value='';
+  if(invitationTimer!==null){clearTimeout(invitationTimer);invitationTimer=null;}
+  $('qr-status').textContent='';
+ }
+ async function load(){return run(async()=>{const version=generation;clearInstallation();clearInvitation();$('emergency').open=false;const state=await g.oneDriveReadState();if(version!==generation)return;admin();$('member').replaceChildren(node('option','Mitglied auswählen'));$('member').firstChild.value='';for(const member of state.members){const opt=node('option',[member.lastName,member.firstName].filter(Boolean).join(' '));opt.value=String(member.id);$('member').append(opt);}if($('installation'))$('installation').hidden=false;$('status').textContent='';void g.PortalSubscriptionAdmin?.load();}).finally(updateAccessActions);}
  let reminderVersion=null,reminderDirty=false;
  const reminderText=value=>(value.daysBefore===0?'Am Tag der Probe':value.daysBefore===1?'1 Tag vorher':value.daysBefore+' Tage vorher')+' um '+value.time+' Uhr.';
  async function loadReminderPolicy(){
@@ -614,10 +613,9 @@ continue;}
    $('status').textContent=config.configured?'':'Bitte im Bereich Verbindung den privaten Google-Kalender einrichten.';
   });
  }
- function createInvitation(){return identityTicket(false);}
  function clearInstallation(){
   const panel=$('installation'),code=$('installation-code'),image=$('installation-qr'),field=$('installation-url'),feedback=$('installation-feedback');
-  if(panel)panel.hidden=true;
+  if(panel){panel.hidden=true;panel.open=false;}
   if(code)code.hidden=true;
   if(image)image.removeAttribute('src');
   if(field)field.value='';
@@ -644,7 +642,7 @@ continue;}
    feedback.textContent='Automatisches Kopieren nicht möglich. Den markierten Link bitte manuell kopieren.';
   }
  }
- function lock(){reminderVersion=null;reminderDirty=false;document.getElementById('portal-reminder-save').disabled=true;clearInstallation();g.PortalSubscriptionAdmin?.clear();g.CalendarPrivateSourceAdmin?.clear();g.CalendarGroupAccessAdmin?.clear();g.GoogleCalendarAdmin?.clear();g.CalendarDisplayAdmin?.clear();if(expiryTimer&&typeof clearTimeout==='function')clearTimeout(expiryTimer);expiryTimer=null;expandedGroups.clear();reviewEditors.clear();reviewSelection.clear();selectingEvents=false;groupEditing=null;groupSnapshot=null;groupDraft=null;groupsDirty=false;document.getElementById('calendar-help-groups')?.replaceChildren();document.getElementById('portal-keyword-groups')?.replaceChildren();document.getElementById('portal-calendar-administration').hidden=true;document.getElementById('portal-calendar-admin-open').hidden=false;document.getElementById('portal-calendar-admin-status').textContent='';const connectionStatus=document.getElementById('portal-calendar-connection-status');if(connectionStatus)connectionStatus.textContent='';generation++;calendarGeneration++;calendarInitialized=false;reviewLoading=false;reviewLastLoad=0;reviewSnapshot=null;$('review-load').hidden=true;reviewEdited.clear();reviewOpen.clear();reviewPinned.clear();reviewQuery='';reviewFilter='all';reviewShowSaved=true;if($('review-search'))$('review-search').value='';$('review-auto').disabled=true;$('review-events').replaceChildren();$('review-status').textContent='';clearInvitation();$('member').replaceChildren();document.getElementById('portal-admin-status').textContent='';}
+ function lock(){reminderVersion=null;reminderDirty=false;document.getElementById('portal-reminder-save').disabled=true;clearInstallation();g.PortalSubscriptionAdmin?.clear();g.CalendarPrivateSourceAdmin?.clear();g.CalendarGroupAccessAdmin?.clear();g.GoogleCalendarAdmin?.clear();g.CalendarDisplayAdmin?.clear();if(expiryTimer&&typeof clearTimeout==='function')clearTimeout(expiryTimer);expiryTimer=null;expandedGroups.clear();reviewEditors.clear();reviewSelection.clear();selectingEvents=false;groupEditing=null;groupSnapshot=null;groupDraft=null;groupsDirty=false;document.getElementById('calendar-help-groups')?.replaceChildren();document.getElementById('portal-keyword-groups')?.replaceChildren();document.getElementById('portal-calendar-administration').hidden=true;document.getElementById('portal-calendar-admin-open').hidden=false;document.getElementById('portal-calendar-admin-status').textContent='';const connectionStatus=document.getElementById('portal-calendar-connection-status');if(connectionStatus)connectionStatus.textContent='';generation++;calendarGeneration++;calendarInitialized=false;reviewLoading=false;reviewLastLoad=0;reviewSnapshot=null;$('review-load').hidden=true;reviewEdited.clear();reviewOpen.clear();reviewPinned.clear();reviewQuery='';reviewFilter='all';reviewShowSaved=true;if($('review-search'))$('review-search').value='';$('review-auto').disabled=true;$('review-events').replaceChildren();$('review-status').textContent='';clearInvitation();$('emergency').open=false;$('member').replaceChildren();updateAccessActions();document.getElementById('portal-admin-status').textContent='';}
  function chosen(){const linked=safeStorage.getItem('h2o_calendar_session');if(linked)try{const v=JSON.parse(linked);if(v.session===currentSessionId&&v.session)return v.event;}catch{}return selected;}
  async function replies(){const id=chosen();if(!id){replyData=null;paintReplies();return;}if(replyData?.event?.id!==id){replyData=null;paintReplies();}const result=await request('replies',{eventId:id});if(chosen()!==id)return;replyData=result;autoStageCalendarReplies();g.renderMembers?.();paintReplies();}
  let autoStagedSession="";
@@ -812,13 +810,13 @@ continue;}
 
  function init(){
   try{localStorage.removeItem('h2o_calendar_public_origin');}catch{}
-  if($('installation-show'))$('installation-show').onclick=()=>run(async()=>showInstallation());
+  if($('installation'))$('installation').ontoggle=()=>{if($('installation').open&&$('installation-code').hidden){try{showInstallation();}catch{$('installation').open=false;}}};
   if($('installation-copy'))$('installation-copy').onclick=()=>run(copyInstallation);
   if(editEvent){const back=node('a','Zurück zum Google Kalender');back.href='https://calendar.google.com/calendar/u/0/r';back.rel='noreferrer';document.getElementById(CALENDAR).prepend(back);g.addEventListener('load',()=>showView(CALENDAR),{once:true});}
 
-  $('identity-recover').onclick=()=>identityTicket(true);$('invite').onclick=()=>identityTicket(false,'start');$('restore').onclick=()=>identityTicket(false,'restore');$('share').onclick=()=>shareInvitation(false);$('copy').onclick=()=>shareInvitation(true);
+  $('identity-recover').onclick=()=>identityTicket('reset');$('invite').onclick=()=>identityTicket('start');$('restore').onclick=()=>identityTicket('restore');$('share').onclick=()=>shareInvitation(false);$('copy').onclick=()=>shareInvitation(true);
   document.getElementById('portal-reminder-form').onsubmit=saveReminderPolicy;document.getElementById('portal-reminder-form').oninput=()=>{reminderDirty=true;};
-  document.getElementById('portal-calendar-back').onclick=()=>showView('settingsView');document.getElementById('portal-calendar-admin-open').onclick=()=>{if(requireAdmin(CALENDAR))loadCalendar();};$('back').onclick=()=>{lock();showView('settingsView');};$('member').onchange=()=>{generation++;clearInvitation();$('status').textContent='';};$('show-qr').onclick=createInvitation;$('review-load').onclick=()=>{if(!cancelChanges())return;return calendarInitialized?reviewCalendar():loadCalendar();};$('review-auto').onclick=acceptAutomatic;$('review-toggle').onclick=()=>{if(!cancelChanges())return;reviewShowSaved=false;reviewPinned.clear();reviewControls();};$('review-all').onclick=()=>{if(!cancelChanges())return;reviewShowSaved=true;reviewPinned.clear();reviewControls();};$('review-select').onclick=()=>{if(!cancelChanges())return;selectingEvents=!selectingEvents;reviewSelection.clear();reviewControls();};$('review-filter').onchange=()=>{if(!cancelChanges()){$('review-filter').value=reviewFilter;return;}reviewFilter=$('review-filter').value;reviewPinned.clear();reviewControls();};$('review-search').oninput=()=>{reviewQuery=String($('review-search').value||'').trim().toLocaleLowerCase('de');reviewPinned.clear();reviewControls();};
+  document.getElementById('portal-calendar-back').onclick=()=>showView('settingsView');document.getElementById('portal-calendar-admin-open').onclick=()=>{if(requireAdmin(CALENDAR))loadCalendar();};$('back').onclick=()=>{lock();showView('settingsView');};$('member').onchange=()=>{generation++;clearInvitation();$('emergency').open=false;updateAccessActions();$('status').textContent='';};$('review-load').onclick=()=>{if(!cancelChanges())return;return calendarInitialized?reviewCalendar():loadCalendar();};$('review-auto').onclick=acceptAutomatic;$('review-toggle').onclick=()=>{if(!cancelChanges())return;reviewShowSaved=false;reviewPinned.clear();reviewControls();};$('review-all').onclick=()=>{if(!cancelChanges())return;reviewShowSaved=true;reviewPinned.clear();reviewControls();};$('review-select').onclick=()=>{if(!cancelChanges())return;selectingEvents=!selectingEvents;reviewSelection.clear();reviewControls();};$('review-filter').onchange=()=>{if(!cancelChanges()){$('review-filter').value=reviewFilter;return;}reviewFilter=$('review-filter').value;reviewPinned.clear();reviewControls();};$('review-search').oninput=()=>{reviewQuery=String($('review-search').value||'').trim().toLocaleLowerCase('de');reviewPinned.clear();reviewControls();};
   for(const key of ['events','groups','connection'])document.getElementById('portal-calendar-nav-'+key).onclick=()=>showCalendarSection(key);
   g.addEventListener('beforeunload',event=>{if(groupsDirty||reviewEdited.size){event.preventDefault();event.returnValue='';}});
   const observer=new MutationObserver(()=>{if(document.getElementById(VIEW).hidden&&document.getElementById(CALENDAR).hidden)lock();});for(const id of [VIEW,CALENDAR])observer.observe(document.getElementById(id),{attributes:true,attributeFilter:['hidden']});

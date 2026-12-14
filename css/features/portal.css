@@ -1,5 +1,5 @@
 /* Portal styles shared by the personal phone view and the administration. */
-.portal-section{margin:28px 0;padding:20px 0;border-top:2px solid #c4d0df}.portal-section h2{font-size:1.5625rem;margin:0 0 10px}.portal-event{background:#fafbfd;border:1px solid #d7dfe8;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 4px 16px #10223c08}.portal-event h3{margin:0 0 12px;font-size:1.5rem;font-weight:850;line-height:1.25}.portal-event p{overflow-wrap:anywhere}.portal-answer{display:block;margin:16px 0 12px;font-size:1rem;line-height:1.5}.portal-answer-yes{color:#276543}.portal-answer-excused{color:#665006}.portal-answer-open{color:#9c2835}.portal-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 0}.portal-choices button{width:100%;min-width:0;min-height:64px;padding:12px 8px;border:2px solid transparent;border-radius:14px;font-size:1.0625rem;font-weight:850;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;box-shadow:none}.portal-choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffffff66}.portal-event details{border-top:1px solid #d7dfe8;margin-top:16px}.portal-event h4{font-size:var(--portal-support-size,0.9375rem);margin:16px 0 5px}.portal-notifications{margin-top:22px;border-top:1px solid #c4d0df}.portal-notifications button{margin:5px 0}.portal-admin-qr{display:block;width:min(100%,360px);height:auto;margin:20px auto;image-rendering:pixelated}.portal-admin-qr[hidden]{display:none}.portal-calendar-picker{padding:16px 0;margin-bottom:18px;border-bottom:1px solid #d7dfe8}.portal-calendar-picker button{margin-top:12px}.portal-attendance-replies{grid-column:1/-1}.portal-attendance-replies details{padding:10px 0;border-bottom:1px solid #ddd}.portal-attendance-replies summary{cursor:pointer;font-weight:700}.portal-attendance-replies p{line-height:1.6}.portal-attendance-replies button{margin:10px 10px 0 0}#settingsPortalView .panel,#settingsCalendarView .panel{margin-bottom:20px}#settingsPortalView label,#settingsCalendarView label{display:block;margin:16px 0 8px}#settingsPortalView input[type=checkbox],#settingsCalendarView input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;position:static;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;margin:0 10px 0 0;opacity:1;visibility:visible;vertical-align:middle;accent-color:#176b36}#settingsPortalView .primary-button,#settingsCalendarView .primary-button{margin-top:14px}/* Five equal-width phone menu tiles; long German labels wrap inside their own tiles. */
+.portal-section{margin:28px 0;padding:20px 0;border-top:2px solid #c4d0df}.portal-section h2{font-size:1.5625rem;margin:0 0 10px}.portal-event{background:#fafbfd;border:1px solid #d7dfe8;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 4px 16px #10223c08}.portal-event h3{margin:0 0 12px;font-size:1.5rem;font-weight:850;line-height:1.25}.portal-event p{overflow-wrap:anywhere}.portal-answer{display:block;margin:16px 0 12px;font-size:1rem;line-height:1.5}.portal-answer-yes{color:#276543}.portal-answer-excused{color:#665006}.portal-answer-open{color:#9c2835}.portal-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 0}.portal-choices button{width:100%;min-width:0;min-height:64px;padding:12px 8px;border:2px solid transparent;border-radius:14px;font-size:1.0625rem;font-weight:850;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;box-shadow:none}.portal-choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffffff66}.portal-event details{border-top:1px solid #d7dfe8;margin-top:16px}.portal-event h4{font-size:var(--portal-support-size,0.9375rem);margin:16px 0 5px}.portal-notifications{margin-top:22px;border-top:1px solid #c4d0df}.portal-notifications button{margin:5px 0}.portal-calendar-picker{padding:16px 0;margin-bottom:18px;border-bottom:1px solid #d7dfe8}.portal-calendar-picker button{margin-top:12px}.portal-attendance-replies{grid-column:1/-1}.portal-attendance-replies details{padding:10px 0;border-bottom:1px solid #ddd}.portal-attendance-replies summary{cursor:pointer;font-weight:700}.portal-attendance-replies p{line-height:1.6}.portal-attendance-replies button{margin:10px 10px 0 0}#settingsPortalView .panel,#settingsCalendarView .panel{margin-bottom:20px}#settingsPortalView label,#settingsCalendarView label{display:block;margin:16px 0 8px}#settingsPortalView input[type=checkbox],#settingsCalendarView input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;position:static;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;margin:0 10px 0 0;opacity:1;visibility:visible;vertical-align:middle;accent-color:#176b36}#settingsPortalView .primary-button,#settingsCalendarView .primary-button{margin-top:14px}/* Five equal-width phone menu tiles; long German labels wrap inside their own tiles. */
 /* The menu can take a second row as the system font grows. */
 .deckel-nav {
   display: grid;
@@ -132,15 +132,10 @@
 [data-portal-tile="portal-evidence"]>.portal-evidence-count[hidden]{display:none!important}
 
 /* Personal QR preparation and installation help. */
-.portal-qr-status{line-height:1.5;overflow-wrap:anywhere;margin:12px 0}
-.portal-qr-status:empty{display:none}
-#portal-admin-show-qr.is-loading{opacity:1;cursor:wait}
-#portal-admin-show-qr.is-loading::before{content:"";display:inline-block;width:1em;height:1em;margin-right:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;animation:portal-qr-spin .8s linear infinite}
-@keyframes portal-qr-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#portal-admin-show-qr.is-loading::before{animation:none}}
-.portal-install-guide{margin-top:24px;border-top:1px solid #c4d0df;padding-top:16px;line-height:1.6}
-.portal-install-guide[hidden]{display:none}
-.portal-install-guide h4{font-size:1.25rem;margin:0 0 12px}
+.portal-admin-actions button[aria-busy=true]{opacity:1;cursor:wait}
+.portal-admin-actions button[aria-busy=true]::before{content:"";display:inline-block;width:1em;height:1em;margin-right:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;animation:portal-access-spin .8s linear infinite}
+@keyframes portal-access-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.portal-admin-actions button[aria-busy=true]::before{animation:none}}
 .portal-install-platform{margin:16px 0;padding:12px;border:1px solid #c4d0df;border-radius:14px;background:#f7faff;min-width:0}
 .portal-install-platform summary{font-size:1.125rem;font-weight:750;cursor:pointer;padding:8px 0;min-height:44px;box-sizing:border-box}
 .portal-install-image{display:block;margin:12px auto;max-width:900px}
@@ -1883,3 +1878,13 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 @media (min-width: 650px) {
   .portal-installation-layout { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); }
 }
+
+/* Everyday portal access actions come first; optional details stay collapsed. */
+#settingsPortalView .portal-admin-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem;margin-top:.75rem}
+#settingsPortalView .portal-admin-actions button{margin:0;min-block-size:3rem;white-space:normal;overflow-wrap:anywhere}
+#settingsPortalView .portal-admin-notice{margin:.75rem 0 0;overflow-wrap:anywhere}
+#settingsPortalView .portal-admin-notice:empty,#portal-admin-status:empty{display:none}
+#settingsPortalView .portal-admin-help{margin-top:1rem}
+#settingsPortalView .portal-admin-help summary{cursor:pointer;font-weight:650}
+#settingsPortalView #portal-admin-copy-manual[hidden]{display:none}
+#settingsPortalView #portal-admin-copy-text{resize:vertical;overflow-wrap:anywhere}
