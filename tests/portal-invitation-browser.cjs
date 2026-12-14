@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {chromium}=require('playwright'),{fixture}=require('./helpers/portal-fixture.cjs');
 const root=path.resolve(__dirname,'..');
 (async()=>{
- const f=await fixture();f.env.ADMIN_TOKEN='b'.repeat(64);
+ const f=await fixture({authenticated:false});f.env.ADMIN_TOKEN='b'.repeat(64);
  const source='a1b2c3d4e5f60718:root';f.sql.prepare('UPDATE ledger_meta SET source=?').run(source);
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
@@ -40,6 +40,18 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await page.evaluate(()=>DrinksStore.sourceKey()),source,'uppercase Microsoft drive ID uses the original lowercase service source');
   await page.evaluate(()=>showView('settingsPortalView'));
   await page.locator('#portal-admin-member option').nth(2).waitFor({state:'attached'});
+  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async({text})=>{window.qaShared=text;}});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.qaCopied=text;}}});});
+  await page.locator('#portal-admin-member').selectOption(f.people[0].memberId);
+  page.once('dialog',d=>d.accept());await page.locator('#portal-admin-invite').click();
+  await page.locator('#portal-admin-share').click();
+  const shared=await page.evaluate(()=>qaShared);assert.match(shared,/#einladung=[\w-]{43}$/);
+  assert.doesNotMatch(shared,/Testperson|github_pat_|[?#&]k=/);
+  await page.locator('#portal-admin-copy').click();assert.equal(await page.evaluate(()=>qaCopied),shared);
+  assert.equal(await page.locator('#portal-admin-qr').isVisible(),false);
+  page.once('dialog',d=>d.accept());await page.locator('#portal-admin-restore').click();
+  await page.locator('#portal-admin-share').click();
+  assert.match(await page.evaluate(()=>qaShared),/wiederherzustellen/);
+  await page.locator('#portal-admin-show-qr').evaluate(e=>e.closest('details').open=true);
   async function invite(id){
    await page.locator('#portal-admin-member').selectOption(id);page.once('dialog',d=>d.accept());await page.locator('#portal-admin-show-qr').click();
    await page.locator('#portal-admin-link').waitFor({state:'visible'}).catch(async e=>{console.error(await page.locator('#portal-admin-qr-status').innerText(),await page.locator('#portal-admin-status').innerText(),errors);throw e;});
@@ -57,4 +69,4 @@ const root=path.resolve(__dirname,'..');
   await page.locator('#portal-admin-qr-status').filter({hasText:'Synthetischer Dienstfehler'}).waitFor();assert.equal(await page.locator('#portal-admin-qr').isVisible(),false);assert.equal(await page.locator('#portal-admin-show-qr').isEnabled(),true);assert.equal(await page.locator('#portal-admin-show-qr').getAttribute('aria-busy'),'false');
   assert.deepEqual(errors,[]);console.log('PASS existing/new member invitation without legacy config, real Store/connection and uppercase Graph ID, calendar, real Worker ticket, personal one-use QR and link, visible errors, member switch and 320–1024 px');
  }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+})().then(()=>require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'portal-guided-invitation-browser.cjs')],{stdio:'inherit'})).catch(e=>{console.error(e);process.exitCode=1;});

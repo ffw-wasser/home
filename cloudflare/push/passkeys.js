@@ -76,11 +76,37 @@
   fail('Bitte mit Passkey oder Passwort anmelden.',401);
  }
  async function migrated(env,record){return !!await env.DB.prepare('SELECT member FROM portal_identity_members WHERE member=?').bind(record.memberId).first();}
+ const initialGuard="NOT EXISTS(SELECT 1 FROM portal_identity_members WHERE member=?) AND NOT EXISTS(SELECT 1 FROM portal_passwords WHERE alias=?) AND NOT EXISTS(SELECT 1 FROM portal_identity_grants WHERE alias=?)";
+ function initialArgs(record){return [record.memberId,record.alias,record.alias];}
+ async function hasAccess(env,record){return !(await env.DB.prepare('SELECT 1 AS fresh WHERE '+initialGuard).bind(...initialArgs(record)).first());}
  async function ticket(env,code){
   if(typeof code!=='string'||!/^[\w-]{43}$/.test(code))fail('Einmalige Freigabe der Verwaltung erforderlich.',403);
-  const row=await env.DB.prepare('SELECT * FROM portal_identity_tickets WHERE id=? AND expires_at>?').bind(await hash('portal-ticket:'+code),Date.now()).first();
+  const digest=await hash('portal-ticket:'+code);
+  const row=await env.DB.prepare('SELECT * FROM portal_identity_tickets WHERE id IN (?,?,?) AND expires_at>?').bind(digest,'start:'+digest,'restore:'+digest,Date.now()).first();
   if(!row||row.generation!==await generation(env,row.alias))fail('Freigabe abgelaufen oder bereits verwendet.',403);
-  return {...row,record:await owner(env,row.alias,row.revision)};
+  const kind=row.id.startsWith('start:')?'start':row.id.startsWith('restore:')?'restore':null,record=await owner(env,row.alias,row.revision);
+  if(kind==='start'&&await hasAccess(env,record))fail('Dein Zugang ist schon eingerichtet. Bitte melde dich an oder wende dich an die Verwaltung.',409);
+  return {...row,kind,record};
+ }
+ async function invitationInfo(env,data){
+  const approval=await ticket(env,data.code);
+  if(!approval.kind)fail('Bitte den persönlichen Einladungslink verwenden.',403);
+  const roster=await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first();
+  const person=roster&& (await g.CentralLedger.open(env,roster.payload,'portal-roster')).members.find(p=>p.id===approval.record.memberId);
+  if(!person)fail('Mitglied nicht gefunden. Bitte die Verwaltung ansprechen.',403);
+  const firstName=person.firstName?.trim()||'';
+  const fullName=person.name?.trim()||'', lastName=firstName&&fullName.endsWith(' '+firstName)?fullName.slice(0,-firstName.length-1):fullName===firstName?'':fullName;
+  return {kind:approval.kind,firstName,...(data.password===true&&approval.kind==='start'?{username:(await invitationUsername(env,firstName,lastName)).name}:{})};
+ }
+ async function invitationUsername(env,first,last){
+  const slug=v=>String(v||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFKD').replace(/[^a-z0-9 .-]/g,'').trim().replace(/[ .-]+/g,'.');
+  const raw=[slug(first),slug(last)].filter(Boolean).join('.').slice(0,55).replace(/\.+$/,'');
+  const base=username(raw)||'mitglied';
+  for(let n=1;n<=100;n++){
+   const name=base+(n===1?'':'.'+n),nameHash=await pepper(env,'username',name);
+   if(!await env.DB.prepare('SELECT id FROM portal_passwords WHERE username_hash=?').bind(nameHash).first())return {name,nameHash};
+  }
+  fail('Es konnte kein Benutzername vergeben werden. Bitte die Verwaltung ansprechen.',409);
  }
  function recent(active){if(!active||active.row.created_at<Date.now()-TTL)fail('Bitte für diese Sicherheitsänderung erneut anmelden.',401);}
  async function deletePortalAccount(env,active,data){
@@ -111,12 +137,16 @@
  }
  async function admin(env,data){
   const record=await owner(env,data.alias,data.revision);
-  if(data.reset===true)await revoke(env,record); // Enrollment marker intentionally survives recovery.
-  const code=random(),id=await hash('portal-ticket:'+code),expiresAt=Date.now()+PORTAL_TICKET_MS,epoch=await generation(env,record.alias);
-  await env.DB.batch([env.DB.prepare('DELETE FROM portal_identity_tickets WHERE alias=? OR expires_at<?').bind(record.alias,Date.now()),env.DB.prepare('INSERT INTO portal_identity_tickets(id,alias,revision,generation,expires_at) VALUES(?,?,?,?,?)').bind(id,record.alias,record.revision,epoch,expiresAt)]);
+  const kind=data.invitation;
+  if(kind!=null&&(!['start','restore'].includes(kind)||data.reset===true))fail('Ungültige Einladungsart.',400);
+  if(kind==='start'&&await hasAccess(env,record))fail('Ein Zugang ist schon vorhanden. Bei vergessenen Zugangsdaten „Zugang wiederherstellen“ wählen.',409);
+  if(data.reset===true)await revoke(env,record); // Explicit legacy reset only.
+  const code=random(),id=(kind?kind+':':'')+await hash('portal-ticket:'+code),expiresAt=Date.now()+PORTAL_TICKET_MS,epoch=await generation(env,record.alias);
+  await env.DB.batch([env.DB.prepare("DELETE FROM portal_identity_tickets WHERE (alias=? AND (?=0 OR id LIKE 'start:%' OR id LIKE 'restore:%')) OR expires_at<?").bind(record.alias,kind?1:0,Date.now()),env.DB.prepare('INSERT INTO portal_identity_tickets(id,alias,revision,generation,expires_at) VALUES(?,?,?,?,?)').bind(id,record.alias,record.revision,epoch,expiresAt)]);
   return {code,expiresAt};
  }
  async function identity(path,data,env,auth){
+  if(path==='enroll/info')return invitationInfo(env,data);
   if(path==='password/login')return passwordLogin(env,data,auth);
   if(path==='password/set')return passwordSet(env,data,auth);
   if(path==='password/confirm')return passwordConfirm(env,data,auth);
@@ -165,10 +195,23 @@
    try{result=await W.verifyRegistrationResponse({response:data.response,expectedChallenge:pending.challenge,expectedOrigin:expectedOrigins(env),expectedRPID:RP,requireUserVerification:true,supportedAlgorithmIDs:[-7,-257]});}catch{fail();}
    if(!result.verified||!result.registrationInfo)fail();
    const c=result.registrationInfo.credential;await owner(env,record.alias,record.revision);
-   const guard=enrollment?.approval?' AND EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND expires_at>?)':enrollment?' AND EXISTS(SELECT 1 FROM portal_identity_sessions WHERE token_hash=? AND expires_at>?)':'';
-   const proof=enrollment?[enrollment.approval?.id||enrollment.active.row.token_hash,Date.now()]:[];
-   const insert=env.DB.prepare('INSERT OR IGNORE INTO portal_passkeys(id,alias,revision,public_key,counter,user_id) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM portal_passkey_state WHERE alias=? AND generation=?) AND EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND (SELECT COUNT(*) FROM portal_passkeys WHERE alias=? AND revision=?)<5'+guard).bind(c.id,record.alias,record.revision,b64(c.publicKey),c.counter,b64(bytes(await hash('passkey-user:'+record.alias+':'+record.revision))),record.alias,pending.generation,record.alias,record.revision,record.alias,record.revision,...proof);
+   const guided=enrollment?.approval?.kind,now=Date.now();
+   const guard=(enrollment?.approval?' AND EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND expires_at>?)':enrollment?' AND EXISTS(SELECT 1 FROM portal_identity_sessions WHERE token_hash=? AND expires_at>?)':'')+(guided==='start'?' AND '+initialGuard:'')+(guided?' AND (SELECT COUNT(*) FROM portal_identity_sessions WHERE alias=? AND expires_at>?)<20':'');
+   const proof=enrollment?[enrollment.approval?.id||enrollment.active.row.token_hash,now]:[];
+   const insertProof=[...proof,...(guided==='start'?initialArgs(record):[]),...(guided?[record.alias,now]:[])];
+   const insert=env.DB.prepare('INSERT OR IGNORE INTO portal_passkeys(id,alias,revision,public_key,counter,user_id) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM portal_passkey_state WHERE alias=? AND generation=?) AND EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND (SELECT COUNT(*) FROM portal_passkeys WHERE alias=? AND revision=?)<5'+guard).bind(c.id,record.alias,record.revision,b64(c.publicKey),c.counter,b64(bytes(await hash('passkey-user:'+record.alias+':'+record.revision))),record.alias,pending.generation,record.alias,record.revision,record.alias,record.revision,...insertProof);
    const statements=[insert];
+   if(guided){
+    const token=random(),tokenHash=await hash('portal-session:'+token),expiresAt=now+PORTAL_SESSION_MS;
+    const issued='EXISTS(SELECT 1 FROM portal_identity_sessions WHERE token_hash=?)';
+    const enrolled='EXISTS(SELECT 1 FROM portal_passkeys WHERE id=? AND alias=? AND revision=? AND public_key=?)';
+    statements.push(env.DB.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) SELECT ?,?,?,?,?,? WHERE changes()=1 AND '+enrolled+guard).bind(tokenHash,record.alias,record.revision,c.id,now,expiresAt,c.id,record.alias,record.revision,b64(c.publicKey),...insertProof));
+    statements.push(env.DB.prepare('INSERT OR IGNORE INTO portal_identity_grants(id,alias) SELECT ?,? WHERE '+issued).bind(c.id,record.alias,tokenHash));
+    statements.push(env.DB.prepare('INSERT OR IGNORE INTO portal_identity_members(member) SELECT ? WHERE '+issued).bind(record.memberId,tokenHash));
+    statements.push(env.DB.prepare('DELETE FROM portal_identity_tickets WHERE id=? AND '+issued).bind(enrollment.approval.id,tokenHash));
+    const writes=await env.DB.batch(statements);if(!writes[1].meta.changes)fail('Zugang konnte nicht eingerichtet werden. Bitte die Verwaltung ansprechen.',409);
+    return {token,alias:record.alias,revision:record.revision,expiresAt,scope:'portal'};
+   }
    if(enrollment){
     statements.push(env.DB.prepare('INSERT OR IGNORE INTO portal_identity_grants(id,alias) SELECT ?,? WHERE EXISTS(SELECT 1 FROM portal_passkeys WHERE id=? AND alias=? AND public_key=?)'+guard).bind(c.id,record.alias,c.id,record.alias,b64(c.publicKey),...proof));
     if(enrollment.approval)statements.push(env.DB.prepare('DELETE FROM portal_identity_tickets WHERE id=? AND EXISTS(SELECT 1 FROM portal_identity_grants WHERE id=? AND alias=?)').bind(enrollment.approval.id,c.id,record.alias));
@@ -201,6 +244,7 @@
  }
  async function issuePortal(env,key,newCounter,data,replaceAuth){
   const record=await owner(env,key.alias,key.revision),approval=data.code?await ticket(env,data.code):null;
+  if(approval?.kind)fail('Bitte den Zugang über den persönlichen Einladungslink einrichten.',403);
   if(approval&&(approval.alias!==key.alias||approval.revision!==key.revision))fail('Freigabe gehört zu einem anderen Mitglied.',403);
   const grant=await env.DB.prepare('SELECT id FROM portal_identity_grants WHERE id=?').bind(key.id).first();
   if(!grant&&!approval)fail('Einmalige Portal-Freigabe durch die Verwaltung erforderlich. Bestehende Terminzugänge bleiben eingeschränkt.',403);
@@ -270,6 +314,10 @@
   const name=username(data.username);if(!name)fail('Benutzername: 3–64 Zeichen, nur a–z, Zahlen, Punkt, Bindestrich oder Unterstrich.',400);
   if(!passwordValue(data.password))fail('Bitte ein Passwort eingeben (technisch höchstens 128 Zeichen).',400);
   const approval=data.code?await ticket(env,data.code):null,active=approval?null:await session(env,auth);
+  if(approval?.kind){
+   if(approval.kind!=='start')fail('Bitte entsperre dein Gerät, um deinen Zugang wiederherzustellen.',403);
+   return invitationPassword(env,data,approval,name);
+  }
   if(!approval)recent(active);
   const record=approval?.record||active.record,epoch=await generation(env,record.alias),id='password:'+random(),salt=random(),nameHash=await pepper(env,'username',name),proof=await verifier(env,data.password,salt),now=Date.now();
   const guard='EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND EXISTS(SELECT 1 FROM portal_passkey_state WHERE alias=? AND generation=?) AND '+(approval?'EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND alias=? AND revision=? AND generation=? AND expires_at>?)':'EXISTS(SELECT 1 FROM portal_identity_sessions WHERE token_hash=? AND alias=? AND revision=? AND created_at>?)');
@@ -280,6 +328,25 @@
   let results;try{results=await env.DB.batch(statements);}catch(error){if(/UNIQUE constraint failed: portal_passwords.username_hash/.test(error.message))fail('Dieser Benutzername ist nicht verfügbar. Bitte einen anderen wählen.',409);throw error;}
   if(!results[0].meta.changes)fail('Freigabe abgelaufen. Bitte erneut anmelden oder die Verwaltung kontaktieren.',403);
   return {ok:true};
+ }
+
+ async function invitationPassword(env,data,approval,name){
+  // The ticket establishes identity. Only the server-generated choice is accepted.
+  const suggested=(await invitationInfo(env,{code:data.code,password:true})).username;
+  if(suggested!==name)fail('Der Benutzername wurde inzwischen vergeben. Bitte den neuen Vorschlag verwenden.',409);
+  const {record}=approval,now=Date.now(),expiresAt=now+PORTAL_SESSION_MS,id='password:'+random(),salt=random(),proof=await verifier(env,data.password,salt),nameHash=await pepper(env,'username',name),token=random(),tokenHash=await hash('portal-session:'+token);
+  const guard='EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND EXISTS(SELECT 1 FROM portal_passkey_state WHERE alias=? AND generation=?) AND EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND expires_at>?) AND '+initialGuard;
+  const created='EXISTS(SELECT 1 FROM portal_passwords WHERE id=?)';
+  try{
+   const writes=await env.DB.batch([
+    env.DB.prepare('INSERT INTO portal_passwords(alias,revision,id,username_hash,salt,verifier) SELECT ?,?,?,?,?,? WHERE '+guard+' ON CONFLICT(alias) DO NOTHING').bind(record.alias,record.revision,id,nameHash,salt,proof,record.alias,record.revision,record.alias,approval.generation,approval.id,now,...initialArgs(record)),
+    env.DB.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) SELECT ?,?,?,?,?,? WHERE '+created).bind(tokenHash,record.alias,record.revision,id,now,expiresAt,id),
+    env.DB.prepare('INSERT OR IGNORE INTO portal_identity_members(member) SELECT ? WHERE '+created).bind(record.memberId,id),
+    env.DB.prepare('DELETE FROM portal_identity_tickets WHERE id=? AND '+created).bind(approval.id,id)
+   ]);
+   if(!writes[0].meta.changes)fail('Dein Zugang ist schon eingerichtet oder der Link ist abgelaufen.',409);
+  }catch(error){if(/UNIQUE constraint failed: portal_passwords.username_hash/.test(error.message))fail('Der Benutzername wurde inzwischen vergeben. Bitte den neuen Vorschlag verwenden.',409);throw error;}
+  return {token,alias:record.alias,revision:record.revision,expiresAt,scope:'portal',method:'password'};
  }
 
  g.WhatsAppPasskeys={schema,limit,route,revoke,session,sessionHash,authorize,migrated,identity,admin};

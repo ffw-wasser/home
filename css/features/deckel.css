@@ -513,6 +513,9 @@ body.h2o-portal .portal-training-page .training-card{background-image:none;borde
 .is-system-guide .install-navigation{display:none}
 .h2o-onboarding #identity-password-login-form h3,.h2o-onboarding #identity-password-set-form>p{display:none}
 .h2o-onboarding #identity-message:empty{display:none}
+.h2o-onboarding #identity-invitation-status:empty{display:none}
+.h2o-onboarding [readonly]{background:#e2ece4;color:#142d40}
+.h2o-onboarding [data-invitation-password] label{display:block;font-weight:650}
 body:has(#h2o-onboarding[open]) #identity-entry{visibility:hidden}
 
 /* Account sections use the shared cards once, without a second card around them. */

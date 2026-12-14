@@ -105,7 +105,7 @@
   },
   "geraetehaus-h2o-einladung": {
     "width": 1326,
-    "height": 1554
+    "height": 1005
   },
   "h2o-anmeldung": {
     "width": 390,
@@ -346,5 +346,9 @@
   "h2o-platztausch": {
     "width": 352,
     "height": 760
+  },
+  "h2o-whatsapp-einladung": {
+    "width": 367,
+    "height": 390
   }
 }

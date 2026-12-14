@@ -8,7 +8,7 @@
  function profile(){
   const ua=navigator.userAgent,ios=isIos(),android=isAndroid(),app=standalone()||native();
   const browser=ios&&app?'Safari':/Edg\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung Internet':/Firefox|FxiOS/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Browser';
-  const embedded=!app&&(/FBAN|FBAV|Instagram|GSA\/|; wv\)|WebView|Outlook/i.test(ua)||(ios&&!/Safari|CriOS|FxiOS|EdgiOS/.test(ua)));
+  const embedded=!app&&(/FBAN|FBAV|Instagram|GSA\/|; wv\)|WebView|Outlook|WhatsApp/i.test(ua)||(ios&&!/Safari|CriOS|FxiOS|EdgiOS/.test(ua)));
   return {platform:override||(ios?'ios':android?'android':'desktop'),browser,embedded,label:(ios?'iPhone / iPad':android?'Android':/Macintosh/.test(ua)?'Mac':'Computer')+' · '+browser};
  }
  function instructions(p){
