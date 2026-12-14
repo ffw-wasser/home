@@ -1,5 +1,17 @@
 # Finaler Betrieb – verbindliche Passkey-Anmeldung
 
+## Heutige Oberfläche
+
+Gerätehaus → Verwaltung → H₂O Portal: Mitglied wählen und **Neu einladen**
+oder **Zugang wiederherstellen**. Den 24 Stunden gültigen Einmal-Link nur im
+Einzelchat teilen. Der normale Wiederherstellungslink ergänzt einen Zugang,
+ohne alte Anmeldungen oder Abos zu sperren. Der persönliche Freischalt-QR
+wird in der Verwaltung nicht mehr erzeugt. Bereits ausgegebene Freigaben
+bleiben bis zu ihrem Ablauf bzw. ihrer Verwendung gültig. App-Installation
+und Check-in nutzen weiterhin ihre eigenen QR-Codes.
+
+## Ursprüngliche Umstellung (Oktober 2026)
+
 Version 2026.10.21.24, aufbauend auf PR #47. Der Nutzer hat bestätigt, dass bislang
 nur Testnutzer die Alt-Zugänge verwenden, und die finale Umstellung beauftragt.
 **Die unten dokumentierte Übergangsfreigabe von 2026.10.21.23 ist damit beendet.**
