@@ -1,11 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('js/features/portal/portal-member.js','utf8');
-test('Apple und Android erhalten das konkrete Terminthema statt einer allgemeinen Probenüberschrift',()=>{
+function widgetFixture(){
  const messages=[],c=vm.createContext({webkit:{messageHandlers:{h2oWidget:{postMessage:value=>messages.push(value)}}}});
  c.g=c;
  vm.runInContext(fs.readFileSync('js/features/portal/calendar-presentation.js','utf8'),c);
  vm.runInContext(source.slice(source.indexOf(' function eventTopic('),source.indexOf(' async function api(')),c);
  vm.runInContext(source.slice(source.indexOf(' function syncNativeWidget('),source.indexOf(' function paint(')),c);
+ return {c,messages};
+}
+test('Apple und Android erhalten das konkrete Terminthema statt einer allgemeinen Probenüberschrift',()=>{
+ const {c,messages}=widgetFixture();
  for(const [title,sessionType,expected] of [
   ['Probe · Löschangriff','Probe','Löschangriff'],
   ['Allgemeine Probe: Technische Hilfeleistung','Probe','Technische Hilfeleistung'],
@@ -23,6 +27,23 @@ test('Apple und Android erhalten das konkrete Terminthema statt einer allgemeine
  }
  c.syncNativeWidget({events:[]});assert.equal(messages.at(-1).action,'empty');
  c.syncNativeWidget(null);assert.equal(messages.at(-1).action,'clear');
+});
+test('Widget behält gültige Termine, wenn andere Kalendereinträge nicht ins native Format passen',()=>{
+ const {c,messages}=widgetFixture(),now=Date.now();
+ const make=(offset,extra)=>({start:now+offset,end:now+offset+60000,status:'yes',...extra});
+ const valid=make(60000,{id:'a'.repeat(43),title:'Training',location:'Studio\nEmmendingen\u200e',clothing:'Sport\tKleidung'});
+ const long=make(120000,{title:'Mehrwöchige Information',end:now+20*86400000,allDay:true});
+ const next=make(240000,{id:'b'.repeat(43),title:'Nächster Termin',location:'GH Wasser'});
+ const grant={token:'synthetic',expiresAt:now+60000};
+ c.syncNativeWidget({events:[valid,long,next],widgetReply:grant});
+ const message=messages.at(-1);
+ assert.equal(message.action,'update');
+ assert.deepEqual(Array.from(message.events,e=>e.title),['Training','Nächster Termin']);
+ assert.equal(message.event.location,'Studio Emmendingen');
+ assert.equal(message.event.clothing,'Sport Kleidung');
+ assert.equal(message.event.status,'yes');
+ assert.equal(message.reply,grant);
+ assert.equal(valid.location,'Studio\nEmmendingen\u200e','Kalenderdaten bleiben unverändert');
 });
 function fixture(status,{replaceAccess=false,network=false,background=false,otherIdentity=false}={}){
  const messages=[],access={origin:'https://synthetic.invalid',capability:'synthetic',alias:'synthetic',revision:'synthetic'};

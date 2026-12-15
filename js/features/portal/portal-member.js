@@ -526,14 +526,21 @@
  function syncNativeWidget(result){
   const bridge=globalThis.webkit?.messageHandlers?.h2oWidget;if(!bridge)return;
   if(!result){bridge.postMessage({action:'clear'});return;}
-  const selected=g.CalendarPresentation.widgetEvents(Array.isArray(result.events)?result.events:[]);
+  const now=Date.now(),day=86400000;
+  // The installed iPhone bridge rejects an entire batch if one event has
+  // unsupported dates or control characters in a display field.
+  const selected=g.CalendarPresentation.widgetEvents(Array.isArray(result.events)?result.events:[],now).filter(event=>{
+   const start=Number(event.start),end=Number(event.end);
+   return Number.isFinite(start)&&Number.isFinite(end)&&start>0&&end>start&&end>now&&end-start<7*day&&start<now+366*day;
+  });
   if(!selected.length){bridge.postMessage({action:'empty',stale:!!result.stale});return;}
+  const widgetText=(value,limit)=>String(value).replace(/[\p{Cc}\p{Cf}]+/gu,' ').replace(/\s+/gu,' ').trim().slice(0,limit).replace(/[\uD800-\uDBFF]$/u,'');
   const events=selected.map(event=>({
    id:typeof event.id==='string'?event.id:'',version:Number.isSafeInteger(event.version)?event.version:0,
    canReply:event.canReply!==false,reminded:!!event.remindedAt,
-   title:eventTopic(event).slice(0,100),start:Number(event.start),end:Number(event.end),allDay:!!event.allDay,
-   location:String(event.location||'GH Wasser').slice(0,100),
-   clothing:String(event.clothing==='Einsatz'?'Einsatzkleidung':event.clothing||'').slice(0,80),
+   title:widgetText(eventTopic(event),100)||'Termin',start:Number(event.start),end:Number(event.end),allDay:!!event.allDay,
+   location:widgetText(event.location||'GH Wasser',100)||'GH Wasser',
+   clothing:widgetText(event.clothing==='Einsatz'?'Einsatzkleidung':event.clothing||'',80),
    status:['yes','excused','maybe'].includes(event.status)?event.status:'open'
   }));
   bridge.postMessage({action:'update',stale:!!result.stale,event:events[0],events,reply:result.widgetReply||null});
