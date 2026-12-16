@@ -542,3 +542,14 @@ body.h2o-portal #deckel-main #identity-security-slot>#identity-panel{background:
 .radio-private-dialog img{display:block;width:100%;height:auto;margin-top:12px}
 .radio-private-dialog::backdrop{background:#101c2ccc}
 #radio-private-content>.training-card{margin-top:20px}
+
+/* Shared H2O visual language, retaining safe-area and keyboard behavior. */
+body.h2o-portal:not(.theater-mode) { --portal-canvas:#f1f4f7; --portal-nav-rail:#79283b; --portal-nav-active-lift:0px; --line:#dce2e8; }
+body.h2o-portal:not(.theater-mode)::after { background:var(--portal-canvas); border-radius:0; }
+body.h2o-portal:not(.theater-mode) > .deckel-header { background:var(--portal-canvas); }
+body.h2o-portal:not(.theater-mode) #deckel-nav { margin-top:4px; padding:4px; gap:3px; border-color:#79283b; }
+body.h2o-portal:not(.theater-mode) #deckel-nav button { min-height:66px; color:#fff; padding:6px 2px; }
+body.h2o-portal:not(.theater-mode) #deckel-nav button[aria-current=page] { background:#fff; color:#79283b; transform:none; }
+@media (orientation:landscape) and (max-height:500px) {
+  body.h2o-portal:not(.theater-mode) #deckel-nav button { min-height:48px; }
+}
