@@ -61,11 +61,11 @@ const root=path.resolve(__dirname,'..');
     await page.locator('#portal-layout-transfer').click();
    }
    await page.locator('#portal-layout-close').click();
-   // The raised tile uses the space above the band without covering scrollable content.
+   // The flat active tile stays within the redesigned band without covering scrollable content.
    for(const target of ['portal-section','portal-evidence','account','more-training','deckel-more']){
     await page.evaluate(id=>DeckelMobile.jump(id),target);
     const geometry=await page.evaluate(()=>{const nav=document.getElementById('deckel-nav'),active=nav.querySelector('[aria-current=page]'),main=document.getElementById('deckel-main'),n=nav.getBoundingClientRect(),a=active.getBoundingClientRect(),m=main.getBoundingClientRect();return {rail:n.top,railBottom:n.bottom,active:a.top,activeBottom:a.bottom,activeColor:getComputedStyle(active).backgroundColor,content:m.bottom,left:a.left,right:a.right,width:innerWidth,overflow:getComputedStyle(nav).overflowY};});
-    assert.ok(geometry.active<geometry.rail&&geometry.active>=geometry.content-1&&geometry.activeBottom<=geometry.railBottom,'active tile lifts above the band: '+JSON.stringify(geometry));
+    assert.ok(geometry.active>=geometry.rail&&geometry.active>=geometry.content-1&&geometry.activeBottom<=geometry.railBottom,'active tile stays inside the band without covering content: '+JSON.stringify(geometry));
     assert.equal(geometry.overflow,'visible','navigation remains visible');
     assert.equal(geometry.activeColor,'rgb(255, 255, 255)','active tile has a light background');
     const defaultLabels=await page.locator('#deckel-nav button:not([hidden])>strong').evaluateAll(ns=>ns.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,line:parseFloat(getComputedStyle(n).lineHeight)})));assert.ok(defaultLabels.every(n=>n.height<=2*n.line+1),'navigation labels can wrap: '+JSON.stringify(defaultLabels));
