@@ -1900,7 +1900,8 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 body.h2o-portal.portal-terms-header > #deckel-main { background: #f1f4f7; }
 #portal-section { --agenda-border: #dce2e8; }
 #portal-events { --agenda-day-width: clamp(42px, 12vw, 52px); --agenda-rail-gap: clamp(6px, 2vw, 10px); }
-.portal-agenda-month { --agenda-row-gap: .3rem; }
+.portal-agenda-month { --agenda-row-gap: .3rem; --agenda-card-row-gap: max(8px, .5rem); }
+.portal-agenda-day-row:has(.portal-agenda-entry) + .portal-agenda-day-row:has(.portal-agenda-entry) { margin-block-start: max(calc(12px - var(--agenda-row-gap)), var(--agenda-card-row-gap)); }
 .portal-agenda-month::before { background: #dce2e8; }
 .portal-agenda-day-row:not([data-school-holiday]):not([data-public-holiday]) > .portal-agenda-day:not([aria-current=date]) { background: transparent; color: #526170; }
 .portal-agenda-day-quiet .portal-agenda-day { font-weight: 600; }
