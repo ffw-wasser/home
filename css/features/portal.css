@@ -1902,11 +1902,12 @@ body.h2o-portal.portal-terms-header > #deckel-main { background: #f1f4f7; }
 #portal-events { --agenda-day-width: clamp(42px, 12vw, 52px); --agenda-rail-gap: clamp(6px, 2vw, 10px); }
 .portal-agenda-month { --agenda-row-gap: .3rem; }
 .portal-agenda-month::before { background: #dce2e8; }
-.portal-agenda-day:not([aria-current=date]) { background: transparent; color: #526170; }
+.portal-agenda-day-row:not([data-school-holiday]):not([data-public-holiday]) > .portal-agenda-day:not([aria-current=date]) { background: transparent; color: #526170; }
 .portal-agenda-day-quiet .portal-agenda-day { font-weight: 600; }
 .portal-agenda-day-quiet .portal-agenda-empty-row:not(:has(.portal-agenda-day-marks))::before { width: 100%; }
 .portal-agenda-day-row:not([data-school-holiday]):has(> .portal-agenda-day[aria-current=date]) { background: #f1e2e6; }
 .portal-agenda-entry { border-color: #d2d9e1; border-radius: 1rem; box-shadow: none; }
+.portal-agenda-entry[open] { border-color: #9cabb9; }
 .portal-agenda-summary { align-items: end; gap: .5rem; padding: .75rem; }
 .portal-agenda-content { gap: .35rem; hyphens: manual; }
 .portal-agenda-topic { color: #182330; }
