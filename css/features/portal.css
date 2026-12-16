@@ -1940,7 +1940,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #portal-events .portal-agenda-day-row { align-items: start; }
 #portal-events .portal-agenda-day-row > .portal-agenda-day {
   display: grid; place-content: center; gap: .05em; min-block-size: max(48px, 2.8em);
-  padding: .2em .1em; font-size: .75rem; font-weight: 650;
+  padding: .2em .1em; font-size: .875rem; font-weight: 650;
   line-height: 1.15; border-radius: .65rem; background: #e2e7ec; color: #526170;
 }
 #portal-events .portal-agenda-day-row > .portal-agenda-day strong {
@@ -1957,7 +1957,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   display: grid; gap: .15em; padding: .42em .65em; border-radius: .65rem;
   background: #f2e7d0; color: #755625; font-weight: 700;
 }
-#portal-events .portal-agenda-holiday-range { display: block; font-size: .85em; font-weight: 500; }
+#portal-events .portal-agenda-holiday-range { display: block; font-size: .875rem; font-weight: 500; }
 #portal-events .portal-agenda-day-marks { align-items: center; }
 @media (forced-colors: active) {
   #portal-events .portal-agenda-day-mark[data-boundary] { border: 1px solid CanvasText; }
