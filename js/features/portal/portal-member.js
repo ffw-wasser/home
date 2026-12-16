@@ -58,6 +58,7 @@
   const count=event.confirmedCount;
   target.hidden=!Number.isSafeInteger(count)||count<0;
   target.textContent=target.hidden?'':count+(count===1?' Zusage':' Zusagen');
+  if(target.tagName==='BUTTON')target.setAttribute('aria-label',target.textContent+' – Rückmeldungen ansehen: '+eventTopic(event));
  }
  function setFirstReply(entry,open){
   const chooser=entry.querySelector('.portal-agenda-first-reply'),trigger=entry.querySelector('.portal-agenda-status');
@@ -107,7 +108,9 @@
    content.append(timing);
   }
   const canCycle=event.canReply!==false&&event.start>Date.now()&&agendaStatus(event)[0]!=='info';
-  const response=node('span'),status=node(canCycle?'button':'span'),count=node('span');
+  const canOverview=event.canManage===true||result.leader;
+  const response=node('span'),status=node(canCycle?'button':'span'),count=node(canOverview?'button':'span');
+  if(canOverview){count.type='button';count.setAttribute('aria-haspopup','dialog');count.onclick=()=>{const current=latestResult?.events?.find(e=>e.id===event.id);if(current&&(current.canManage===true||latestResult.leader))showOverview(current);};}
   let chooser;
   if(canCycle){
    chooser=node('span');
