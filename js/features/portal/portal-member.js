@@ -134,7 +134,7 @@
   calendar.type='button';calendar.className='portal-agenda-calendar';
   calendar.setAttribute('aria-label',clock+' – Kalender öffnen');
   calendar.setAttribute('aria-haspopup','dialog');calendar.onclick=()=>g.H2OCalendar.show(event);
-  if(featured){const timing=content.querySelector('time');timing.textContent='';timing.append(calendar);}
+  if(featured){const timing=content.querySelector('time');calendar.textContent=timing.textContent;timing.textContent='';timing.append(calendar);}
   else {meta.textContent=location;content.append(calendar);}
   const clothing=event.clothing==='Einsatz'?'Einsatzkleidung':event.clothing;
   if(clothing){const label=node('span','👕 '+clothing);label.className='portal-agenda-meta';content.append(label);}
@@ -142,6 +142,10 @@
   if(type&&type!==topic.textContent){const badge=node('span',type);badge.className='portal-agenda-type';content.append(badge);}
   summary.append(content,response);
   entry.append(summary,card);
+  card.hidden=true;
+  const participation=card.querySelector('.portal-event-participation');
+  if(participation){card.hidden=false;card.className+=' portal-agenda-extra';}
+  if(canOverview&&count.hidden){count.hidden=false;count.textContent='Rückmeldungen';count.setAttribute('aria-label','Rückmeldungen ansehen: '+eventTopic(event));}
   return entry;
  }
 
@@ -708,7 +712,7 @@
    }
 
    const status=node('strong');status.setAttribute('role','status');if(!event.observerOnly&&event.start<=Date.now())status.textContent='Rückmeldung geschlossen';status.className='portal-answer portal-answer-'+event.status;card.append(status);
-   const actions=node('div');actions.className='portal-choices portal-reply-switch';actions.setAttribute('role','group');actions.setAttribute('aria-label','Deine Rückmeldung');for(const [value,label] of [['yes','Bin dabei'],['excused','Absage'],['maybe','Noch unsicher']]){const selected=event.status===value,button=node('button',({yes:'Dabei',excused:'Absage',maybe:'Unsicher'})[value]);button.type='button';button.dataset.reply=value;button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',(value==='maybe'?'Gesehen, noch unsicher – Erinnerungen bleiben aktiv':label)+(selected?' – ausgewählt, erneut tippen zum Zurücknehmen':''));if(value==='maybe')button.title='Gesehen · noch unsicher';button.dataset.locked=String(result.stale||event.start<=Date.now());button.dataset.full=String(value==='yes'&&!selected&&fitnessFull(event));button.onclick=()=>{if(busy||pending)return;const selected=event.status===value;if(value==='maybe'&&!selected&&!result.uncertainReplies){$('status').textContent='Für die Antwort „Noch unsicher“ muss die Verwaltung den Cloudflare-Dienst aktualisieren.';return;}return reply(event,selected?'open':value);};actions.append(button);}if(event.start>Date.now()&&event.canReply!==false){details.append(actions);const hint=node('p','Zum Abwählen erneut antippen.');hint.className='portal-choice-hint';hint.hidden=!['yes','excused','maybe'].includes(event.status);card.append(hint);}if(event.canManage===true||result.leader){const overview=node('button');overview.append(node('span','Rückmeldungen ansehen'));overview.type='button';overview.className='portal-overview-open';overview.setAttribute('aria-haspopup','dialog');overview.setAttribute('aria-label','Rückmeldungen ansehen');const icon=document.createElementNS?.('http://www.w3.org/2000/svg','svg');if(icon){icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.setAttribute('class','portal-overview-symbol');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75');const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','9');circle.setAttribute('cy','7');circle.setAttribute('r','4');icon.append(path,circle);overview.append(icon);}overview.onclick=()=>showOverview(event);info.append(overview);}
+
    content.append(agendaEntry(event,card,result,{featured}));
   }
  }
@@ -730,7 +734,8 @@
    for(const option of chooser.querySelectorAll('button')){if(option.dataset.reply==='open')option.hidden=!hasReply(event.status);else option.setAttribute('aria-pressed',String(option.dataset.reply===event.status));}
    if(focusInChoice)trigger.focus();
   }
-  paintAgendaCount(entry.querySelector('.portal-agenda-confirmed'),event);
+  const count=entry.querySelector('.portal-agenda-confirmed');paintAgendaCount(count,event);
+  if(count.tagName==='BUTTON'&&count.hidden){count.hidden=false;count.textContent='Rückmeldungen';count.setAttribute('aria-label','Rückmeldungen ansehen: '+eventTopic(event));}
   paintEventParticipation(card.querySelector('.portal-event-participation'),event);
   const answer=card.querySelector('.portal-answer');if(answer)answer.className='portal-answer portal-answer-'+event.status;
   for(const button of card.querySelectorAll('button')){const value=button.dataset.reply;if(!value)continue;const label={yes:'Bin dabei',excused:'Absage',maybe:'Noch unsicher'}[value],selected=event.status===value;button.dataset.full=String(value==='yes'&&!selected&&fitnessFull(event));button.textContent=({yes:'Dabei',excused:'Absage',maybe:'Unsicher'})[value];button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',(value==='maybe'?'Gesehen, noch unsicher – Erinnerungen bleiben aktiv':label)+(selected?' – ausgewählt, erneut tippen zum Zurücknehmen':''));}
