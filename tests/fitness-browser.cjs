@@ -80,21 +80,25 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>showView('settingsStatisticsView'));await page.locator('#fitnessStatistics').waitFor();await page.getByRole('button',{name:'Fitnessstatistik laden (Verwaltung)',exact:true}).click();await page.locator('#fitnessStatistics table').waitFor();assert.match(await page.locator('#fitnessStatistics').innerText(),/Ohne Rückmeldung/);await capture('geraetehaus-fitness-statistik',page.locator('#fitnessStatistics'));
   for(const width of [320,390,768,1024]){await page.setViewportSize({width,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Fitness statistics fit '+width);}
   await page.evaluate(()=>lockAdministration());assert.equal(await page.locator('#fitnessStatistics').innerText(),'');const trainerAccount=f.people[1],token='t'.repeat(43),now=Date.now();f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(require('node:crypto').createHash('sha256').update('portal-session:'+token).digest('base64url'),trainerAccount.alias,trainerAccount.revision,'fixture-'+trainerAccount.alias,now,now+86400000);
-  await page.addInitScript(session=>{localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(session));localStorage.setItem('h2o-portal-identity-mode','1');},{scope:'portal',alias:trainerAccount.alias,revision:trainerAccount.revision,token,expiresAt:now+86400000});await page.setViewportSize({width:390,height:844});await page.goto('https://ffw-wasser.github.io/home/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.locator('.portal-agenda-toggle').click();
+  await page.addInitScript(session=>{localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(session));localStorage.setItem('h2o-portal-identity-mode','1');},{scope:'portal',alias:trainerAccount.alias,revision:trainerAccount.revision,token,expiresAt:now+86400000});await page.setViewportSize({width:390,height:844});await page.goto('https://ffw-wasser.github.io/home/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});
   assert.equal(await page.locator('[data-portal-tile=portal-evidence]').isVisible(),false);assert.equal(await page.locator('#memberCheckinButton').isVisible(),false);
-  const fitnessCard=page.locator('#portal-events .portal-event');
+  const fitnessCard=page.locator('#portal-events .portal-agenda-entry');
+  const reply=fitnessCard.locator('button.portal-agenda-status');
   const participation=fitnessCard.locator('.portal-fitness-participation');
   assert.equal(await participation.locator('strong').textContent(),'Noch 6 Zusagen nötig');
   assert.equal(await participation.locator('span').textContent(),'0 Zusagen · 14 Plätze frei');
-  await fitnessCard.getByRole('button',{name:'Bin dabei',exact:true}).click();
+  await reply.click();
+  await fitnessCard.getByRole('button',{name:'Dabei',exact:true}).click();
   await page.locator('.portal-agenda-status[data-state=yes]').waitFor();
-  assert.equal(await fitnessCard.isVisible(),false);
-  await page.locator('.portal-agenda-toggle').click();
+  assert.equal(await fitnessCard.isVisible(),true);
+  assert.equal(await reply.getAttribute('aria-expanded'),'false');
+
   assert.equal(await participation.locator('strong').textContent(),'Noch 6 Zusagen nötig');
   assert.equal(await participation.locator('span').textContent(),'0 Zusagen · 14 Plätze frei');
-  await fitnessCard.getByRole('button',{name:/Bin dabei.*ausgewählt/}).click();
+  await reply.click();
+  await fitnessCard.getByRole('button',{name:'Rückmeldung zurücknehmen'}).click();
   await participation.locator('strong').filter({hasText:'Noch 6 Zusagen nötig'}).waitFor();
-  await page.getByRole('button',{name:'Rückmeldungen ansehen',exact:true}).click();await page.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();const overview=page.locator('.portal-overview-dialog');assert.equal(await overview.locator('.portal-reply-functions, .portal-overview-note').count(),0);assert.match(await overview.locator('[data-status=yes] .portal-overview-names').innerText(),/3 Beispiel/);
+  await fitnessCard.getByRole('button',{name:/Rückmeldungen ansehen/}).click();await page.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();const overview=page.locator('.portal-overview-dialog');assert.equal(await overview.locator('.portal-reply-functions, .portal-overview-note').count(),0);assert.match(await overview.locator('[data-status=yes] .portal-overview-names').innerText(),/3 Beispiel/);
   await page.keyboard.press('Escape');
   await page.locator('[data-deckel-target="deckel-more"]').click();
   const football=page.locator('[data-portal-tile="more-bundesliga"]');
@@ -108,7 +112,7 @@ const root=path.resolve(__dirname,'..');
   const ready=(await f.call('list',{},trainerAccount)).value;
   await page.route('**/portal/list',route=>route.fulfill({json:{...ready,events:ready.events.map(event=>({...event,status:'open',participation:{confirmed:5,required:5,maximum:14,state:'ready'}}))}}));
   await page.reload();
-  await page.locator('.portal-agenda-toggle').click();
+
   await participation.locator('strong').filter({hasText:'Mindestzahl erreicht'}).waitFor();
   assert.equal(await participation.locator('span').textContent(),'5 Zusagen · 9 Plätze frei');
   const watermark=await fitnessCard.locator('.portal-event-content').evaluate(el=>getComputedStyle(el,'::before').maskImage);
@@ -119,15 +123,16 @@ const root=path.resolve(__dirname,'..');
   }
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
-  await fitnessCard.getByRole('button',{name:'Bin dabei',exact:true}).waitFor();
+  await reply.waitFor();
   await capture('h2o-fitness',fitnessCard);
   await page.unroute('**/portal/list');
   await page.route('**/portal/list',route=>route.fulfill({json:{...ready,events:ready.events.map(event=>({...event,status:'open',participation:{confirmed:14,required:5,maximum:14,state:'ready'}}))}}));
   await page.reload();
-  await page.locator('.portal-agenda-toggle').click();
+
   await participation.locator('strong').filter({hasText:'Ausgebucht'}).waitFor();
   assert.equal(await participation.locator('span').textContent(),'14 von 14 Plätzen belegt');
-  assert.equal(await fitnessCard.getByRole('button',{name:'Bin dabei',exact:true}).isDisabled(),true);
+  await reply.click();
+  assert.equal(await fitnessCard.getByRole('button',{name:'Dabei (voll)',exact:true}).getAttribute('data-full'),'true');
   assert.equal(await fitnessCard.getByRole('button',{name:'Absage',exact:true}).isEnabled(),true);
   assert.deepEqual(errors,[]);console.log('Fitness browser OK: trainer assignment, role checkbox, private statistics, year filter, lock and responsive layout.');
  }finally{await browser.close();}
