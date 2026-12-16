@@ -1940,8 +1940,6 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #portal-events .portal-agenda-entry > .portal-agenda-extra:not([hidden]) { display: block; padding: 0 .75rem .65rem; margin: 0; }
 #portal-events .portal-agenda-extra .portal-event-content > :not(.portal-event-participation),#portal-events .portal-agenda-extra > .portal-answer { display: none; }
 #portal-events .portal-agenda-first-reply button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -3px; }
-#portal-events .portal-agenda-first-reply button.portal-agenda-withdraw { flex: 1 1 100%; background: #edf1f5; color: #344454; font-size: .875rem; }
-#portal-events .portal-agenda-first-reply button.portal-agenda-withdraw[hidden] { display: none; }
 
 /* Full-width appointment cards: the date rail remains above each card. */
 .portal-agenda-day-row:has(.portal-agenda-entry) {

@@ -183,7 +183,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
   await trigger.click();
   assert.equal(await choices.locator('[aria-pressed=true]').count(),status==='open'?0:1);
-  assert.equal(await choices.getByRole('button',{name:'Rückmeldung zurücknehmen'}).isVisible(),status!=='open');
+  assert.deepEqual(await choices.getByRole('button').allTextContents(),['Dabei','Absage','Unsicher']);
   for(const [width,height,scale] of [[320,568,100],[375,667,100],[390,844,200],[430,932,250],[768,1024,250]]){
    await portal.setViewportSize({width,height});
    await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
