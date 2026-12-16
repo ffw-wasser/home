@@ -216,7 +216,7 @@ test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztäg
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
 assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
- assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').textContent,'19:00 Uhr');
+ assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').querySelector('button').textContent,'19:00 Uhr');
  assert.equal(f.events.querySelector('.portal-agenda-today-label').textContent,'Heute');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
@@ -232,7 +232,7 @@ test('Die Karte wird erst am Berliner Termintag hervorgehoben und danach nicht m
  f.c.paint(result);
  assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,1);
  assert.equal(f.events.querySelector('.portal-agenda-featured').dataset.eventId,'running');
- assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').textContent,'Läuft bereits');
+ assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').querySelector('button').textContent,'Läuft bereits');
  const first=()=>f.events.querySelector('.portal-agenda-featured')?.dataset.eventId;
  now=Base.parse('2026-10-24T22:00:00Z');
  f.c.paint(result);
@@ -240,7 +240,7 @@ test('Die Karte wird erst am Berliner Termintag hervorgehoben und danach nicht m
  assert.equal(entries[0].className,'portal-agenda-entry','laufender Termin vom Vortag wird nicht hervorgehoben');
  assert.equal(entries[1].parentElement.parentElement.dataset.day,'2026-10-25');
  assert.equal(first(),'next');
- assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').textContent,'19:30 Uhr');
+ assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').querySelector('button').textContent,'19:30 Uhr');
  assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,1,'nur der nächste heutige Termin');
  now=next.end;
  f.c.paint(result);assert.equal(first(),'later-today');
