@@ -1956,3 +1956,32 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #portal-events .portal-agenda-first-reply button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -3px; }
 #portal-events .portal-agenda-first-reply button.portal-agenda-withdraw { flex: 1 1 100%; background: #edf1f5; color: #344454; font-size: .875rem; }
 #portal-events .portal-agenda-first-reply button.portal-agenda-withdraw[hidden] { display: none; }
+
+/* Full-width appointment cards: the date rail remains above each card. */
+.portal-agenda-day-row:has(.portal-agenda-entry) {
+  grid-template-columns: var(--agenda-day-width) minmax(0, 1fr);
+  row-gap: .35rem;
+}
+.portal-agenda-day-content:has(> .portal-agenda-entry) { display: contents; }
+.portal-agenda-day-content:has(> .portal-agenda-entry) > :is(.portal-agenda-today-label,.portal-agenda-day-marks) { grid-column: 2; grid-row: 1; align-self: center; }
+.portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-entry {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  background: #fff;
+}
+.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry)::before {
+  inset-block-end: auto;
+  block-size: 42px;
+  border-radius: .65rem;
+}
+.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry) > .portal-agenda-day { background: var(--agenda-school-holiday-band); }
+.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry) > .portal-agenda-day[aria-current=date] { background: #782b3c; }
+.portal-agenda-day-row[data-school-holiday][data-public-holiday]:has(.portal-agenda-entry) > .portal-agenda-day:not([aria-current=date]) { background: var(--agenda-public-holiday); }
+.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday] .portal-agenda-entry)::before { inset-block-end: 0; }
+.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry)::before { inset-block-end: auto; }
+.portal-agenda-day-row:has(.portal-agenda-entry) > .portal-agenda-day { min-height: 42px; }
+.portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-today-label:has(+ .portal-agenda-day-marks) { grid-row: auto; }
+.portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-today-label + .portal-agenda-day-marks { grid-row: auto; }
