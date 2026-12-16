@@ -2,7 +2,13 @@
 (function(g){
  'use strict';
  const RP='ffw-wasser.github.io',ORIGIN='https://ffw-wasser.github.io',TTL=300000;
- const PORTAL_SESSION_MS=90*86400000,PORTAL_TICKET_MS=24*60*60*1000;
+ const PORTAL_TICKET_MS=24*60*60*1000;
+ function portalSessionExpiry(now){
+  const expires=new Date(now),month=expires.getUTCMonth();
+  expires.setUTCFullYear(expires.getUTCFullYear()+1);
+  if(expires.getUTCMonth()!==month)expires.setUTCDate(0); // February 29 -> February 28.
+  return expires.getTime();
+ }
  const fail=(message='Passkey konnte nicht bestätigt werden. Bitte erneut versuchen.',status=401)=>{throw Object.assign(Error(message),{status});};
  // Android WebView uses a certificate-bound app origin. Accept only the
  // explicitly configured signing certificates; website authentication stays valid.
@@ -163,7 +169,20 @@
   const {record,row}=active;
   if(data.alias&&data.alias!==record.alias)fail();
   if(path==='account/delete')return deletePortalAccount(env,active,data);
-  if(path==='session')return {alias:record.alias,revision:record.revision,key:record.key,expiresAt:row.expires_at,method:row.credential.startsWith('password:')?'password':'passkey'};
+  if(path==='session'){
+   let expiresAt=row.expires_at;
+   if(data.renew===true){
+    // Renew only an existing live row; do not extend widget-only reads or
+    // change created_at, which is the separate recent-authentication boundary.
+    const now=Date.now(),next=portalSessionExpiry(now);
+    if(next>expiresAt){
+     const renewed=await env.DB.prepare('UPDATE portal_identity_sessions SET expires_at=MAX(expires_at,?) WHERE token_hash=? AND alias=? AND revision=? AND expires_at>? RETURNING expires_at').bind(next,row.token_hash,record.alias,record.revision,now).first();
+     if(!renewed)fail('Sitzung abgelaufen. Bitte erneut anmelden.',401);
+     expiresAt=renewed.expires_at;
+    }
+   }
+   return {alias:record.alias,revision:record.revision,key:record.key,expiresAt,method:row.credential.startsWith('password:')?'password':'passkey'};
+  }
   if(path==='logout'){await env.DB.prepare('DELETE FROM portal_identity_sessions WHERE token_hash=?').bind(row.token_hash).run();return {ok:true};}
   if(path==='devices'){
    const keys=(await env.DB.prepare('SELECT p.id FROM portal_passkeys p JOIN portal_identity_grants g ON g.id=p.id WHERE p.alias=? AND p.revision=?').bind(record.alias,record.revision).all()).results;
@@ -202,7 +221,7 @@
    const insert=env.DB.prepare('INSERT OR IGNORE INTO portal_passkeys(id,alias,revision,public_key,counter,user_id) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM portal_passkey_state WHERE alias=? AND generation=?) AND EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND (SELECT COUNT(*) FROM portal_passkeys WHERE alias=? AND revision=?)<5'+guard).bind(c.id,record.alias,record.revision,b64(c.publicKey),c.counter,b64(bytes(await hash('passkey-user:'+record.alias+':'+record.revision))),record.alias,pending.generation,record.alias,record.revision,record.alias,record.revision,...insertProof);
    const statements=[insert];
    if(guided){
-    const token=random(),tokenHash=await hash('portal-session:'+token),expiresAt=now+PORTAL_SESSION_MS;
+    const token=random(),tokenHash=await hash('portal-session:'+token),expiresAt=portalSessionExpiry(now);
     const issued='EXISTS(SELECT 1 FROM portal_identity_sessions WHERE token_hash=?)';
     const enrolled='EXISTS(SELECT 1 FROM portal_passkeys WHERE id=? AND alias=? AND revision=? AND public_key=?)';
     statements.push(env.DB.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) SELECT ?,?,?,?,?,? WHERE changes()=1 AND '+enrolled+guard).bind(tokenHash,record.alias,record.revision,c.id,now,expiresAt,c.id,record.alias,record.revision,b64(c.publicKey),...insertProof));
@@ -248,7 +267,7 @@
   if(approval&&(approval.alias!==key.alias||approval.revision!==key.revision))fail('Freigabe gehört zu einem anderen Mitglied.',403);
   const grant=await env.DB.prepare('SELECT id FROM portal_identity_grants WHERE id=?').bind(key.id).first();
   if(!grant&&!approval)fail('Einmalige Portal-Freigabe durch die Verwaltung erforderlich. Bestehende Terminzugänge bleiben eingeschränkt.',403);
-  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=now+PORTAL_SESSION_MS;
+  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=portalSessionExpiry(now);
   const permission=approval?'EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND expires_at>?)':'EXISTS(SELECT 1 FROM portal_identity_grants WHERE id=?)';
   const args=approval?[approval.id,now]:[key.id];
   const guard='EXISTS(SELECT 1 FROM portal_passkeys WHERE id=? AND alias=? AND revision=? AND counter=?) AND EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND '+permission;
@@ -299,7 +318,7 @@
  }
  async function passwordSession(env,key,replaceAuth){
   await owner(env,key.alias,key.revision);
-  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=now+PORTAL_SESSION_MS;
+  const token=random(),tokenHash=await hash('portal-session:'+token),now=Date.now(),expiresAt=portalSessionExpiry(now);
   let previous=null;try{previous=await session(env,replaceAuth);}catch{}
   if(previous&&previous.record.alias!==key.alias)fail('Bitte vor einem Mitgliederwechsel zuerst abmelden.',403);
   const replace=previous?.row.token_hash||'';
@@ -334,7 +353,7 @@
   // The ticket establishes identity. Only the server-generated choice is accepted.
   const suggested=(await invitationInfo(env,{code:data.code,password:true})).username;
   if(suggested!==name)fail('Der Benutzername wurde inzwischen vergeben. Bitte den neuen Vorschlag verwenden.',409);
-  const {record}=approval,now=Date.now(),expiresAt=now+PORTAL_SESSION_MS,id='password:'+random(),salt=random(),proof=await verifier(env,data.password,salt),nameHash=await pepper(env,'username',name),token=random(),tokenHash=await hash('portal-session:'+token);
+  const {record}=approval,now=Date.now(),expiresAt=portalSessionExpiry(now),id='password:'+random(),salt=random(),proof=await verifier(env,data.password,salt),nameHash=await pepper(env,'username',name),token=random(),tokenHash=await hash('portal-session:'+token);
   const guard='EXISTS(SELECT 1 FROM accounts WHERE alias=? AND revision=?) AND EXISTS(SELECT 1 FROM portal_passkey_state WHERE alias=? AND generation=?) AND EXISTS(SELECT 1 FROM portal_identity_tickets WHERE id=? AND expires_at>?) AND '+initialGuard;
   const created='EXISTS(SELECT 1 FROM portal_passwords WHERE id=?)';
   try{

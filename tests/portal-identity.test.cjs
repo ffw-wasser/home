@@ -50,9 +50,36 @@ test('Portal: real signatures, scope binding, replay, origin/RP-ID/UV and expiry
  const payload=await p.login({portal:true});assert.equal((await f.call('passkey/portal/login/verify',payload)).status,200);assert.equal((await f.call('passkey/portal/login/verify',payload)).status,401);
  const expired=await p.login({portal:true});f.clock.now+=300001;assert.equal((await f.call('passkey/portal/login/verify',expired)).status,401);
  assert.equal((await request(f,'/portal/passkey/enroll/options',{},s.token)).status,401,'security step-up required');
- assert.equal(s.expiresAt,f.sql.prepare('SELECT MIN(created_at) AS created_at FROM portal_identity_sessions').get().created_at+90*86400000);
+ const issued=new Date(f.sql.prepare('SELECT MIN(created_at) AS created_at FROM portal_identity_sessions').get().created_at);
+ assert.equal(s.expiresAt,issued.setUTCFullYear(issued.getUTCFullYear()+1));
  f.clock.now=s.expiresAt-1;assert.equal((await request(f,'/portal/list',own(s),s.token)).status,200);
  f.clock.now=s.expiresAt;assert.equal((await request(f,'/portal/list',own(s),s.token)).status,401);
+});
+test('Portal: active legacy sessions renew for twelve calendar months without refreshing sensitive authentication',async()=>{
+ const {f,s}=await enrolled(),original=f.sql.prepare('SELECT created_at,expires_at FROM portal_identity_sessions').get();
+ f.clock.now=Date.UTC(2028,1,29,14);
+ const oldExpiry=f.clock.now+1000,expected=Date.UTC(2029,1,28,14);
+ f.sql.prepare('UPDATE portal_identity_sessions SET expires_at=?').run(oldExpiry);
+ const endpoint='/portal/passkey/session';
+ assert.equal((await request(f,endpoint,{},s.token)).value.expiresAt,oldExpiry,'read-only check does not renew');
+ assert.equal((await request(f,endpoint,{alias:f.people[1].alias,renew:true},s.token)).status,401);
+ const renewed=await request(f,endpoint,{...own(s),renew:true},s.token);
+ assert.equal(renewed.status,200);assert.equal(renewed.value.expiresAt,expected);
+ assert.equal(f.sql.prepare('SELECT created_at FROM portal_identity_sessions').get().created_at,original.created_at);
+ assert.equal((await request(f,'/portal/passkey/enroll/options',{},s.token)).status,401,'still needs fresh authentication');
+ f.clock.now=Date.UTC(2028,8,1,14);
+ assert.equal((await request(f,endpoint,{renew:true},s.token)).value.expiresAt,Date.UTC(2029,8,1,14),'use in next season renews again');
+ assert.equal((await request(f,'/portal/passkey/logout',{},s.token)).status,200);
+ assert.equal((await request(f,endpoint,{renew:true},s.token)).status,401,'logout cannot be undone by renewal');
+});
+test('Portal: expiry and device revocation cannot be undone by renewal',async()=>{
+ const {f,p,s}=await enrolled(),endpoint='/portal/passkey/session';
+ f.clock.now=s.expiresAt;
+ assert.equal((await request(f,endpoint,{renew:true},s.token)).status,401);
+ const second=await passkey(f,{register:'passkey/enroll',code:await ticket(f)}),fresh=(await signin(f,second)).value;
+ const old=(await signin(f,p)).value;
+ assert.equal((await request(f,'/portal/passkey/remove',{credential:p.response.id},fresh.token)).status,200);
+ assert.equal((await request(f,endpoint,{renew:true},old.token)).status,401);
 });
 test('Portal: GF role loss and removal apply to active sessions',async()=>{
  const {f,s}=await enrolled();
@@ -158,4 +185,25 @@ test('Portal: account deletion needs the same member and a new real passkey asse
  assert.equal((await f.call('passkey/session',{},fresh.value.token)).status,401);
  assert.equal((await signin(f,p)).status,401,'removed credential cannot recreate the deleted account');
  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_identity_members WHERE member=?').get(f.people[0].memberId).n,1,'security cutover marker prevents legacy fallback');
+});
+test('Portal client stores the verified expiry without replacing a logged-out session',async()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),source=fs.readFileSync('js/features/portal/portal-identity.js','utf8');
+ const old={scope:'portal',alias:'a'.repeat(32),revision:'synthetic',token:'A'.repeat(43),expiresAt:Date.now()+86400000};
+ const expiresAt=old.expiresAt+365*86400000,requests=[];
+ const stash=new Map([['test',JSON.stringify(old)]]);
+ let release;
+ const c=vm.createContext({
+  localStorage:{getItem:k=>stash.get(k),setItem:(k,v)=>stash.set(k,v)},
+  current:null,record:null,document:{hidden:false},paint(){},
+  post:async(path,data)=>{requests.push([path,data.renew]);return new Promise(resolve=>{release=()=>resolve({...old,expiresAt,key:'1'.repeat(64)});});}
+ });
+ vm.runInContext("const STORAGE='test';"+source.slice(source.indexOf(' function read('),source.indexOf(' function save('))+source.slice(source.indexOf(' async function prepare('),source.indexOf(' function supported(')),c);
+ const first=c.prepare();release();await first;
+ assert.equal(JSON.parse(stash.get('test')).expiresAt,expiresAt);
+ assert.deepEqual(requests,[['session',true]]);
+ const pending=c.prepare();stash.delete('test');release();await pending;
+ assert.equal(stash.has('test'),false,'a late renewal must not restore a signed-out device');
+ stash.set('test',JSON.stringify(old));c.document.hidden=true;
+ const background=c.prepare();release();await background;
+ assert.equal(requests.at(-1)[1],undefined,'hidden pages do not request renewal');
 });
