@@ -67,7 +67,8 @@ const root=path.resolve(__dirname,'..');
  await toggle.click();
  const quickReply=summary.locator('button[data-reply-cycle]');
  await summary.locator('.portal-agenda-topic').click();
- assert.equal(await toggle.getAttribute('aria-expanded'),'false','the card title does not expand the appointment');
+ assert.equal(await toggle.getAttribute('aria-expanded'),'true','the card title expands the appointment');
+ await toggle.click();
  // A slow/uncertain write leaves the confirmed choice intact and exposes retry where it was initiated.
  await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
  const localFeedback=summary.locator('.portal-agenda-reply-feedback');
@@ -78,6 +79,9 @@ const root=path.resolve(__dirname,'..');
  await page.route(replyUrl,async route=>{await slowReply;return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'https://ffw-wasser.github.io'},json:{error:'Synthetischer Verbindungsfehler'}});},{times:1});
  try{
   await quickReply.press('Enter');
+  assert.equal(await quickReply.getAttribute('aria-expanded'),'true');
+  assert.equal(requests.length,0,'opening the chooser does not send a reply');
+  await summary.locator('.portal-agenda-first-reply [data-reply="excused"]').press('Enter');
   await localFeedback.getByText('Speichert …',{exact:true}).waitFor();
   assert.equal(await quickReply.getAttribute('data-state'),'yes');
   assert.equal(await count.innerText(),'1 Zusage');
@@ -105,6 +109,7 @@ const root=path.resolve(__dirname,'..');
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='100%');
  for(const [answer,countLabel] of [['maybe','0 Zusagen'],['yes','1 Zusage']]){
   await quickReply.click();
+  await summary.locator('.portal-agenda-first-reply [data-reply="'+answer+'"]').click();
   await quickReply.locator('..').locator('[data-state="'+answer+'"]').waitFor();
   assert.equal(await toggle.getAttribute('aria-expanded'),'false','quick replies keep the card collapsed');
   assert.equal(await count.innerText(),countLabel);
