@@ -111,7 +111,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
  const todayRow=rail.first();
  assert.equal(await todayRow.locator('[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
- assert.equal(await todayRow.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(250, 239, 241)');
+ assert.equal(await todayRow.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(241, 226, 230)');
  assert.equal(await todayRow.locator('.portal-agenda-today-label').textContent(),'Heute');
 
  assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
@@ -197,7 +197,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   }
  }
  // White cards are visually separate from the agenda background.
- assert.equal(await portal.locator('#deckel-main').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(230, 236, 242)');
+ assert.equal(await portal.locator('#deckel-main').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(241, 244, 247)');
  assert.equal(await portal.locator('.portal-agenda-entry[open]').evaluate(n=>getComputedStyle(n).borderColor),'rgb(156, 171, 185)');
  // Later cards and the leader's additional action also fit when scrolled into view.
  layoutLeader=true;layoutSecond=true;event.status='yes';await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
