@@ -26,18 +26,16 @@ test('Alle Termine bleiben unabhängig von der Antwort chronologisch; abgelaufen
 });
 test('Zusage, Entschuldigung und erneutes Antippen verschieben oder verstecken keine Karte',()=>{
  const f=fixture(),now=Date.now(),result={events:[event('next',now+10000),event('reply',now+20000),event('later',now+30000)]};
- for(const answer of ['open','yes','excused','maybe','open']){result.events[1].status=answer;f.c.paint(result);const cards=f.events.querySelectorAll('article');assert.deepEqual(cards.map(c=>c.id),['portal-event-next','portal-event-reply','portal-event-later']);assert.equal(cards[1].dataset.status,answer);assert.equal(f.events.querySelectorAll('.portal-agenda-entry').length,3);assert.equal(cards[1].parentElement.hasAttribute('open'),false);assert.equal(cards[1].querySelectorAll('button').filter(b=>b.dataset.reply).length,3);}
+ for(const answer of ['open','yes','excused','maybe','open']){result.events[1].status=answer;f.c.paint(result);const cards=f.events.querySelectorAll('article');assert.deepEqual(cards.map(c=>c.id),['portal-event-next','portal-event-reply','portal-event-later']);assert.equal(cards[1].dataset.status,answer);assert.equal(f.events.querySelectorAll('.portal-agenda-entry').length,3);assert.equal(cards[1].parentElement.hasAttribute('open'),false);assert.equal(cards[1].parentElement.querySelectorAll('button').filter(b=>b.dataset.reply&&!b.hidden).length,result.events[1].status==='open'?2:3);}
 });
-test('Erneutes Tippen nimmt nur die ausgewählte Antwort zurück und bietet keine eigene Zurücknehmen-Taste',()=>{
- const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];f.c.reply=(ev,value)=>writes.push([ev.id,value]);
- const result={uncertainReplies:true,events:[e]};f.c.paint(result);
- let buttons=f.events.querySelector('article').querySelectorAll('button').filter(b=>b.dataset.reply);
- assert.deepEqual(buttons.map(b=>b.dataset.reply),['yes','excused','maybe']);
- buttons.find(b=>b.dataset.reply==='yes').onclick();
- buttons.find(b=>b.dataset.reply==='excused').onclick();
- e.status='maybe';f.c.paint(result);buttons=f.events.querySelector('article').querySelectorAll('button').filter(b=>b.dataset.reply);
- buttons.find(b=>b.dataset.reply==='maybe').onclick();
- assert.deepEqual(writes,[['reply','open'],['reply','excused'],['reply','open']]);
+test('Rückmeldung kann über die explizite Auswahl zurückgenommen werden',()=>{
+ const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];
+ f.c.reply=(ev,value)=>writes.push(value);
+ f.c.paint({events:[e],uncertainReplies:true});
+ const entry=f.events.querySelector('.portal-agenda-entry');
+ entry.querySelector('.portal-agenda-status').onclick();
+ const withdraw=entry.querySelector('.portal-agenda-withdraw');
+ assert.equal(withdraw.hidden,false);withdraw.onclick();assert.deepEqual(writes,['open']);
 });
 test('Zugeklappte Terminkarte öffnet bei jedem Status die Auswahl ohne automatische Speicherung',()=>{
  const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];
@@ -55,8 +53,7 @@ test('Zugeklappte Terminkarte öffnet bei jedem Status die Auswahl ohne automati
  const entry=f.events.querySelector('.portal-agenda-entry'),status=entry.querySelector('.portal-agenda-status'),chooser=entry.querySelector('.portal-agenda-first-reply'),toggle=entry.querySelector('.portal-agenda-toggle');
  status.onclick();chooser.querySelectorAll('button')[0].onclick();assert.deepEqual(writes,[]);assert.equal(chooser.hidden,true);
  status.onclick();chooser.querySelectorAll('button')[1].onclick();assert.deepEqual(writes,['excused']);
- toggle.onclick();assert.equal(toggle.attributes['aria-expanded'],'true');
- toggle.onclick();assert.equal(toggle.attributes['aria-expanded'],'false');
+ assert.equal(toggle,undefined,'no appointment expand control');
  e.status='maybe';e.participation={maximum:5,confirmed:5};f.c.paint(result);
  const full=f.events.querySelector('.portal-agenda-first-reply').querySelectorAll('button')[0];assert.equal(full.dataset.full,'true');full.onclick();assert.deepEqual(writes,['excused']);
  for(const info of [{observerOnly:true},{organizes:true},{canReply:false},{participation:{state:'cancelled'}}]){
@@ -74,10 +71,10 @@ test('Erste Rückmeldung öffnet nur eine Auswahl und speichert erst die gewähl
  trigger.onclick();assert.equal(chooser.hidden,false);assert.deepEqual(writes,[]);
  assert.equal(entry.hasAttribute('open'),false);
  chooser.querySelectorAll('button')[1].onclick();assert.deepEqual(writes,['excused']);
- entry.querySelector('.portal-agenda-toggle').onclick();assert.equal(chooser.hidden,true);
+ trigger.onclick();assert.equal(chooser.hidden,true);
  f.c.paint({events:[{...e,participation:{maximum:5,confirmed:5}}],uncertainReplies:false});
  const options=f.events.querySelector('.portal-agenda-first-reply').querySelectorAll('button');
- assert.deepEqual(options.map(x=>x.dataset.reply),['yes','excused']);
+ assert.deepEqual(options.filter(x=>!x.hidden).map(x=>x.dataset.reply),['yes','excused']);
  assert.equal(options[0].dataset.full,'true');options[0].onclick();assert.deepEqual(writes,['excused']);
 });
 test('Terminlink scrollt zur Terminkarte und lässt sie geschlossen',()=>{
@@ -103,25 +100,25 @@ test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppie
  assert.equal(days[0].querySelector('time').attributes['aria-current'],'date');
  assert.equal(days[2].querySelector('.portal-agenda-empty-day').textContent,'Kein Termin');
  assert.ok(f.events.querySelector('.portal-agenda-summary').querySelector('.portal-agenda-status').textContent==='Unsicher');
- f.events.querySelector('.portal-agenda-toggle').onclick();f.c.paint(result);
- assert.equal(f.events.querySelector('.portal-agenda-entry').hasAttribute('open'),true);
- const card=f.events.querySelector('article');assert.equal(card.dataset.status,'maybe');assert.equal(card.querySelectorAll('strong').find(n=>n.className.startsWith('portal-answer')).textContent,'');assert.equal(card.querySelectorAll('button').find(b=>b.dataset.reply==='maybe').textContent,'Unsicher');
+ f.c.paint(result);
+ assert.equal(f.events.querySelector('.portal-agenda-entry').hasAttribute('open'),false);
+ const card=f.events.querySelector('article');assert.equal(card.dataset.status,'maybe');assert.equal(card.querySelectorAll('strong').find(n=>n.className.startsWith('portal-answer')).textContent,'');assert.equal(card.parentElement.querySelectorAll('button').find(b=>b.dataset.reply==='maybe').textContent,'Unsicher');
 });
 test('Beim erneuten App-Start schließen beantwortete Karten, auch nach einer externen Rückmeldung',()=>{
  const f=fixture(),start=Date.now()+60000;
  const next=event('next',start,'yes'),later=event('later',start+60000);
  const result={events:[next,later]};
  f.c.paint(result);
- for(const toggle of f.events.querySelectorAll('.portal-agenda-toggle'))toggle.onclick();
+ for(const toggle of f.events.querySelectorAll('.portal-agenda-status'))toggle.onclick?.();
  f.c.collapseAnsweredCards();
- assert.deepEqual(f.events.querySelectorAll('.portal-agenda-entry').map(entry=>entry.hasAttribute('open')),[false,true]);
+ assert.deepEqual(f.events.querySelectorAll('.portal-agenda-entry').map(entry=>entry.hasAttribute('open')),[false,false]);
  later.status='excused';
  f.c.paint(result);
  assert.deepEqual(f.events.querySelectorAll('.portal-agenda-entry').map(entry=>entry.hasAttribute('open')),[false,false]);
 });
 test('Kurze Beschriftung der Rückmeldeübersicht behält die Gruppenführer-Berechtigung',()=>{
- const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('button').some(n=>n.className==='portal-overview-open'),false);
- f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').querySelector('span').textContent,'Rückmeldungen ansehen');
+ const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('button').some(n=>n.className==='portal-agenda-confirmed'),false);
+ f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').textContent,'Rückmeldungen');
 });
 
 test('Nachweishinweis zeigt nur Handlungsbedarf und kennzeichnet einen nicht bestätigten Datenstand',()=>{
@@ -319,7 +316,7 @@ test('Lange Terminlücke bleibt fortlaufend und der Sprung öffnet keine Karte',
  f.c.paint({events:[next],stale:true});
  assert.equal(f.events.querySelectorAll('.portal-agenda-day-row').length,13);
  assert.equal(f.events.querySelector('.portal-agenda-empty-day').textContent,'Kein Termin im letzten Stand');
- const button=f.events.querySelector('.portal-agenda-next'),entry=f.events.querySelector('.portal-agenda-entry'),toggle=entry.querySelector('.portal-agenda-toggle');
+ const button=f.events.querySelector('.portal-agenda-next'),entry=f.events.querySelector('.portal-agenda-entry'),toggle=entry.querySelector('.portal-agenda-content');
  assert.equal(button.textContent,'Zum nächsten Termin');button.onclick();
  assert.equal(toggle.focused,true);assert.equal(toggle.scrolled,true);assert.equal(entry.hasAttribute('open'),false);
 });
@@ -339,7 +336,7 @@ test('Beobachter sehen Information ohne Abstimmung und ohne Rückmeldungs-Badge;
  assert.match(card.className,/portal-event-observer/);
  assert.equal(card.querySelectorAll('div').find(n=>n.className==='portal-observer-info').attributes['aria-label'],'Nur zur Information');
  f.c.paint({events:[{...e,observerOnly:false,canReply:true}]});
- assert.equal(f.events.querySelector('article').querySelectorAll('button').filter(button=>button.dataset.reply).length,3);
+ assert.equal(f.events.querySelector('.portal-agenda-entry').querySelectorAll('button').filter(button=>button.dataset.reply&&!button.hidden).length,2);
 });
 
 test('Terminleiste verwendet dieselben gesetzlichen Feiertage und Ferien wie der Jahresplan',()=>{
