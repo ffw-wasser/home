@@ -1932,3 +1932,34 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 .portal-agenda-day-row:has(.portal-agenda-entry) > .portal-agenda-day { min-height: 42px; }
 .portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-today-label:has(+ .portal-agenda-day-marks) { grid-row: auto; }
 .portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-today-label + .portal-agenda-day-marks { grid-row: auto; }
+
+/* Unified calendar date tiles and clear school holiday boundaries. */
+#portal-events { --agenda-day-width: clamp(46px, 12.5vw, 52px); }
+#portal-events .portal-agenda-month { --agenda-row-gap: .35rem; }
+#portal-events .portal-agenda-month::before { display: none; }
+#portal-events .portal-agenda-day-row { align-items: start; }
+#portal-events .portal-agenda-day-row > .portal-agenda-day {
+  display: grid; place-content: center; gap: .05em; min-block-size: max(48px, 2.8em);
+  padding: .2em .1em; font-size: .75rem; font-weight: 650;
+  line-height: 1.15; border-radius: .65rem; background: #e2e7ec; color: #526170;
+}
+#portal-events .portal-agenda-day-row > .portal-agenda-day strong {
+  font-size: 1.25rem; line-height: 1.15; font-weight: 750; color: #182330;
+}
+#portal-events .portal-agenda-day-row > .portal-agenda-day[aria-current=date] {
+  background: #782b3c; border-color: #782b3c; color: #fff;
+}
+#portal-events .portal-agenda-day-row > .portal-agenda-day[aria-current=date] strong { color: #fff; }
+#portal-events .portal-agenda-day-row:has(> .portal-agenda-day[aria-current=date]) { background: transparent; }
+#portal-events .portal-agenda-empty-row { min-block-size: 100%; box-shadow: none; align-items: center; }
+#portal-events .portal-agenda-day-quiet .portal-agenda-empty-row:not(:has(.portal-agenda-day-marks))::before { width: 100%; border-color: #dce2e8; }
+#portal-events .portal-agenda-day-mark[data-kind=school][data-boundary] {
+  display: grid; gap: .15em; padding: .42em .65em; border-radius: .65rem;
+  background: #f2e7d0; color: #755625; font-weight: 700;
+}
+#portal-events .portal-agenda-holiday-range { display: block; font-size: .85em; font-weight: 500; }
+#portal-events .portal-agenda-day-marks { align-items: center; }
+@media (forced-colors: active) {
+  #portal-events .portal-agenda-day-mark[data-boundary] { border: 1px solid CanvasText; }
+  #portal-events .portal-agenda-day-row > .portal-agenda-day[aria-current=date] { border: 2px solid Highlight; }
+}
