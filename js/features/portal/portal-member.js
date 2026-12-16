@@ -154,14 +154,19 @@
    check.setAttribute('aria-describedby',notice.id);check.hidden=true;check.onclick=()=>retry();
    feedback.append(notice,check);response.append(feedback);
   }
-  content.append(topic,meta,response);
+  content.append(topic,meta);
   const toggle=node('button');
   toggle.type='button';
   toggle.className='portal-agenda-toggle';
   toggle.dataset.topic=topic.textContent;
   toggle.setAttribute('aria-controls',card.id);
   toggle.onclick=()=>toggleAgendaAtPosition(entry,!entry.hasAttribute('open'));
-  summary.append(content,toggle);
+  toggle.append(content);
+  summary.append(toggle,response);
+  // In the expanded layout the title also provides a convenient touch target;
+  // the existing arrow remains the keyboard-accessible collapse control.
+  const expandedTitle=card.querySelector('h3');
+  if(expandedTitle){expandedTitle.classList.add('portal-agenda-expanded-title');expandedTitle.onclick=()=>{toggleAgendaAtPosition(entry,false);toggle.focus({preventScroll:true});};}
   entry.append(summary,card);
   setAgendaOpen(entry,open);
   return entry;
