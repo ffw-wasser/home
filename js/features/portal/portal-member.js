@@ -66,15 +66,6 @@
   const clock=event.allDay?'Ganztägig':agendaClockFormat.format(event.start)+' Uhr';
   const topic=node('strong',eventTopic(event));
   topic.className='portal-agenda-topic';
-  const location=event.location||'GH Wasser';
-  const meta=node('span',featured?location:clock+' · '+location);
-  meta.className='portal-agenda-meta';
-  if(featured){
-   const timing=node('time',event.start<=Date.now()?'Läuft bereits':clock);
-   timing.className='portal-agenda-timing';
-   timing.dateTime=event.allDay?calendarDay(event.start):new Date(event.start).toISOString();
-   content.append(timing);
-  }
   const canCycle=event.canReply!==false&&event.start>Date.now()&&agendaStatus(event)[0]!=='info';
   const canOverview=event.canManage===true||result.leader;
   const response=node('span'),status=node(canCycle?'button':'span'),count=node(canOverview?'button':'span');
@@ -127,19 +118,32 @@
    check.setAttribute('aria-describedby',notice.id);check.hidden=true;check.onclick=()=>retry();
    feedback.append(notice,check);response.append(feedback);
   }
-  content.append(topic,meta);
-  content.setAttribute('tabindex','-1');
-  // Keep the existing calendar action on the visible time, not on the card.
-  const calendar=node('button',clock);
+  const meta=node('span');
+  meta.className='portal-agenda-meta';
+  const timing=node('time');
+  timing.className='portal-agenda-timing';
+  timing.dateTime=event.allDay?calendarDay(event.start):new Date(event.start).toISOString();
+  const running=featured&&event.start<=Date.now();
+  const calendar=node('button',running?'Läuft bereits':clock);
   calendar.type='button';calendar.className='portal-agenda-calendar';
-  calendar.setAttribute('aria-label',clock+' – Kalender öffnen');
+  calendar.setAttribute('aria-label',(running?'Läuft bereits · ':'')+clock+' – Kalender öffnen');
   calendar.setAttribute('aria-haspopup','dialog');calendar.onclick=()=>g.H2OCalendar.show(event);
-  if(featured){const timing=content.querySelector('time');calendar.textContent=timing.textContent;timing.textContent='';timing.append(calendar);}
-  else {meta.textContent=location;content.append(calendar);}
+  timing.append(calendar);
+  const place=node('span',event.location||'GH Wasser');
+  place.className='portal-agenda-place';
+  meta.append(timing,place);
+  content.append(topic,meta);
   const clothing=event.clothing==='Einsatz'?'Einsatzkleidung':event.clothing;
-  if(clothing){const label=node('span','👕 '+clothing);label.className='portal-agenda-meta';content.append(label);}
   const type=String(event.sessionType||'').trim();
-  if(type&&type!==topic.textContent){const badge=node('span',type);badge.className='portal-agenda-type';content.append(badge);}
+  const showType=type&&type!==topic.textContent;
+  if(clothing||showType){
+   const details=node('span');
+   details.className='portal-agenda-details';
+   if(clothing)details.append(node('span',clothing));
+   if(showType){const label=node('span',type);label.className='portal-agenda-type';details.append(label);}
+   content.append(details);
+  }
+  content.setAttribute('tabindex','-1');
   summary.append(content,response);
   entry.append(summary,card);
   card.hidden=true;

@@ -765,7 +765,7 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   --agenda-day-width: clamp(42px, 12vw, 52px);
   --agenda-rail-gap: clamp(6px, 2vw, 10px);
   --agenda-public-holiday: #e3f3dd;
-  --agenda-school-holiday-band: #f5ebd3;
+  --agenda-school-holiday-line: #a88746;
   min-width: 0;
 }
 .portal-agenda-group { margin: 0 0 1.15rem; min-width: 0; }
@@ -986,46 +986,31 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-/* Holiday band is confined to the date rail, including gaps between days. */
+/* Mark a continuous break beside the dates. Full-width cards interrupt the line. */
 .portal-agenda-day-row[data-school-holiday]::before {
   content: "";
   position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
   inset-inline-start: 0;
-  inline-size: var(--agenda-day-width);
   inset-block: 0;
-  background: var(--agenda-school-holiday-band);
+  inline-size: 2px;
+  background: var(--agenda-school-holiday-line);
   pointer-events: none;
+  z-index: 1;
 }
 .portal-agenda-day-row[data-school-holiday]:not([data-school-holiday] + [data-school-holiday])::before {
-  border-start-start-radius: .65rem;
-  border-start-end-radius: .65rem;
+  border-start-start-radius: 2px;
+  border-start-end-radius: 2px;
 }
 .portal-agenda-day-row[data-school-holiday]:not(:has(+ [data-school-holiday]))::before {
-  border-end-start-radius: .65rem;
-  border-end-end-radius: .65rem;
+  border-end-start-radius: 2px;
+  border-end-end-radius: 2px;
 }
-.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday])::before {
+.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday]):not(:has(.portal-agenda-entry))::before {
   inset-block-end: calc(-1 * var(--agenda-row-gap));
 }
-.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry):has(+ [data-school-holiday] .portal-agenda-entry)::before {
-  inset-block-end: calc(-1 * (var(--agenda-row-gap) + max(calc(12px - var(--agenda-row-gap)), var(--agenda-card-row-gap))));
-}
-.portal-agenda-day-row[data-school-holiday] > .portal-agenda-day {
-  position: relative;
-  background: transparent;
-  color: #66573e;
-}
-.portal-agenda-day-row[data-school-holiday] > .portal-agenda-day[aria-current=date] {
-  background: #782b3c;
-  color: #fff;
-}
 @media (forced-colors: active) {
-  .portal-agenda-day-row[data-school-holiday]::before { border-inline: 1px solid CanvasText; }
-}
-/* The date chip still gives Today and public holidays priority. */
-.portal-agenda-day-row[data-public-holiday] > .portal-agenda-day:not([aria-current=date]) {
-  background: var(--agenda-public-holiday);
-  color: #285127;
+  .portal-agenda-day-row[data-school-holiday]::before { border-inline-start: 2px solid CanvasText; }
 }
 .portal-agenda-day-marks {
   display: flex;
@@ -1128,17 +1113,6 @@ body.h2o-portal.portal-terms-header > #deckel-main {
 }
 .portal-agenda-featured :is(.portal-agenda-meta, .portal-agenda-confirmed, .portal-agenda-status[data-state=info]) {
   color: #fff6f4;
-}
-.portal-agenda-timing {
-  margin-bottom: .25rem;
-  padding: .22em .6em;
-  border-radius: .375rem;
-  background: #f1e2e6;
-  color: #79283b;
-  font-size: clamp(1.125rem, 1.04rem + .45vw, 1.375rem);
-  font-weight: 800;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
 }
 .portal-agenda-status:is([data-state=yes], [data-state=excused], [data-state=maybe], [data-state=open]) {
   padding-inline: .5rem;
@@ -1911,34 +1885,33 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 
 /* H2O: calm agenda, generous touch targets, unchanged event behavior. */
 .portal-agenda-month::before { background: #dce2e8; }
-.portal-agenda-day-row:not([data-school-holiday]):not([data-public-holiday]) > .portal-agenda-day:not([aria-current=date]) { background: transparent; color: #526170; }
+.portal-agenda-day:not([aria-current=date]) { background: transparent; color: #526170; }
 .portal-agenda-day-quiet .portal-agenda-day { font-weight: 600; }
 .portal-agenda-day-quiet .portal-agenda-empty-row:not(:has(.portal-agenda-day-marks))::before { width: 100%; }
 .portal-agenda-entry { border-color: #d2d9e1; border-radius: 1rem; box-shadow: none; }
 .portal-agenda-entry[open] { border-color: #9cabb9; }
-.portal-agenda-summary { align-items: end; gap: .5rem; padding: .75rem; }
-.portal-agenda-content { gap: .35rem; hyphens: manual; }
+.portal-agenda-summary { align-items: end; gap: .3rem; padding: .55rem .65rem; }
+.portal-agenda-content { gap: .15rem; hyphens: manual; }
 .portal-agenda-topic { color: #182330; }
 .portal-agenda-featured:not([open]) { border-top: 5px solid #79283b; }
-.portal-agenda-featured:not([open]) .portal-agenda-summary { background: #fff; color: #182330; padding: .75rem; }
+.portal-agenda-featured:not([open]) .portal-agenda-summary { background: #fff; color: #182330; padding: .55rem .65rem; }
 .portal-agenda-featured:not([open]) .portal-agenda-content::before { content: "NÄCHSTER TERMIN"; color: #79283b; font-size: .75rem; font-weight: 700; letter-spacing: .04em; }
 .portal-agenda-featured :is(.portal-agenda-meta,.portal-agenda-confirmed,.portal-agenda-status[data-state=info]) { color: #526170; }
-#portal-events button.portal-agenda-status { min-height: 58px; min-width: min(100%, 5.5rem); padding: .45rem .7rem; }
-#portal-events :is(.portal-agenda-first-reply button,button.portal-agenda-reply-retry,.portal-reply-switch button) { min-height: 58px; }
+#portal-events button.portal-agenda-status { min-height: 44px; min-width: min(100%, 5.5rem); padding: .35rem .55rem; }
 #portal-events .portal-agenda-toggle, #portal-events .portal-agenda-featured .portal-agenda-toggle, #portal-events .portal-agenda-entry[open] .portal-agenda-toggle { width: 52px; min-height: 52px; background: #edf1f5; color: #344454; border-color: transparent; }
 .portal-agenda-toggle::after { width: .55rem; height: .55rem; }
 #portal-events .portal-agenda-featured :is(.portal-agenda-toggle,button.portal-agenda-status,button.portal-agenda-reply-retry,.portal-agenda-first-reply button):focus-visible { outline-color: #176eb1; }
 #portal-events .portal-agenda-entry :is(.portal-event-badges,.portal-event h3) { padding-inline-end: 56px; }
 #portal-events .portal-agenda-featured:not([open]) .portal-agenda-toggle:active { background: #dce2e8; }
 @media (max-width: 480px) {
-  .portal-agenda-summary,.portal-agenda-featured:not([open]) .portal-agenda-summary { padding: .55rem; gap: .4rem; }
+  .portal-agenda-summary,.portal-agenda-featured:not([open]) .portal-agenda-summary { padding: .5rem .55rem; gap: .3rem; }
 }
 @media (forced-colors: active) {
   #portal-events .portal-agenda-toggle { border-color: ButtonText; }
 }
 
 /* Authorized participants can open the same overview directly from the count. */
-#portal-events button.portal-agenda-confirmed { width: auto; max-width: 100%; min-height: 58px; margin: 0; padding: .45rem .7rem; border: 0; border-radius: .75rem; background: #edf1f5; color: #344454; box-shadow: none; white-space: normal; overflow-wrap: anywhere; }
+#portal-events button.portal-agenda-confirmed { width: auto; max-width: 100%; min-height: 44px; margin: 0; padding: .35rem .55rem; border: 0; border-radius: .75rem; background: #edf1f5; color: #344454; box-shadow: none; white-space: normal; overflow-wrap: anywhere; }
 #portal-events button.portal-agenda-confirmed::after { content: ''; display: inline-block; width: .42em; height: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); margin-inline-start: .45em; vertical-align: .1em; }
 #portal-events button.portal-agenda-confirmed:focus-visible { outline: 3px solid #176eb1; outline-offset: 2px; }
 #portal-events button.portal-agenda-confirmed:active { background: #dce2e8; }
@@ -1948,9 +1921,22 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 /* Static agenda: one compact information area and independent response controls. */
 .portal-agenda-entry > .portal-agenda-summary { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .portal-agenda-entry .portal-agenda-response > :is(button.portal-agenda-status,button.portal-agenda-confirmed) { flex: 1 1 6rem; min-width: 0; }
-#portal-events button.portal-agenda-calendar { width: auto; min-height: 44px; margin: 0; padding: .2rem .4rem; border: 0; background: transparent; color: #344454; box-shadow: none; font-size: .875rem; text-decoration: underline; text-underline-offset: .15em; white-space: normal; }
-#portal-events .portal-agenda-timing button.portal-agenda-calendar { color: #79283b; font-size: inherit; font-weight: inherit; }
-.portal-agenda-type { font-size: .875rem; color: #526170; font-weight: 650; }
+/* Keep time and place together, with room for a long place at larger text sizes. */
+.portal-agenda-meta, .portal-agenda-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .1rem .4rem;
+  inline-size: 100%;
+  min-width: 0;
+}
+.portal-agenda-timing { min-width: 0; max-width: 100%; }
+.portal-agenda-place { flex: 1 1 8ch; min-width: 0; }
+.portal-agenda-place::before, .portal-agenda-details > span + span::before { content: "· "; }
+.portal-agenda-details { font-size: .875rem; line-height: 1.35; color: #526170; }
+.portal-agenda-type { font-weight: 650; }
+#portal-events button.portal-agenda-calendar { width: auto; min-height: 44px; max-width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: #344454; box-shadow: none; font-size: inherit; text-decoration: underline; text-underline-offset: .15em; white-space: normal; overflow-wrap: anywhere; }
+#portal-events .portal-agenda-featured button.portal-agenda-calendar { color: #79283b; }
 #portal-events .portal-agenda-entry > .portal-agenda-extra:not([hidden]) { display: block; padding: 0 .75rem .65rem; margin: 0; }
 #portal-events .portal-agenda-extra .portal-event-content > :not(.portal-event-participation),#portal-events .portal-agenda-extra > .portal-answer { display: none; }
 #portal-events .portal-agenda-first-reply button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -3px; }
@@ -1972,16 +1958,6 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   position: relative;
   background: #fff;
 }
-.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry)::before {
-  inset-block-end: auto;
-  block-size: 42px;
-  border-radius: .65rem;
-}
-.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry) > .portal-agenda-day { background: var(--agenda-school-holiday-band); }
-.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry) > .portal-agenda-day[aria-current=date] { background: #782b3c; }
-.portal-agenda-day-row[data-school-holiday][data-public-holiday]:has(.portal-agenda-entry) > .portal-agenda-day:not([aria-current=date]) { background: var(--agenda-public-holiday); }
-.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday] .portal-agenda-entry)::before { inset-block-end: 0; }
-.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry)::before { inset-block-end: auto; }
 .portal-agenda-day-row:has(.portal-agenda-entry) > .portal-agenda-day { min-height: 42px; }
 .portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-today-label:has(+ .portal-agenda-day-marks) { grid-row: auto; }
 .portal-agenda-day-content:has(> .portal-agenda-entry) > .portal-agenda-today-label + .portal-agenda-day-marks { grid-row: auto; }
