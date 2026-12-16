@@ -50,10 +50,10 @@ function inspect(){
    holidayLabel:getComputedStyle(days[3].querySelector('[data-kind=public]')).backgroundColor,
    empty:!days[3].querySelector('.portal-agenda-entry')};
  });
- assert.ok(holidays.dates.every(color=>color==='rgba(0, 0, 0, 0)')&&holidays.empty,'holiday dates keep the page background');
+ assert.ok(holidays.dates.every(color=>color==='rgb(226, 231, 236)')&&holidays.empty,'holiday date tiles use the same blue-gray as other dates');
  assert.ok(holidays.rowMarkers.every(marker=>marker==='none'),'holiday rows have no stripe');
  assert.equal(holidays.card,'rgb(255, 255, 255)','the appointment card stays white');
- assert.equal(holidays.schoolLabel,'rgba(0, 0, 0, 0)','school holidays have plain text instead of a badge');
+ assert.equal(holidays.schoolLabel,'rgb(242, 231, 208)','school holiday start has the approved sand-colored highlight');
  assert.equal(holidays.holidayLabel,'rgb(227, 243, 221)','the public-holiday label stays green');
  assert.equal(holidays.today,'rgb(120, 43, 60)','Today remains bordeaux');
  for(const height of [600,900]){await page.setViewportSize({width,height});await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
