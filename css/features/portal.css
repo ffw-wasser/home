@@ -765,7 +765,7 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   --agenda-day-width: clamp(42px, 12vw, 52px);
   --agenda-rail-gap: clamp(6px, 2vw, 10px);
   --agenda-public-holiday: #e3f3dd;
-  --agenda-school-holiday-band: #fcf9e9;
+  --agenda-school-holiday-band: #f5ebd3;
   min-width: 0;
 }
 .portal-agenda-group { margin: 0 0 1.15rem; min-width: 0; }
@@ -986,29 +986,41 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-/* Connect neighboring school-holiday rows without tinting their event cards. */
-.portal-agenda-day-row[data-school-holiday] {
-  background-color: var(--agenda-school-holiday-band);
+/* Holiday band is confined to the date rail, including gaps between days. */
+.portal-agenda-day-row[data-school-holiday]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: var(--agenda-day-width);
+  inset-block: 0;
+  background: var(--agenda-school-holiday-band);
+  pointer-events: none;
 }
-.portal-agenda-day-row[data-school-holiday]:not([data-school-holiday] + [data-school-holiday]) {
+.portal-agenda-day-row[data-school-holiday]:not([data-school-holiday] + [data-school-holiday])::before {
   border-start-start-radius: .65rem;
   border-start-end-radius: .65rem;
 }
-.portal-agenda-day-row[data-school-holiday]:not(:has(+ [data-school-holiday])) {
+.portal-agenda-day-row[data-school-holiday]:not(:has(+ [data-school-holiday]))::before {
   border-end-start-radius: .65rem;
   border-end-end-radius: .65rem;
 }
-.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday])::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 100%;
-  block-size: var(--agenda-row-gap);
-  background-color: inherit;
-  pointer-events: none;
+.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday])::before {
+  inset-block-end: calc(-1 * var(--agenda-row-gap));
 }
-.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry):has(+ [data-school-holiday] .portal-agenda-entry)::after {
-  block-size: calc(var(--agenda-row-gap) + var(--agenda-card-row-gap));
+.portal-agenda-day-row[data-school-holiday]:has(.portal-agenda-entry):has(+ [data-school-holiday] .portal-agenda-entry)::before {
+  inset-block-end: calc(-1 * (var(--agenda-row-gap) + max(calc(12px - var(--agenda-row-gap)), var(--agenda-card-row-gap))));
+}
+.portal-agenda-day-row[data-school-holiday] > .portal-agenda-day {
+  position: relative;
+  background: transparent;
+  color: #66573e;
+}
+.portal-agenda-day-row[data-school-holiday] > .portal-agenda-day[aria-current=date] {
+  background: #782b3c;
+  color: #fff;
+}
+@media (forced-colors: active) {
+  .portal-agenda-day-row[data-school-holiday]::before { border-inline: 1px solid CanvasText; }
 }
 /* The date chip still gives Today and public holidays priority. */
 .portal-agenda-day-row[data-public-holiday] > .portal-agenda-day:not([aria-current=date]) {
