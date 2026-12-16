@@ -111,14 +111,14 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
  const todayRow=rail.first();
  assert.equal(await todayRow.locator('[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
- assert.equal(await todayRow.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(241, 226, 230)');
+ assert.equal(await todayRow.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
  assert.equal(await todayRow.locator('.portal-agenda-today-label').textContent(),'Heute');
 
  assert.equal(await rail.first().getByText('Kein Termin',{exact:true}).isVisible(),true);
  assert.equal(await rail.nth(1).locator('article').count(),1);
  assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).count(),1,'empty day label remains in accessible markup');
  assert.equal(await rail.nth(2).locator('.portal-agenda-empty-day').evaluate(n=>getComputedStyle(n).clipPath),'inset(50%)');
- assert.ok((await rail.nth(2).boundingBox()).height<(await rail.first().boundingBox()).height,'non-today empty days are compact');
+ assert.equal((await rail.nth(2).locator('.portal-agenda-day').boundingBox()).height,(await rail.first().locator('.portal-agenda-day').boundingBox()).height,'all date tiles have the same height');
  // Every appointment card spans the agenda width and keeps the date above it.
  const cardGeometry=entry=>entry.evaluate(n=>{
   const row=n.closest('.portal-agenda-day-row'),date=row.querySelector('.portal-agenda-day');
@@ -286,15 +286,15 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await portal.evaluate(()=>DeckelMobile.show(true));
  const vacation=portal.locator('.portal-agenda-day-row[data-day="2026-12-23"]');
  const both=portal.locator('.portal-agenda-day-row[data-day="2026-12-25"]');
- assert.equal(await vacation.locator('.portal-agenda-day-mark[data-kind=school]').textContent(),'Weihnachtsferien');
+ assert.match(await vacation.locator('.portal-agenda-day-mark[data-kind=school]').textContent(),/^Beginn: Weihnachtsferien/); assert.equal(await vacation.locator('.portal-agenda-holiday-range').textContent(),'23. Dezember – 9. Januar');
  assert.equal(await vacation.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
  for(const row of [vacation,both]){
   assert.equal(await row.evaluate(n=>getComputedStyle(n,'::before').content),'none','holiday rows have no stripe');
  }
- assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
- assert.equal(await vacation.locator('[data-kind=school]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','the holiday label has no badge');
+ assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(226, 231, 236)');
+ assert.equal(await vacation.locator('[data-kind=school]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(242, 231, 208)','holiday start is highlighted');
  assert.equal(await both.locator('.portal-agenda-day-mark[data-kind=public]').textContent(),'1. Weihnachtsfeiertag');
- assert.equal(await both.locator('.portal-agenda-day').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
+ assert.equal(await both.locator('.portal-agenda-day').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(226, 231, 236)');
  assert.equal(await both.locator('[data-kind=public]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(227, 243, 221)');
  assert.match(await both.locator('.portal-agenda-day').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
  for(const width of [320,390,844]){
