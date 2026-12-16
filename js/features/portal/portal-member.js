@@ -730,7 +730,7 @@
 
    const status=node('strong');status.setAttribute('role','status');if(!event.observerOnly&&event.start<=Date.now())status.textContent='Rückmeldung geschlossen';status.className='portal-answer portal-answer-'+event.status;card.append(status);
 
-   const cardDate=node('time');cardDate.className=date.className;cardDate.dateTime=date.dateTime;cardDate.setAttribute('aria-label',agendaDateFormat.format(stamp));if(day===today)cardDate.setAttribute('aria-current','date');cardDate.append(node('span',agendaWeekdayFormat.format(stamp).replace(/\.$/,'')),node('strong',day.slice(-2)));
+   const cardDate=node('time');cardDate.className=date.className;cardDate.dateTime=date.dateTime;cardDate.setAttribute('aria-label',[agendaDateFormat.format(stamp),...(globalThis.PublicHolidays?.forDay(day)??[]).map(h=>h.name),...(globalThis.SchoolHolidays?.forDay(day)??[]).map(h=>h.name)].join(' · '));if(day===today)cardDate.setAttribute('aria-current','date');cardDate.append(node('span',agendaWeekdayFormat.format(stamp).replace(/\.$/,'')),node('strong',day.slice(-2)));
    content.append(agendaEntry(event,card,result,{featured,date:cardDate}));
   }
  }
