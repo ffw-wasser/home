@@ -121,11 +121,11 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal((await rail.nth(2).locator('.portal-agenda-day').boundingBox()).height,(await rail.first().locator('.portal-agenda-day').boundingBox()).height,'all date tiles have the same height');
  // Every appointment card spans the agenda width and keeps the date above it.
  const cardGeometry=entry=>entry.evaluate(n=>{
-  const row=n.closest('.portal-agenda-day-row'),date=row.querySelector('.portal-agenda-day');
+  const row=n.closest('.portal-agenda-day-row'),date=n.querySelector('.portal-agenda-card-header .portal-agenda-day');
   const a=row.getBoundingClientRect(),d=date.getBoundingClientRect(),b=n.getBoundingClientRect();
   const main=document.getElementById('deckel-main');
   return {full:Math.abs(a.left-b.left)<1&&Math.abs(a.right-b.right)<1,
-   dateClear:d.height>=40&&d.bottom<=b.top&&date.scrollWidth<=date.clientWidth+1,
+   dateClear:d.height>=40&&d.top>=b.top&&d.bottom<=b.bottom&&d.left>=b.left&&date.scrollWidth<=date.clientWidth+1,
    mainFits:main.scrollWidth<=main.clientWidth+1,mainWidth:main.getBoundingClientRect().width};
  });
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){
@@ -135,10 +135,10 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({viewport,bounds}));
   assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
   const information=await entry.evaluate(card=>{
-   const clock=card.querySelector('.portal-agenda-calendar').getBoundingClientRect();
+   const clock=card.querySelector('.portal-agenda-timing').getBoundingClientRect();
    const place=card.querySelector('.portal-agenda-place').getBoundingClientRect();
    const [clothing,type]=[...card.querySelector('.portal-agenda-details').children].map(n=>n.getBoundingClientRect());
-   return {timeAndPlace:clock.right<=place.left&&clock.top<=place.top&&place.bottom<=clock.bottom,
+   return {timeAndPlace:clock.right<=place.left&&Math.abs(clock.top-place.top)<2,
     clothingAndType:Math.abs(clothing.top-type.top)<1&&clothing.right<=type.left};
   });
   assert.deepEqual(information,{timeAndPlace:true,clothingAndType:true},'appointment info fits side by side '+viewport.width);
@@ -162,7 +162,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   await portal.setViewportSize({width,height:1024});await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const card=portal.locator('#portal-events .portal-agenda-entry').first(),clock=card.getByRole('button',{name:/Kalender öffnen/});
   assert.equal(await card.locator('.portal-event-date,.portal-calendar-week-grid').count(),0);
-  assert.equal(await rail.nth(1).locator('time.portal-agenda-day').isVisible(),true,'date remains visible with large text');
+  assert.equal(await rail.nth(1).locator('.portal-agenda-card-header time.portal-agenda-day').isVisible(),true,'date remains visible with large text');
   assert.ok(await clock.evaluate(n=>n.getBoundingClientRect().height>=44&&n.scrollWidth<=n.clientWidth+1),'clock action fits, including 44px touch height '+width+'/'+scale);
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
@@ -294,9 +294,9 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(226, 231, 236)');
  assert.equal(await vacation.locator('[data-kind=school]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(242, 231, 208)','holiday start is highlighted');
  assert.equal(await both.locator('.portal-agenda-day-mark[data-kind=public]').textContent(),'1. Weihnachtsfeiertag');
- assert.equal(await both.locator('.portal-agenda-day').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(226, 231, 236)');
+ assert.equal(await both.locator('.portal-agenda-card-header .portal-agenda-day').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(226, 231, 236)');
  assert.equal(await both.locator('[data-kind=public]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(227, 243, 221)');
- assert.match(await both.locator('.portal-agenda-day').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
+ assert.match(await both.locator('.portal-agenda-card-header .portal-agenda-day').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
  for(const width of [320,390,844]){
   await portal.setViewportSize({width,height:width===844?390:740});
   const entry=both.locator('.portal-agenda-entry');
@@ -306,7 +306,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  }
  await portal.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
  await reloadAppointments();
- assert.equal(await both.locator('time[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
+ assert.equal(await both.locator('.portal-agenda-card-header time[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
  assert.deepEqual(await both.locator('.portal-agenda-day-mark').allTextContents(),['1. Weihnachtsfeiertag','Weihnachtsferien']);
  const featured=both.locator('.portal-agenda-featured');
  assert.equal(await featured.count(),1,'upcoming appointment on today is still highlighted');
