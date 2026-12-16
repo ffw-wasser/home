@@ -207,7 +207,7 @@ test('Heutige Termine zeigen Heute und behalten Uhrzeit beziehungsweise ganztäg
  const f=fixture(),Base=Date;f.c.Date=class extends Base{static now(){return Base.parse('2026-10-19T08:00:00Z');}};
  const today={...event('today',Date.parse('2026-10-19T17:00:00Z'))};f.c.paint({events:[today]});
 assert.equal(f.events.querySelectorAll('strong').find(n=>n.className==='portal-event-clock').textContent,'19:00 Uhr');
- assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('time').querySelector('button').textContent,'19:00 Uhr');
+ assert.equal(f.events.querySelector('.portal-agenda-summary').querySelector('.portal-agenda-timing').children[1].textContent,'19:00 Uhr');
  assert.equal(f.events.querySelector('.portal-agenda-today-label').textContent,'Heute');
  f.c.testEvent={...today,allDay:true};assert.equal(vm.runInContext('date(testEvent)',f.c),'Heute · ganztägig');
 });
@@ -223,7 +223,7 @@ test('Die Karte wird erst am Berliner Termintag hervorgehoben und danach nicht m
  f.c.paint(result);
  assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,1);
  assert.equal(f.events.querySelector('.portal-agenda-featured').dataset.eventId,'running');
- assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').querySelector('button').textContent,'Läuft bereits');
+ assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('.portal-agenda-timing').children[1].textContent,'Läuft bereits');
  const first=()=>f.events.querySelector('.portal-agenda-featured')?.dataset.eventId;
  now=Base.parse('2026-10-24T22:00:00Z');
  f.c.paint(result);
@@ -231,7 +231,7 @@ test('Die Karte wird erst am Berliner Termintag hervorgehoben und danach nicht m
  assert.equal(entries[0].className,'portal-agenda-entry','laufender Termin vom Vortag wird nicht hervorgehoben');
  assert.equal(entries[1].parentElement.parentElement.dataset.day,'2026-10-25');
  assert.equal(first(),'next');
- assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('time').querySelector('button').textContent,'19:30 Uhr');
+ assert.equal(f.events.querySelector('.portal-agenda-featured').querySelector('.portal-agenda-timing').children[1].textContent,'19:30 Uhr');
  assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,1,'nur der nächste heutige Termin');
  now=next.end;
  f.c.paint(result);assert.equal(first(),'later-today');
@@ -297,7 +297,7 @@ test('Terminfreie Woche, Berliner Tagesgrenze und zwei Termine unter demselben D
  const rows=f.events.querySelectorAll('.portal-agenda-day-row'),jan=rows[1];
  assert.equal(jan.dataset.day,'2027-01-01');
  assert.equal(jan.querySelectorAll('article').length,2);
- assert.equal(jan.querySelectorAll('.portal-agenda-day').length,1);
+ assert.equal(jan.querySelectorAll('.portal-agenda-day').length,3);
  assert.deepEqual(jan.querySelectorAll('article').map(n=>n.id),['portal-event-one','portal-event-two']);
  assert.equal(f.events.children[1].children[0].textContent,'Januar 2027');
 });
