@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('js/features/portal/portal-member.js','utf8');
 class Node{
- constructor(tag='div',text=''){this.tagName=tag;this.textContent=text;this.children=[];this.dataset={};this.open=false;this.hidden=false;}
+ constructor(tag='div',text=''){this.classList={add:(value)=>{this.className=((this.className||'')+' '+value).trim();}};this.tagName=tag;this.textContent=text;this.children=[];this.dataset={};this.open=false;this.hidden=false;}
  get childElementCount(){return this.children.length;}
  append(...nodes){for(const node of nodes)node.parentElement=this;this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){(this.attributes??={})[name]=value;}
@@ -39,17 +39,26 @@ test('Erneutes Tippen nimmt nur die ausgewählte Antwort zurück und bietet kein
  buttons.find(b=>b.dataset.reply==='maybe').onclick();
  assert.deepEqual(writes,[['reply','open'],['reply','excused'],['reply','open']]);
 });
-test('Zugeklappte Terminkarte wechselt die Rückmeldung im Kreis, der Pfeil öffnet separat',()=>{
+test('Zugeklappte Terminkarte öffnet bei jedem Status die Auswahl ohne automatische Speicherung',()=>{
  const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];
  f.c.reply=(ev,value)=>{writes.push(value);ev.status=value;};
- const result={uncertainReplies:true,events:[e]};f.c.paint(result);
- const entry=f.events.querySelector('.portal-agenda-entry'),status=entry.querySelector('.portal-agenda-status'),toggle=entry.querySelector('.portal-agenda-toggle');
- for(let i=0;i<3;i++){status.onclick();assert.equal(entry.hasAttribute('open'),false);}
- assert.deepEqual(writes,['excused','maybe','yes']);
+ const result={uncertainReplies:true,events:[e]};
+ for(const value of ['yes','excused','maybe','open']){
+  e.status=value;f.c.paint(result);
+  const entry=f.events.querySelector('.portal-agenda-entry'),status=entry.querySelector('.portal-agenda-status'),chooser=entry.querySelector('.portal-agenda-first-reply');
+  status.onclick();assert.equal(chooser.hidden,false);assert.equal(entry.hasAttribute('open'),false);
+  assert.equal(status.attributes['aria-expanded'],'true');
+  status.onclick();assert.equal(chooser.hidden,true);
+ }
+ assert.deepEqual(writes,[]);
+ e.status='yes';f.c.paint(result);
+ const entry=f.events.querySelector('.portal-agenda-entry'),status=entry.querySelector('.portal-agenda-status'),chooser=entry.querySelector('.portal-agenda-first-reply'),toggle=entry.querySelector('.portal-agenda-toggle');
+ status.onclick();chooser.querySelectorAll('button')[0].onclick();assert.deepEqual(writes,[]);assert.equal(chooser.hidden,true);
+ status.onclick();chooser.querySelectorAll('button')[1].onclick();assert.deepEqual(writes,['excused']);
  toggle.onclick();assert.equal(toggle.attributes['aria-expanded'],'true');
  toggle.onclick();assert.equal(toggle.attributes['aria-expanded'],'false');
- e.status='maybe';e.participation={maximum:5,confirmed:5};
- assert.equal(f.c.nextAgendaReply(e,result),'excused','ausgebuchte Termine überspringen die Zusage');
+ e.status='maybe';e.participation={maximum:5,confirmed:5};f.c.paint(result);
+ const full=f.events.querySelector('.portal-agenda-first-reply').querySelectorAll('button')[0];assert.equal(full.dataset.full,'true');full.onclick();assert.deepEqual(writes,['excused']);
  for(const info of [{observerOnly:true},{organizes:true},{canReply:false},{participation:{state:'cancelled'}}]){
   f.c.paint({events:[{...e,...info}]});
   assert.equal(f.events.querySelector('.portal-agenda-status').tagName,'span');

@@ -44,7 +44,7 @@ const root=path.resolve(__dirname,'..');
   await quickReply.click();
   assert.equal(await quickReply.getAttribute('aria-expanded'),'true');
   assert.equal((await f.call('list')).value.events[0].status,'open','opening the chooser never replies');
-  await entry.getByRole('group',{name:'Deine erste Rückmeldung'}).getByRole('button',{name:'Dabei',exact:true}).click();
+  await entry.getByRole('group',{name:'Deine Rückmeldung wählen'}).getByRole('button',{name:'Dabei',exact:true}).click();
   await page.waitForFunction(()=>widgetMessages.at(-1)?.event?.status==='yes');
   assert.equal((await f.call('list')).value.events[0].status,'yes');
   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));

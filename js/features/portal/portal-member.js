@@ -21,17 +21,6 @@
   if(event.canReply===false)return ['info',''];
   return ['open','Rückmeldung offen'];
  }
- const agendaReplyOrder=['yes','excused','maybe'];
- function nextAgendaReply(event,result){
-  const current=agendaReplyOrder.indexOf(event.status);
-  for(let offset=1;offset<=agendaReplyOrder.length;offset++){
-   const next=agendaReplyOrder[(current+offset)%agendaReplyOrder.length];
-   if(next==='yes'&&fitnessFull(event))continue;
-   if(next==='maybe'&&!result.uncertainReplies)continue;
-   return next===event.status?null:next;
-  }
-  return null;
- }
  function paintAgendaStatus(target,event,result){
   if(!target)return;
   const [state,label]=agendaStatus(event);
@@ -39,31 +28,28 @@
   target.textContent=label;
   target.hidden=!label;
   if(target.dataset.replyCycle){
-   const choosing=state==='open',next=choosing?null:nextAgendaReply(event,result);
-   target.dataset.locked=String(result.stale===true||state==='info'||(!choosing&&!next));
-   if(choosing){
-    target.textContent='Antwort wählen';
-    target.setAttribute('aria-controls',target.dataset.firstReply);
-    if(!target.hasAttribute('aria-expanded'))target.setAttribute('aria-expanded','false');
-    target.setAttribute('aria-label','Antwort wählen: '+eventTopic(event));
-   }else{
-    target.removeAttribute?.('aria-controls');
-    target.removeAttribute?.('aria-expanded');
-    const nextLabel={yes:'Dabei',excused:'Absage',maybe:'Unsicher'}[next];
-    target.setAttribute('aria-label',label+(nextLabel?' – wechseln zu '+nextLabel:''));
-   }
+   target.dataset.locked=String(result.stale===true||state==='info');
+   if(state==='open')target.textContent='Antwort wählen';
+   target.setAttribute('aria-controls',target.dataset.firstReply);
+   if(!target.hasAttribute('aria-expanded'))target.setAttribute('aria-expanded','false');
+   target.setAttribute('aria-label',(state==='open'?'Antwort wählen':label+' – Rückmeldung ändern')+': '+eventTopic(event));
   }
  }
  function paintAgendaCount(target,event){
   const count=event.confirmedCount;
   target.hidden=!Number.isSafeInteger(count)||count<0;
   target.textContent=target.hidden?'':count+(count===1?' Zusage':' Zusagen');
+  if(target.tagName==='BUTTON'){
+   target.setAttribute('aria-label',target.textContent+' – Rückmeldungen ansehen: '+eventTopic(event));
+   const ns='http://www.w3.org/2000/svg',icon=document.createElementNS?.(ns,'svg');
+   if(icon){icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.setAttribute('class','portal-agenda-count-symbol');const path=document.createElementNS(ns,'path');path.setAttribute('d','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75');const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','9');circle.setAttribute('cy','7');circle.setAttribute('r','4');icon.append(path,circle);target.prepend(icon);}
+  }
  }
  function setFirstReply(entry,open){
   const chooser=entry.querySelector('.portal-agenda-first-reply'),trigger=entry.querySelector('.portal-agenda-status');
   if(!chooser||!trigger)return;
   chooser.hidden=!open;
-  if(trigger.dataset.state==='open')trigger.setAttribute('aria-expanded',String(open));
+  trigger.setAttribute('aria-expanded',String(open));
  }
  function setAgendaOpen(entry,open){
   entry.toggleAttribute('open',open);
@@ -107,21 +93,25 @@
    content.append(timing);
   }
   const canCycle=event.canReply!==false&&event.start>Date.now()&&agendaStatus(event)[0]!=='info';
-  const response=node('span'),status=node(canCycle?'button':'span'),count=node('span');
+  const canOverview=event.canManage===true||result.leader;
+  const response=node('span'),status=node(canCycle?'button':'span'),count=node(canOverview?'button':'span');
+  if(canOverview){count.type='button';count.setAttribute('aria-haspopup','dialog');count.onclick=()=>{const current=latestResult?.events?.find(e=>e.id===event.id);if(current&&(current.canManage===true||latestResult.leader))showOverview(current);};}
   let chooser;
   if(canCycle){
    chooser=node('span');
    chooser.id=card.id+'-first-reply';chooser.hidden=true;
    chooser.className='portal-agenda-first-reply';chooser.setAttribute('role','group');
-   chooser.setAttribute('aria-label','Deine erste Rückmeldung');
+   chooser.setAttribute('aria-label','Deine Rückmeldung wählen');
    for(const [value,label] of [['yes','Dabei'],['excused','Absage'],['maybe','Unsicher']]){
     if(value==='maybe'&&!result.uncertainReplies)continue;
     const option=node('button',label);option.type='button';option.dataset.reply=value;
     option.dataset.locked=String(result.stale===true);
-    option.dataset.full=String(value==='yes'&&fitnessFull(event));
+    option.dataset.full=String(value==='yes'&&event.status!=='yes'&&fitnessFull(event));
+    option.setAttribute('aria-pressed',String(event.status===value));
     if(option.dataset.full==='true')option.textContent='Dabei (voll)';
     option.onclick=()=>{
-     if(busy||pending||result.stale||event.start<=Date.now()||agendaStatus(event)[0]!=='open'||(value==='yes'&&fitnessFull(event)))return;
+     if(busy||pending||result.stale||event.start<=Date.now()||agendaStatus(event)[0]==='info'||(value==='yes'&&event.status!=='yes'&&fitnessFull(event)))return;
+     if(event.status===value){setFirstReply(entry,false);status.focus();return;}
      reply(event,value);
     };
     chooser.append(option);
@@ -130,9 +120,7 @@
    status.dataset.replyCycle='true';status.dataset.firstReply=chooser.id;
    status.onclick=()=>{
     if(busy||pending||status.dataset.locked==='true'||event.start<=Date.now())return;
-    if(agendaStatus(event)[0]==='open'){setFirstReply(entry,chooser.hidden);return;}
-    const next=nextAgendaReply(event,result);
-    if(next)reply(event,next);
+    setFirstReply(entry,chooser.hidden);
    };
   }
   response.className='portal-agenda-response';
@@ -151,14 +139,19 @@
    check.setAttribute('aria-describedby',notice.id);check.hidden=true;check.onclick=()=>retry();
    feedback.append(notice,check);response.append(feedback);
   }
-  content.append(topic,meta,response);
+  content.append(topic,meta);
   const toggle=node('button');
   toggle.type='button';
   toggle.className='portal-agenda-toggle';
   toggle.dataset.topic=topic.textContent;
   toggle.setAttribute('aria-controls',card.id);
   toggle.onclick=()=>toggleAgendaAtPosition(entry,!entry.hasAttribute('open'));
-  summary.append(content,toggle);
+  toggle.append(content);
+  summary.append(toggle,response);
+  // In the expanded layout the title also provides a convenient touch target;
+  // the existing arrow remains the keyboard-accessible collapse control.
+  const expandedTitle=card.querySelector('h3');
+  if(expandedTitle){expandedTitle.classList.add('portal-agenda-expanded-title');expandedTitle.onclick=()=>{toggleAgendaAtPosition(entry,false);toggle.focus({preventScroll:true});};}
   entry.append(summary,card);
   setAgendaOpen(entry,open);
   return entry;
@@ -752,7 +745,8 @@
   if(chooser){
    setFirstReply(entry,false);
    const yes=Array.from(chooser.querySelectorAll('button')).find(b=>b.dataset.reply==='yes');
-   if(yes){const full=fitnessFull(event);yes.dataset.full=String(full);yes.textContent=full?'Dabei (voll)':'Dabei';}
+   if(yes){const full=event.status!=='yes'&&fitnessFull(event);yes.dataset.full=String(full);yes.textContent=full?'Dabei (voll)':'Dabei';}
+   for(const option of chooser.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option.dataset.reply===event.status));
    if(focusInChoice)trigger.focus();
   }
   paintAgendaCount(entry.querySelector('.portal-agenda-confirmed'),event);

@@ -17,7 +17,7 @@ assert.equal(await cardBackground(),'none');
 await page.emulateMedia({reducedMotion:'no-preference'});
 assert.match(await page.locator('#review-banner').innerText(),/nur erfundene Daten/);assert.match(await page.locator('#identity-member').innerText(),/Alex Beispiel/);
 const firstChoice=page.locator('.portal-agenda-entry').filter({has:page.locator('.portal-agenda-status[data-state=open]')}).first();
-const firstTrigger=firstChoice.getByRole('button',{name:/Antwort wählen/}),firstGroup=firstChoice.getByRole('group',{name:'Deine erste Rückmeldung'});
+const firstTrigger=firstChoice.getByRole('button',{name:/Antwort wählen/}),firstGroup=firstChoice.getByRole('group',{name:'Deine Rückmeldung wählen'});
 await page.setViewportSize({width:320,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
 await firstTrigger.click();assert.equal(await firstTrigger.getAttribute('aria-expanded'),'true');assert.equal(await firstChoice.locator('article').isVisible(),false);
 assert.ok(await firstGroup.evaluate(n=>n.getBoundingClientRect().right<=innerWidth&&n.scrollWidth<=n.clientWidth+1));
