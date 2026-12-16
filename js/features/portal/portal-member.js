@@ -58,7 +58,11 @@
   const count=event.confirmedCount;
   target.hidden=!Number.isSafeInteger(count)||count<0;
   target.textContent=target.hidden?'':count+(count===1?' Zusage':' Zusagen');
-  if(target.tagName==='BUTTON')target.setAttribute('aria-label',target.textContent+' – Rückmeldungen ansehen: '+eventTopic(event));
+  if(target.tagName==='BUTTON'){
+   target.setAttribute('aria-label',target.textContent+' – Rückmeldungen ansehen: '+eventTopic(event));
+   const ns='http://www.w3.org/2000/svg',icon=document.createElementNS?.(ns,'svg');
+   if(icon){icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.setAttribute('class','portal-agenda-count-symbol');const path=document.createElementNS(ns,'path');path.setAttribute('d','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75');const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','9');circle.setAttribute('cy','7');circle.setAttribute('r','4');icon.append(path,circle);target.prepend(icon);}
+  }
  }
  function setFirstReply(entry,open){
   const chooser=entry.querySelector('.portal-agenda-first-reply'),trigger=entry.querySelector('.portal-agenda-status');
