@@ -118,7 +118,7 @@ test('Beim erneuten App-Start schließen beantwortete Karten, auch nach einer ex
 });
 test('Kurze Beschriftung der Rückmeldeübersicht behält die Gruppenführer-Berechtigung',()=>{
  const f=fixture(),events=[event('next',Date.now()+10000)];f.c.paint({events,leader:false});assert.equal(f.events.querySelectorAll('button').some(n=>n.className==='portal-agenda-confirmed'),false);
- f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-overview-open').textContent,'Rückmeldungen');
+ f.c.paint({events,leader:true});assert.equal(f.events.querySelectorAll('button').find(n=>n.className==='portal-agenda-confirmed').textContent,'Rückmeldungen');
 });
 
 test('Nachweishinweis zeigt nur Handlungsbedarf und kennzeichnet einen nicht bestätigten Datenstand',()=>{
