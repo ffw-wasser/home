@@ -201,6 +201,31 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await portal.locator('.portal-agenda-entry[open]').evaluate(n=>getComputedStyle(n).borderColor),'rgb(156, 171, 185)');
  // Later cards and the leader's additional action also fit when scrolled into view.
  layoutLeader=true;layoutSecond=true;event.status='yes';await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
+ // Count is an independent overview action only for users who may manage the event.
+ const renderCountLayout=()=>portal.evaluate(()=>H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}}));
+ event.confirmedCount=12;
+ await renderCountLayout();
+ let countEntry=portal.locator('.portal-agenda-entry').first();
+ if(await countEntry.getAttribute('open')!==null)await countEntry.locator('.portal-agenda-toggle').click();
+ const countButton=countEntry.getByRole('button',{name:/12 Zusagen.*Rückmeldungen ansehen/});
+ assert.equal(await countButton.isVisible(),true);
+ await countButton.click();
+ assert.equal(await portal.locator('.portal-overview-dialog').isVisible(),true);
+ assert.equal(await countEntry.getAttribute('open'),null,'count does not expand the appointment');
+ await portal.locator('.portal-overview-dialog').getByRole('button',{name:'Schließen',exact:true}).click();
+ layoutLeader=false;event.canManage=true;
+ await renderCountLayout();
+ countEntry=portal.locator('.portal-agenda-entry').first();
+ if(await countEntry.getAttribute('open')!==null)await countEntry.locator('.portal-agenda-toggle').click();
+ assert.equal(await countEntry.locator('button.portal-agenda-confirmed').isVisible(),true,'event-specific manager can open overview');
+ event.canManage=false;
+ await renderCountLayout();
+ countEntry=portal.locator('.portal-agenda-entry').first();
+ if(await countEntry.getAttribute('open')!==null)await countEntry.locator('.portal-agenda-toggle').click();
+ assert.equal(await countEntry.locator('span.portal-agenda-confirmed').textContent(),'12 Zusagen');
+ assert.equal(await countEntry.locator('button.portal-agenda-confirmed').count(),0,'ordinary members see only a count');
+ delete event.canManage;delete event.confirmedCount;layoutLeader=true;
+ await renderCountLayout();
  const adjacentGap=await portal.locator('.portal-agenda-entry').first().evaluate(n=>{
   const next=n.closest('.portal-agenda-day-row').nextElementSibling.querySelector('.portal-agenda-entry');
   return next.getBoundingClientRect().top-n.getBoundingClientRect().bottom;
