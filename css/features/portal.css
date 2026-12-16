@@ -765,7 +765,6 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   --agenda-day-width: clamp(42px, 12vw, 52px);
   --agenda-rail-gap: clamp(6px, 2vw, 10px);
   --agenda-public-holiday: #e3f3dd;
-  --agenda-school-holiday-line: #a88746;
   min-width: 0;
 }
 .portal-agenda-group { margin: 0 0 1.15rem; min-width: 0; }
@@ -985,32 +984,6 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
-}
-/* Mark a continuous break beside the dates. Full-width cards interrupt the line. */
-.portal-agenda-day-row[data-school-holiday]::before {
-  content: "";
-  position: absolute;
-  grid-area: 1 / 1 / 2 / 2;
-  inset-inline-start: 0;
-  inset-block: 0;
-  inline-size: 2px;
-  background: var(--agenda-school-holiday-line);
-  pointer-events: none;
-  z-index: 1;
-}
-.portal-agenda-day-row[data-school-holiday]:not([data-school-holiday] + [data-school-holiday])::before {
-  border-start-start-radius: 2px;
-  border-start-end-radius: 2px;
-}
-.portal-agenda-day-row[data-school-holiday]:not(:has(+ [data-school-holiday]))::before {
-  border-end-start-radius: 2px;
-  border-end-end-radius: 2px;
-}
-.portal-agenda-day-row[data-school-holiday]:has(+ [data-school-holiday]):not(:has(.portal-agenda-entry))::before {
-  inset-block-end: calc(-1 * var(--agenda-row-gap));
-}
-@media (forced-colors: active) {
-  .portal-agenda-day-row[data-school-holiday]::before { border-inline-start: 2px solid CanvasText; }
 }
 .portal-agenda-day-marks {
   display: flex;

@@ -288,12 +288,9 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const both=portal.locator('.portal-agenda-day-row[data-day="2026-12-25"]');
  assert.equal(await vacation.locator('.portal-agenda-day-mark[data-kind=school]').textContent(),'Weihnachtsferien');
  assert.equal(await vacation.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
- const holidayLine=row=>row.evaluate(n=>{
-  const marker=getComputedStyle(n,'::before');
-  return {width:marker.inlineSize,color:marker.backgroundColor};
- });
- assert.deepEqual(await holidayLine(vacation),{width:'2px',color:'rgb(168, 135, 70)'});
- assert.deepEqual(await holidayLine(both),await holidayLine(vacation));
+ for(const row of [vacation,both]){
+  assert.equal(await row.evaluate(n=>getComputedStyle(n,'::before').content),'none','holiday rows have no stripe');
+ }
  assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
  assert.equal(await vacation.locator('[data-kind=school]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','the holiday label has no badge');
  assert.equal(await both.locator('.portal-agenda-day-mark[data-kind=public]').textContent(),'1. Weihnachtsfeiertag');
