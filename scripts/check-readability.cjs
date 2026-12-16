@@ -42,11 +42,7 @@ function inspect(){
   const row=day=>document.querySelector('.portal-agenda-day-row[data-day="'+day+'"]');
   const days=[22,23,24,25,26].map(d=>row('2026-12-'+d));
   return {backgrounds:days.map(d=>getComputedStyle(d).backgroundColor),
-   contiguous:days.slice(1,-1).every((d,i)=>{
-    const bridge=getComputedStyle(d,'::after'),next=days[i+2];
-    return bridge.backgroundColor===getComputedStyle(d).backgroundColor
-     &&Math.abs(parseFloat(bridge.blockSize)-(next.getBoundingClientRect().top-d.getBoundingClientRect().bottom))<1;
-   }),
+   dateBands:days.map(d=>getComputedStyle(d,'::before').backgroundColor),
    schoolLabel:getComputedStyle(days[1].querySelector('.portal-agenda-day-mark[data-kind=school]')).backgroundColor,
    schoolDate:getComputedStyle(days[1].querySelector('.portal-agenda-day')).backgroundColor,
    today:getComputedStyle(days[0].querySelector('.portal-agenda-day')).backgroundColor,
@@ -54,11 +50,12 @@ function inspect(){
    holiday:getComputedStyle(days[3].querySelector('.portal-agenda-day')).backgroundColor,
    empty:!days[3].querySelector('.portal-agenda-entry')};
  });
- assert.notEqual(band.backgrounds[0],band.backgrounds[1],'the band does not include non-holiday days');
- assert.ok(band.backgrounds.slice(1).every(color=>color===band.backgrounds[1])&&band.contiguous&&band.empty,'a connected band covers holidays with and without appointments');
- assert.notEqual(band.card,band.backgrounds[1],'the appointment card remains distinct');
+ assert.ok(band.backgrounds.slice(1).every(color=>color==='rgba(0, 0, 0, 0)')&&band.empty,'holiday rows keep the page background');
+ assert.notEqual(band.dateBands[0],band.dateBands[1],'the band does not include non-holiday dates');
+ assert.ok(band.dateBands.slice(1).every(color=>color==='rgb(245, 235, 211)'),'holiday tint is limited to the date column');
+ assert.equal(band.card,'rgb(255, 255, 255)','the appointment card stays white');
  assert.equal(band.schoolLabel,'rgba(0, 0, 0, 0)','school holidays have plain text instead of a badge');
- assert.equal(band.schoolDate,'rgb(230, 238, 247)','school holidays use the normal date-chip background');
+ assert.equal(band.schoolDate,'rgb(245, 235, 211)','the date chip carries the school holiday color');
  assert.equal(band.holiday,'rgb(227, 243, 221)','the public-holiday date remains green');
  assert.equal(band.today,'rgb(120, 43, 60)','Today remains bordeaux');
  for(const height of [600,900]){await page.setViewportSize({width,height});await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
@@ -70,7 +67,7 @@ function inspect(){
  }results.push({page:target,width,...await page.evaluate(inspect)});if(process.env.QA_SCREENSHOT&&[320,390].includes(width)&&target==='portal-section')await page.screenshot({path:width===390?process.env.QA_SCREENSHOT:process.env.QA_SCREENSHOT.replace('.png','-320.png')});}}
  assert.equal(await page.locator('#portal-section > h2,#portal-section > .eyebrow,#portal-events > h3').count(),0,'no redundant calendar headings');
  assert.equal(await page.locator('.portal-agenda-summary').count(),3,'all agenda rows remain present in chronological order');
- assert.equal(await page.locator('.portal-agenda-entry[open]').count(),0,'agenda opens in compact view');
+ assert.equal(await page.locator('.portal-agenda-entry[open]').count(),0,'appointment cards stay static');
  const out=process.env.QA_REPORT||path.join(root,'../readability-results.json');fs.writeFileSync(out,JSON.stringify({results,errors},null,2));
  console.log('Readability inventory:',out);console.log(JSON.stringify({screens:results.length,overflow:results.filter(r=>r.overflow).map(r=>({page:r.page,width:r.width,elements:r.overflowElements})),uniqueFindings:[...new Map(results.flatMap(r=>r.findings).map(f=>[f.selector+f.color+f.size,f])).values()],errors},null,2));
  if(process.env.QA_STRICT){assert.deepEqual(errors,[]);assert.equal(results.some(r=>r.overflow),false,'horizontal overflow');assert.equal(results.some(r=>r.findings.length),false,'font size or contrast findings');}

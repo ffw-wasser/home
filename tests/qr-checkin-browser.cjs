@@ -105,7 +105,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false,layoutGuest=false,layoutSameDay=false;
  await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSameDay?[event,{...event,id:'qr-layout-same-day',start:event.start+1}]:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
- await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-toggle').click();
+ await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-entry').first().waitFor();
  const rail=portal.locator('.portal-agenda-day-row');
  assert.equal(await rail.count(),7,'empty days remain visible for the full initial week');
  assert.equal(await rail.first().locator('[aria-current=date]').count(),1);
@@ -119,8 +119,8 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await rail.nth(2).getByText('Kein Termin',{exact:true}).count(),1,'empty day label remains in accessible markup');
  assert.equal(await rail.nth(2).locator('.portal-agenda-empty-day').evaluate(n=>getComputedStyle(n).clipPath),'inset(50%)');
  assert.ok((await rail.nth(2).boundingBox()).height<(await rail.first().boundingBox()).height,'non-today empty days are compact');
- // The open card spans the entire agenda width and keeps the date above it.
- const expandedGeometry=entry=>entry.evaluate(n=>{
+ // Every appointment card spans the agenda width and keeps the date above it.
+ const cardGeometry=entry=>entry.evaluate(n=>{
   const row=n.closest('.portal-agenda-day-row'),date=row.querySelector('.portal-agenda-day');
   const a=row.getBoundingClientRect(),d=date.getBoundingClientRect(),b=n.getBoundingClientRect();
   const main=document.getElementById('deckel-main');
@@ -130,47 +130,30 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  });
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){
   await portal.setViewportSize(viewport);
-  const entry=rail.nth(1).locator('.portal-agenda-entry'),toggle=entry.locator('.portal-agenda-toggle');
-  assert.deepEqual(await expandedGeometry(entry),{full:true,dateClear:true,mainFits:true,mainWidth:viewport.width});
-  const cardY=()=>toggle.evaluate(n=>{
-   const main=document.getElementById('deckel-main'),m=main.getBoundingClientRect(),r=n.getBoundingClientRect();
-   return {y:r.top,visible:r.top>=m.top-1&&r.bottom<=m.bottom+1,min:main.scrollTop<=1,max:main.scrollHeight-main.clientHeight-main.scrollTop<=1};
-  });
-  const stable=(before,after)=>after.visible&&(Math.abs(before.y-after.y)<=2||(after.y<before.y?after.min:after.max));
-  await toggle.scrollIntoViewIfNeeded();
-  const before=await cardY();
-  await toggle.click();
-  const after=await cardY();
-  assert.ok(stable(before,after),'collapse preserves the position of the arrow '+JSON.stringify({viewport,before,after}));
-  const compact=await entry.evaluate(n=>n.getBoundingClientRect().left>n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect().right);
-  assert.equal(compact,true,'closing restores the card beside the date');
-  await toggle.click();
-  assert.ok(stable(after,await cardY()),'opening keeps the arrow in view at the same position');
+  const entry=rail.nth(1).locator('.portal-agenda-entry');
+  const bounds=await cardGeometry(entry);
+  assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({viewport,bounds}));
+  assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+  await entry.locator('.portal-agenda-topic').click();
+  assert.equal(await entry.getAttribute('open'),null,'the title does not expand the card');
  }
- // Another appointment on the same day stays compact and in order.
+ // Both appointments on the same day stay full-width, separate and in order.
  layoutSameDay=true;
  const reloadAppointments=()=>portal.evaluate(()=>H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}}));
  await reloadAppointments();
- const sameDay=rail.nth(1).locator('.portal-agenda-entry'),sameDayDate=rail.nth(1).locator('.portal-agenda-day');
+ const sameDay=rail.nth(1).locator('.portal-agenda-entry');
  assert.equal(await sameDay.count(),2);
- const sameDayGeometry=async()=>{
-  const [date,first,second]=await Promise.all([sameDayDate.boundingBox(),sameDay.first().boundingBox(),sameDay.last().boundingBox()]);
-  assert.ok(second.y-first.y-first.height>=9,'same-day cards are visibly separate and stay in order');
-  return {firstFull:first.x===date.x,secondFull:second.x===date.x};
- };
- assert.deepEqual(await sameDayGeometry(),{firstFull:true,secondFull:false});
- await sameDay.first().locator('.portal-agenda-toggle').click();
- await sameDay.last().locator('.portal-agenda-toggle').click();
- assert.deepEqual(await sameDayGeometry(),{firstFull:false,secondFull:true});
+ const [first,second]=await Promise.all([sameDay.first().boundingBox(),sameDay.last().boundingBox()]);
+ assert.ok(second.y>first.y+first.height);
+ for(const entry of await sameDay.all())assert.equal((await cardGeometry(entry)).full,true);
  layoutSameDay=false;
  await reloadAppointments();
- await sameDay.first().locator('.portal-agenda-toggle').click();
  // The calendar action remains readable and large enough to tap.
  for(const width of [320,390,768])for(const scale of [150,200,250]){
   await portal.setViewportSize({width,height:1024});await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
-  const card=portal.locator('#portal-events .portal-event').first(),clock=card.getByRole('button',{name:/Kalender öffnen/});
+  const card=portal.locator('#portal-events .portal-agenda-entry').first(),clock=card.getByRole('button',{name:/Kalender öffnen/});
   assert.equal(await card.locator('.portal-event-date,.portal-calendar-week-grid').count(),0);
-  assert.equal(await rail.nth(1).locator('time.portal-agenda-day').isVisible(),true,'date remains visible when opened');
+  assert.equal(await rail.nth(1).locator('time.portal-agenda-day').isVisible(),true,'date remains visible with large text');
   assert.ok(await clock.evaluate(n=>n.getBoundingClientRect().height>=44&&n.scrollWidth<=n.clientWidth+1),'clock action fits, including 44px touch height '+width+'/'+scale);
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
@@ -180,100 +163,54 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.equal(await portal.locator('.deckel-header #memberCheckinButton, #portal-section #memberCheckinButton').count(),0);
  assert.equal(await portal.locator('.deckel-header #portal-today-date').count(),0,'no duplicate date in the header');
  assert.equal(submissions,0,'the menu does not send a check-in before scanning');
- // An expanded appointment can be scrolled to its reply controls.
+ // The visible response chooser and overview fit independent of the reply state.
  for(const status of ['open','yes','excused','maybe']){
-  event.status=status;await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
-  const entry=portal.locator('#portal-events .portal-agenda-entry').first();
-  if(status!=='open')assert.equal(await entry.evaluate(n=>n.hasAttribute('open')),false,'a newly received reply closes the appointment');
-  if(!await entry.evaluate(n=>n.hasAttribute('open')))await entry.locator('.portal-agenda-toggle').click();
-  const colours=await portal.locator('#portal-events .portal-event').first().evaluate(n=>({card:getComputedStyle(n).backgroundColor,border:['Top','Right','Bottom','Left'].map(side=>getComputedStyle(n.parentElement)['border'+side+'Color']),button:n.querySelector('[aria-pressed=true]')?getComputedStyle(n.querySelector('[aria-pressed=true]')).backgroundColor:null}));assert.equal(colours.card,'rgb(255, 255, 255)','reply never recolours the complete card');assert.ok(colours.border.every(edge=>edge===colours.border[0]),'the opened card keeps a neutral border on all sides');if(status!=='open'){assert.notEqual(colours.button,'rgba(0, 0, 0, 0)','chosen reply has a subtle tinted surface');}
-  for(const viewport of [{width:320,height:568},{width:375,height:667},{width:390,height:780},{width:390,height:844},{width:768,height:1024}]){
-   await portal.setViewportSize(viewport);await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:0,behavior:'instant'}));
-   const month=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{const leaf=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day').getBoundingClientRect(),card=n.getBoundingClientRect(),meta=n.querySelector('.portal-event-practical').getBoundingClientRect(),choices=n.querySelector('.portal-choices')?.getBoundingClientRect();return {width:leaf.width,height:leaf.height,dateBottom:leaf.bottom,cardTop:card.top,distinct:!choices||choices.left>=meta.right-1||choices.top>=meta.bottom-1};});assert.ok(month.width>=40&&month.height>=40&&month.dateBottom<=month.cardTop&&month.distinct,'date stays above the card without overlapping controls '+JSON.stringify({viewport,month}));
-
-   const fit=await portal.locator('#portal-events .portal-event').first().evaluate(n=>{n.scrollIntoView({block:'start',behavior:'instant'});const card=n.getBoundingClientRect(),main=document.getElementById('deckel-main').getBoundingClientRect();return {top:card.top,bottom:card.bottom,mainTop:main.top,mainBottom:main.bottom,buttons:[...n.querySelectorAll('.portal-choices button')].map(b=>{const r=b.getBoundingClientRect();return {height:r.height,bottom:r.bottom,overflow:b.scrollWidth>b.clientWidth+1};})};});
-   assert.ok(fit.top>=fit.mainTop-1&&fit.bottom<=fit.mainBottom-2,'whole appointment fits '+JSON.stringify({viewport,status,fit}));
-   assert.ok(fit.buttons.length===3&&fit.buttons.every(b=>b.height>=44&&b.bottom<fit.mainBottom&&!b.overflow),'all replies remain visible and tappable '+JSON.stringify({viewport,status,fit}));
+  event.status=status;
+  await reloadAppointments();
+  const entry=portal.locator('.portal-agenda-entry').first();
+  const trigger=entry.locator('button.portal-agenda-status');
+  const choices=entry.locator('.portal-agenda-first-reply');
+  assert.equal(await entry.getAttribute('open'),null);
+  assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+  await trigger.click();
+  assert.equal(await choices.locator('[aria-pressed=true]').count(),status==='open'?0:1);
+  assert.equal(await choices.getByRole('button',{name:'Rückmeldung zurücknehmen'}).isVisible(),status!=='open');
+  for(const [width,height,scale] of [[320,568,100],[375,667,100],[390,844,200],[430,932,250],[768,1024,250]]){
+   await portal.setViewportSize({width,height});
+   await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+   const bounds=await cardGeometry(entry);
+   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({width,height,scale,status,bounds}));
+   for(const button of await choices.getByRole('button').all()){
+    await button.scrollIntoViewIfNeeded();
+    assert.ok(await button.evaluate(n=>n.getBoundingClientRect().height>=44&&n.scrollWidth<=n.clientWidth+1),await button.innerText());
+   }
   }
  }
- // White cards are visually separate from the agenda background.
+ await portal.evaluate(()=>document.documentElement.style.fontSize='100%');
+ await portal.setViewportSize({width:390,height:844});
  assert.equal(await portal.locator('#deckel-main').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(241, 244, 247)');
- assert.equal(await portal.locator('.portal-agenda-entry[open]').evaluate(n=>getComputedStyle(n).borderColor),'rgb(156, 171, 185)');
- // Later cards and the leader's additional action also fit when scrolled into view.
- layoutLeader=true;layoutSecond=true;event.status='yes';await portal.evaluate(async()=>{await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});});
- // Count is an independent overview action only for users who may manage the event.
- const renderCountLayout=()=>portal.evaluate(()=>H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}}));
- event.confirmedCount=12;
- await renderCountLayout();
- let countEntry=portal.locator('.portal-agenda-entry').first();
- if(await countEntry.getAttribute('open')!==null)await countEntry.locator('.portal-agenda-toggle').click();
- const countHeader=countEntry.locator('.portal-agenda-toggle');
- assert.equal(await countHeader.locator('.portal-agenda-topic').count(),1,'appointment topic is part of the header button');
- await countHeader.locator('.portal-agenda-meta').click();
- assert.notEqual(await countEntry.getAttribute('open'),null,'tapping location or time expands the card');
- await countEntry.locator('.portal-event h3').click();
- assert.equal(await countEntry.getAttribute('open'),null,'tapping the expanded title closes the card');
+ layoutLeader=true;layoutSecond=true;event.status='yes';event.confirmedCount=12;
+ await reloadAppointments();
+ const countEntry=portal.locator('.portal-agenda-entry').first();
  const countButton=countEntry.getByRole('button',{name:/12 Zusagen.*Rückmeldungen ansehen/});
- assert.equal(await countButton.isVisible(),true);
  await countButton.click();
  assert.equal(await portal.locator('.portal-overview-dialog').isVisible(),true);
- assert.equal(await countEntry.getAttribute('open'),null,'count does not expand the appointment');
+ assert.equal(await countEntry.getAttribute('open'),null);
  await portal.locator('.portal-overview-dialog').getByRole('button',{name:'Schließen',exact:true}).click();
  layoutLeader=false;event.canManage=true;
- await renderCountLayout();
- countEntry=portal.locator('.portal-agenda-entry').first();
- if(await countEntry.getAttribute('open')!==null)await countEntry.locator('.portal-agenda-toggle').click();
+ await reloadAppointments();
  assert.equal(await countEntry.locator('button.portal-agenda-confirmed').isVisible(),true,'event-specific manager can open overview');
  event.canManage=false;
- await renderCountLayout();
- countEntry=portal.locator('.portal-agenda-entry').first();
- if(await countEntry.getAttribute('open')!==null)await countEntry.locator('.portal-agenda-toggle').click();
+ await reloadAppointments();
  assert.equal(await countEntry.locator('span.portal-agenda-confirmed').textContent(),'12 Zusagen');
  assert.equal(await countEntry.locator('button.portal-agenda-confirmed').count(),0,'ordinary members see only a count');
  delete event.canManage;delete event.confirmedCount;layoutLeader=true;
- await renderCountLayout();
- const adjacentGap=await portal.locator('.portal-agenda-entry').first().evaluate(n=>{
+ await reloadAppointments();
+ const adjacentGap=await countEntry.evaluate(n=>{
   const next=n.closest('.portal-agenda-day-row').nextElementSibling.querySelector('.portal-agenda-entry');
   return next.getBoundingClientRect().top-n.getBoundingClientRect().bottom;
  });
  assert.ok(adjacentGap>=12,'neighboring days with appointments are visually separate');
- for(const viewport of [{width:375,height:667},{width:390,height:780},{width:768,height:1024}]){
-  await portal.setViewportSize(viewport);
-  for(const card of await portal.locator('#portal-events .portal-event').all()){
-   const toggle=card.locator('..').locator('.portal-agenda-toggle');
-   if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
-   await card.evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}));
-   assert.ok(await card.evaluate(n=>{const r=n.getBoundingClientRect(),m=document.getElementById('deckel-main').getBoundingClientRect();return r.top>=m.top-1&&r.bottom<=m.bottom;}),'later and leader cards fit '+JSON.stringify(viewport));
-  }
- }
- // Large type gets full-width details and reply rows, including at short phone heights.
- for(const [width,height,scale] of [[320,568,200],[390,844,200],[430,932,250],[768,1024,250]]){
-  await portal.setViewportSize({width,height});
-  await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
-  for(const card of await portal.locator('#portal-events .portal-event').all()){
-   const layout=await card.evaluate(n=>{
-    const details=n.querySelector('.portal-event-details'),practical=n.querySelector('.portal-event-practical');
-    const replies=n.querySelector('.portal-reply-switch'),rail=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-day');
-    const text=[n.querySelector('h3'),n.querySelector('.portal-overview-open span'),...n.querySelectorAll('.portal-event-meta > :last-child'),...replies.querySelectorAll('button')];
-    return {stacked:replies.getBoundingClientRect().top>=practical.getBoundingClientRect().bottom&&replies.clientWidth===details.clientWidth,
-     railClear:rail.getBoundingClientRect().bottom<=n.getBoundingClientRect().top&&rail.scrollWidth<=rail.clientWidth+1,
-     clothingVisible:n.querySelector('.portal-clothing-full').getClientRects().length>0,
-     overflow:[...[n,details].filter(el=>el.scrollWidth>el.clientWidth+1),...text.filter(el=>{
-      const bounds=el.getBoundingClientRect(),range=document.createRange();
-      range.selectNodeContents(el);
-      return el.scrollWidth>el.clientWidth+1||[...range.getClientRects()].some(r=>r.left<bounds.left-1||r.right>bounds.right+1);
-     })].map(el=>el.className||el.textContent)};
-   });
-   assert.deepEqual(layout,{stacked:true,railClear:true,clothingVisible:true,overflow:[]},'room for enlarged text '+width+'/'+scale);
-   const overview=card.getByRole('button',{name:'Rückmeldungen ansehen'});
-   await overview.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
-   const geometry=await overview.evaluate(n=>{
-    const button=n.getBoundingClientRect(),main=document.getElementById('deckel-main').getBoundingClientRect();
-    return {top:button.top,bottom:button.bottom,mainTop:main.top,mainBottom:main.bottom};
-   });
-   assert.ok(geometry.top>=geometry.mainTop-1&&geometry.bottom<=geometry.mainBottom+1,'last action remains reachable '+JSON.stringify({width,height,scale,geometry}));
-  }
- }
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.navTop&&boxes.buttonTop>=boxes.mainBottom,'the fixed menu action stays below the agenda '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:100,behavior:'instant'}));const previousScroll=await portal.locator('#deckel-main').evaluate(n=>n.scrollTop);await portal.evaluate(()=>{
   const c=document.createElement('canvas');c.width=c.height=64;
@@ -334,26 +271,27 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const vacation=portal.locator('.portal-agenda-day-row[data-day="2026-12-23"]');
  const both=portal.locator('.portal-agenda-day-row[data-day="2026-12-25"]');
  assert.equal(await vacation.locator('.portal-agenda-day-mark[data-kind=school]').textContent(),'Weihnachtsferien');
- assert.equal(await vacation.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(252, 249, 233)','the holiday tint is on the full row');
- assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(233, 237, 240)','a quiet date keeps its neutral background');
+ assert.equal(await vacation.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
+ assert.equal(await vacation.evaluate(n=>getComputedStyle(n,'::before').backgroundColor),'rgb(245, 235, 211)','the holiday tint is limited to the date column');
+ assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
  assert.equal(await vacation.locator('[data-kind=school]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','the holiday label has no badge');
  assert.equal(await both.locator('.portal-agenda-day-mark[data-kind=public]').textContent(),'1. Weihnachtsfeiertag');
  assert.equal(await both.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(227, 243, 221)');
  assert.match(await both.locator('time').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
  for(const width of [320,390,844]){
   await portal.setViewportSize({width,height:width===844?390:740});
-  const entry=both.locator('.portal-agenda-entry'),toggle=entry.locator('.portal-agenda-toggle');
-  await toggle.click();
-  const bounds=await expandedGeometry(entry);
+  const entry=both.locator('.portal-agenda-entry');
+  const bounds=await cardGeometry(entry);
   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,'holiday markers preserve full width '+width);
   assert.ok(await both.locator('.portal-agenda-day-marks').evaluate(n=>n.getBoundingClientRect().bottom<=n.closest('.portal-agenda-day-row').querySelector('.portal-agenda-entry').getBoundingClientRect().top));
-  await toggle.click();
  }
  await portal.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
  await reloadAppointments();
  assert.equal(await both.locator('time[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 43, 60)');
  assert.deepEqual(await both.locator('.portal-agenda-day-mark').allTextContents(),['1. Weihnachtsfeiertag','Weihnachtsferien']);
- assert.equal(await both.locator('.portal-agenda-featured').count(),1,'upcoming appointment on today is still highlighted');
+ const featured=both.locator('.portal-agenda-featured');
+ assert.equal(await featured.count(),1,'upcoming appointment on today is still highlighted');
+ assert.equal(await featured.evaluate(n=>getComputedStyle(n).borderTopColor),'rgb(121, 40, 59)');
  await portal.clock.setFixedTime(new Date());
  // A link opened externally can wait for sign-in on a fresh page.
  await portal.goto('about:blank');

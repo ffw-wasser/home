@@ -40,7 +40,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(new URL(page.url()).searchParams.has('nativePage'),false);
   const card=page.locator('#portal-event-'+eventId);
   assert.equal(await card.isVisible(),false,'the widget link scrolls to the collapsed appointment');
-  assert.equal(await entry.locator('.portal-agenda-toggle').getAttribute('aria-expanded'),'false');
+  assert.equal(await entry.locator('button.portal-agenda-status').getAttribute('aria-expanded'),'false');
   await quickReply.click();
   assert.equal(await quickReply.getAttribute('aria-expanded'),'true');
   assert.equal((await f.call('list')).value.events[0].status,'open','opening the chooser never replies');
