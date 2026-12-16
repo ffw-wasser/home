@@ -110,7 +110,7 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await page.evaluate(id=>DeckelMobile.jump(id),restricted),false);
   }
   const ready=(await f.call('list',{},trainerAccount)).value;
-  await page.route('**/portal/list',route=>route.fulfill({json:{...ready,events:ready.events.map(event=>({...event,status:'open',participation:{confirmed:5,required:5,maximum:14,state:'ready'}}))}}));
+  await page.route('**/portal/list',route=>route.fulfill({json:{...ready,events:ready.events.map(event=>({...event,status:'open',confirmedCount:5,participation:{confirmed:5,required:5,maximum:14,state:'ready'}}))}}));
   await page.reload();
 
   await participation.locator('strong').filter({hasText:'Mindestzahl erreicht'}).waitFor();
@@ -126,7 +126,7 @@ const root=path.resolve(__dirname,'..');
   await reply.waitFor();
   await capture('h2o-fitness',fitnessCard);
   await page.unroute('**/portal/list');
-  await page.route('**/portal/list',route=>route.fulfill({json:{...ready,events:ready.events.map(event=>({...event,status:'open',participation:{confirmed:14,required:5,maximum:14,state:'ready'}}))}}));
+  await page.route('**/portal/list',route=>route.fulfill({json:{...ready,events:ready.events.map(event=>({...event,status:'open',confirmedCount:14,participation:{confirmed:14,required:5,maximum:14,state:'ready'}}))}}));
   await page.reload();
 
   await participation.locator('strong').filter({hasText:'Ausgebucht'}).waitFor();

@@ -134,6 +134,15 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   const bounds=await cardGeometry(entry);
   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({viewport,bounds}));
   assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+  const information=await entry.evaluate(card=>{
+   const clock=card.querySelector('.portal-agenda-calendar').getBoundingClientRect();
+   const place=card.querySelector('.portal-agenda-place').getBoundingClientRect();
+   const [clothing,type]=[...card.querySelector('.portal-agenda-details').children].map(n=>n.getBoundingClientRect());
+   return {timeAndPlace:clock.right<=place.left&&clock.top<=place.top&&place.bottom<=clock.bottom,
+    clothingAndType:Math.abs(clothing.top-type.top)<1&&clothing.right<=type.left};
+  });
+  assert.deepEqual(information,{timeAndPlace:true,clothingAndType:true},'appointment info fits side by side '+viewport.width);
+
   await entry.locator('.portal-agenda-topic').click();
   assert.equal(await entry.getAttribute('open'),null,'the title does not expand the card');
  }
@@ -193,6 +202,13 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await reloadAppointments();
  const countEntry=portal.locator('.portal-agenda-entry').first();
  const countButton=countEntry.getByRole('button',{name:/12 Zusagen.*Rückmeldungen ansehen/});
+ const actions=await countEntry.evaluate(card=>{
+  const reply=card.querySelector('button.portal-agenda-status').getBoundingClientRect();
+  const count=card.querySelector('button.portal-agenda-confirmed').getBoundingClientRect();
+  return {sideBySide:reply.top===count.top&&reply.right<=count.left,
+   touchTargets:reply.height>=44&&count.height>=44};
+ });
+ assert.deepEqual(actions,{sideBySide:true,touchTargets:true});
  await countButton.click();
  assert.equal(await portal.locator('.portal-overview-dialog').isVisible(),true);
  assert.equal(await countEntry.getAttribute('open'),null);
@@ -272,12 +288,18 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const both=portal.locator('.portal-agenda-day-row[data-day="2026-12-25"]');
  assert.equal(await vacation.locator('.portal-agenda-day-mark[data-kind=school]').textContent(),'Weihnachtsferien');
  assert.equal(await vacation.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
- assert.equal(await vacation.evaluate(n=>getComputedStyle(n,'::before').backgroundColor),'rgb(245, 235, 211)','the holiday tint is limited to the date column');
+ const holidayLine=row=>row.evaluate(n=>{
+  const marker=getComputedStyle(n,'::before');
+  return {width:marker.inlineSize,color:marker.backgroundColor};
+ });
+ assert.deepEqual(await holidayLine(vacation),{width:'2px',color:'rgb(168, 135, 70)'});
+ assert.deepEqual(await holidayLine(both),await holidayLine(vacation));
  assert.equal(await vacation.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
  assert.equal(await vacation.locator('[data-kind=school]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','the holiday label has no badge');
  assert.equal(await both.locator('.portal-agenda-day-mark[data-kind=public]').textContent(),'1. Weihnachtsfeiertag');
- assert.equal(await both.locator('time').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(227, 243, 221)');
- assert.match(await both.locator('time').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
+ assert.equal(await both.locator('.portal-agenda-day').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
+ assert.equal(await both.locator('[data-kind=public]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(227, 243, 221)');
+ assert.match(await both.locator('.portal-agenda-day').getAttribute('aria-label'),/Weihnachtsfeiertag.*Weihnachtsferien/);
  for(const width of [320,390,844]){
   await portal.setViewportSize({width,height:width===844?390:740});
   const entry=both.locator('.portal-agenda-entry');

@@ -41,22 +41,24 @@ function inspect(){
  const band=await page.evaluate(()=>{
   const row=day=>document.querySelector('.portal-agenda-day-row[data-day="'+day+'"]');
   const days=[22,23,24,25,26].map(d=>row('2026-12-'+d));
-  return {backgrounds:days.map(d=>getComputedStyle(d).backgroundColor),
-   dateBands:days.map(d=>getComputedStyle(d,'::before').backgroundColor),
+  const dates=days.slice(1).map(d=>getComputedStyle(d.querySelector('.portal-agenda-day')).backgroundColor);
+  const stripes=days.map(d=>{
+   const marker=getComputedStyle(d,'::before');
+   return [marker.inlineSize,marker.backgroundColor];
+  });
+  return {dates,stripes,
    schoolLabel:getComputedStyle(days[1].querySelector('.portal-agenda-day-mark[data-kind=school]')).backgroundColor,
-   schoolDate:getComputedStyle(days[1].querySelector('.portal-agenda-day')).backgroundColor,
    today:getComputedStyle(days[0].querySelector('.portal-agenda-day')).backgroundColor,
    card:getComputedStyle(days[1].querySelector('.portal-agenda-entry')).backgroundColor,
-   holiday:getComputedStyle(days[3].querySelector('.portal-agenda-day')).backgroundColor,
+   holidayLabel:getComputedStyle(days[3].querySelector('[data-kind=public]')).backgroundColor,
    empty:!days[3].querySelector('.portal-agenda-entry')};
  });
- assert.ok(band.backgrounds.slice(1).every(color=>color==='rgba(0, 0, 0, 0)')&&band.empty,'holiday rows keep the page background');
- assert.notEqual(band.dateBands[0],band.dateBands[1],'the band does not include non-holiday dates');
- assert.ok(band.dateBands.slice(1).every(color=>color==='rgb(245, 235, 211)'),'holiday tint is limited to the date column');
+ assert.ok(band.dates.every(color=>color==='rgba(0, 0, 0, 0)')&&band.empty,'holiday dates keep the page background');
+ assert.notEqual(band.stripes[0][1],band.stripes[1][1],'unmarked days have no gold line');
+ for(const stripe of band.stripes.slice(1))assert.deepEqual(stripe,['2px','rgb(168, 135, 70)']);
  assert.equal(band.card,'rgb(255, 255, 255)','the appointment card stays white');
  assert.equal(band.schoolLabel,'rgba(0, 0, 0, 0)','school holidays have plain text instead of a badge');
- assert.equal(band.schoolDate,'rgb(245, 235, 211)','the date chip carries the school holiday color');
- assert.equal(band.holiday,'rgb(227, 243, 221)','the public-holiday date remains green');
+ assert.equal(band.holidayLabel,'rgb(227, 243, 221)','the public-holiday label stays green');
  assert.equal(band.today,'rgb(120, 43, 60)','Today remains bordeaux');
  for(const height of [600,900]){await page.setViewportSize({width,height});await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
  const positions=await page.evaluate(()=>{const cards=document.querySelectorAll('.portal-agenda-summary'),main=document.getElementById('deckel-main');return {second:cards[1].getBoundingClientRect().top,bottom:main.getBoundingClientRect().bottom};});
