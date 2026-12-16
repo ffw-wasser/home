@@ -337,7 +337,8 @@ test('Terminleiste verwendet dieselben gesetzlichen Feiertage und Ferien wie der
  f.c.paint({events:[event('holiday',start),event('after',base.parse('2027-01-11T18:00:00Z'))]});
  const row=day=>f.events.querySelectorAll('.portal-agenda-day-row').find(n=>n.dataset.day===day);
  const marks=day=>row(day).querySelectorAll('.portal-agenda-day-mark').map(n=>[n.textContent,n.dataset.kind]);
- assert.deepEqual(marks('2026-12-23'),[['Weihnachtsferien','school']]);
+ assert.deepEqual(marks('2026-12-23'),[['Beginn: Weihnachtsferien','school']]);
+ assert.equal(row('2026-12-23').querySelector('.portal-agenda-holiday-range').textContent,'23. Dezember – 9. Januar');
  assert.equal(row('2026-12-24').dataset.schoolHoliday,'true');
  assert.deepEqual(marks('2026-12-24'),[],'do not repeat the vacation label daily');
  assert.match(row('2026-12-24').querySelector('.portal-agenda-day').attributes['aria-label'],/Weihnachtsferien/);
@@ -348,5 +349,7 @@ test('Terminleiste verwendet dieselben gesetzlichen Feiertage und Ferien wie der
  assert.equal(f.events.querySelectorAll('.portal-agenda-featured').length,0,'holidays do not preempt the appointment highlight');
  assert.deepEqual(marks('2027-01-01'),[['Neujahr','public'],['Weihnachtsferien','school']]);
  assert.equal(row('2027-01-09').dataset.schoolHoliday,'true');
+ assert.deepEqual(marks('2027-01-09'),[['Ende: Weihnachtsferien','school']]);
+ assert.equal(row('2027-01-09').querySelector('.portal-agenda-day-mark').dataset.boundary,'end');
  assert.equal(row('2027-01-10').dataset.schoolHoliday,undefined);
 });
