@@ -126,7 +126,7 @@
   const running=featured&&event.start<=Date.now();
   const calendar=node('button',running?'Läuft bereits':clock);
   calendar.type='button';calendar.className='portal-agenda-calendar';
-  calendar.setAttribute('aria-label',(running?'Läuft bereits seit ':'')+clock+' – Kalender öffnen');
+  calendar.setAttribute('aria-label',(running?'Läuft bereits · ':'')+clock+' – Kalender öffnen');
   calendar.setAttribute('aria-haspopup','dialog');calendar.onclick=()=>g.H2OCalendar.show(event);
   timing.append(calendar);
   const place=node('span',event.location||'GH Wasser');
