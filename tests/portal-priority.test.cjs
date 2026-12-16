@@ -24,18 +24,9 @@ test('Alle Termine bleiben unabhängig von der Antwort chronologisch; abgelaufen
  const {c}=fixture(),now=Date.now(),list=[event('yes',now+30000,'yes'),event('later',now+50000),event('next',now+10000,'excused'),event('open',now+40000),event('old',now-90000)];
  const sections=c.eventSections(list,now);assert.equal(sections[0].id,'next');assert.deepEqual(Array.from(sections,e=>e.id),['next','yes','open','later']);assert.equal(list[0].id,'yes');
 });
-test('Zusage, Entschuldigung und erneutes Antippen verschieben oder verstecken keine Karte',()=>{
- const f=fixture(),now=Date.now(),result={events:[event('next',now+10000),event('reply',now+20000),event('later',now+30000)]};
- for(const answer of ['open','yes','excused','maybe','open']){result.events[1].status=answer;f.c.paint(result);const cards=f.events.querySelectorAll('article');assert.deepEqual(cards.map(c=>c.id),['portal-event-next','portal-event-reply','portal-event-later']);assert.equal(cards[1].dataset.status,answer);assert.equal(f.events.querySelectorAll('.portal-agenda-entry').length,3);assert.equal(cards[1].parentElement.hasAttribute('open'),false);assert.equal(cards[1].parentElement.querySelectorAll('button').filter(b=>b.dataset.reply&&!b.hidden).length,result.events[1].status==='open'?2:3);}
-});
-test('Rückmeldung kann über die explizite Auswahl zurückgenommen werden',()=>{
- const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];
- f.c.reply=(ev,value)=>writes.push(value);
- f.c.paint({events:[e],uncertainReplies:true});
- const entry=f.events.querySelector('.portal-agenda-entry');
- entry.querySelector('.portal-agenda-status').onclick();
- const withdraw=entry.querySelector('.portal-agenda-withdraw');
- assert.equal(withdraw.hidden,false);withdraw.onclick();assert.deepEqual(writes,['open']);
+test('Rückmeldungen ändern die Reihenfolge der Karten nicht',()=>{
+ const f=fixture(),now=Date.now(),result={uncertainReplies:true,events:[event('next',now+10000),event('reply',now+20000),event('later',now+30000)]};
+ for(const answer of ['open','yes','excused','maybe','open']){result.events[1].status=answer;f.c.paint(result);const cards=f.events.querySelectorAll('article');assert.deepEqual(cards.map(c=>c.id),['portal-event-next','portal-event-reply','portal-event-later']);assert.equal(cards[1].dataset.status,answer);assert.equal(f.events.querySelectorAll('.portal-agenda-entry').length,3);assert.equal(cards[1].parentElement.hasAttribute('open'),false);assert.deepEqual(cards[1].parentElement.querySelectorAll('button').filter(b=>b.dataset.reply).map(b=>b.dataset.reply),['yes','excused','maybe']);}
 });
 test('Zugeklappte Terminkarte öffnet bei jedem Status die Auswahl ohne automatische Speicherung',()=>{
  const f=fixture(),e=event('reply',Date.now()+60000,'yes'),writes=[];

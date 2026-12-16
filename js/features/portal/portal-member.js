@@ -90,11 +90,6 @@
     };
     chooser.append(option);
    }
-   const withdraw=node('button','Rückmeldung zurücknehmen');withdraw.type='button';
-   withdraw.className='portal-agenda-withdraw';withdraw.dataset.reply='open';
-   withdraw.hidden=!hasReply(event.status);withdraw.dataset.locked=String(result.stale===true);
-   withdraw.onclick=()=>{if(busy||pending||result.stale||event.start<=Date.now()||!hasReply(event.status))return;reply(event,'open');};
-   chooser.append(withdraw);
    status.type='button';
    status.dataset.replyCycle='true';status.dataset.firstReply=chooser.id;
    status.onclick=()=>{
@@ -607,7 +602,6 @@
   url.searchParams.delete('event');
   history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
- const hasReply=status=>status==='yes'||status==='excused'||status==='maybe';
  function collapseAnsweredCards(){for(const event of latestResult?.events||[]){const entry=document.getElementById('portal-event-'+event.id)?.parentElement;if(entry)setFirstReply(entry,false);}}
  const agendaDayLength=86400000;
  const agendaNoon=day=>Date.parse(day+'T12:00:00Z');
@@ -735,16 +729,13 @@
    setFirstReply(entry,false);
    const yes=Array.from(chooser.querySelectorAll('button')).find(b=>b.dataset.reply==='yes');
    if(yes){const full=event.status!=='yes'&&fitnessFull(event);yes.dataset.full=String(full);yes.textContent=full?'Dabei (voll)':'Dabei';}
-   for(const option of chooser.querySelectorAll('button')){if(option.dataset.reply==='open')option.hidden=!hasReply(event.status);else option.setAttribute('aria-pressed',String(option.dataset.reply===event.status));}
+   for(const option of chooser.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option.dataset.reply===event.status));
    if(focusInChoice)trigger.focus();
   }
   const count=entry.querySelector('.portal-agenda-confirmed');paintAgendaCount(count,event);
   if(count.tagName==='BUTTON'&&count.hidden){count.hidden=false;count.textContent='Rückmeldungen';count.setAttribute('aria-label','Rückmeldungen ansehen: '+eventTopic(event));}
   paintEventParticipation(card.querySelector('.portal-event-participation'),event);
   const answer=card.querySelector('.portal-answer');if(answer)answer.className='portal-answer portal-answer-'+event.status;
-  for(const button of card.querySelectorAll('button')){const value=button.dataset.reply;if(!value)continue;const label={yes:'Bin dabei',excused:'Absage',maybe:'Noch unsicher'}[value],selected=event.status===value;button.dataset.full=String(value==='yes'&&!selected&&fitnessFull(event));button.textContent=({yes:'Dabei',excused:'Absage',maybe:'Unsicher'})[value];button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',(value==='maybe'?'Gesehen, noch unsicher – Erinnerungen bleiben aktiv':label)+(selected?' – ausgewählt, erneut tippen zum Zurücknehmen':''));}
-  const answered=hasReply(event.status);
-  const hint=card.querySelector('.portal-choice-hint');if(hint)hint.hidden=!answered;
 
  }
  async function reply(event,status){if(busy||pending||event.status===status)return;pending={eventId:event.id,status,expectedVersion:event.version,requestId:crypto.randomUUID()};await retry();}

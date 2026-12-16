@@ -29,6 +29,9 @@ const root=path.resolve(__dirname,'..');
  await choose('yes');
  assert.deepEqual(await page.evaluate(()=>qaHaptics),[{action:'threshold'}],'one haptic after the confirmed response');
  assert.equal(reads,initialReads,'Antworten laden Termine und Nachweise nicht erneut');
+ await choose('yes');
+ assert.equal(replies,2,'erneutes Tippen auf Dabei speichert keine neue Rückmeldung');
+ assert.equal(await trigger.getAttribute('data-state'),'yes');
  supported=false;
  await page.evaluate(()=>DeckelMobile.jump('portal-evidence'));
  await ready();
@@ -59,7 +62,7 @@ const root=path.resolve(__dirname,'..');
  many=true;supported=true;await page.evaluate(()=>DeckelMobile.jump('portal-section'));await ready();
  for(const width of [320,390,768]){
   await page.setViewportSize({width,height:844});
-  for(const answer of ['maybe','open','yes','excused']){
+  for(const answer of ['maybe','yes','excused']){
    const button=replyChoice(answer);
    await trigger.click();
    await button.scrollIntoViewIfNeeded();await button.focus();
@@ -87,6 +90,6 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await page.locator('#portal-event-test-event').getAttribute('data-status'),answer);
   }
  }
- assert.deepEqual(errors,[]);console.log('Portal: ? speichern/zurücknehmen, neutrale Karte ohne Datumsleiste, alter Worker, echte Touch-Wischgesten und Tastaturfokus bei statischen Karten geprüft.');
+ assert.deepEqual(errors,[]);console.log('Portal: Rückmeldungen speichern und wechseln, neutrale Karte ohne Datumsleiste, alter Worker, echte Touch-Wischgesten und Tastaturfokus bei statischen Karten geprüft.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 

@@ -107,9 +107,10 @@
   if(working||stale||event.start<=Date.now()||!session)return;
   if(pending&&pending.eventId!==event.id)return;
 
-  const newStatus=event.status===choice?'open':choice;
-  if(!pending)pending={eventId:event.id,status:newStatus,expectedVersion:event.version,requestId:crypto.randomUUID()};
-  else if(pending.status!==newStatus){status('Bitte zuerst die unbestätigte Speicherung erneut prüfen.');return;}
+  if(!pending){
+   if(event.status===choice)return;
+   pending={eventId:event.id,status:choice,expectedVersion:event.version,requestId:crypto.randomUUID()};
+  }else if(pending.status!==choice){status('Bitte zuerst die unbestätigte Speicherung erneut prüfen.');return;}
   el('retry-reply').hidden=true;working=true;renderEvent(event);status('Antwort wird sicher gespeichert …');
   try{
    const value=await post('reply',{alias:session.alias,revision:session.revision,...pending},session.token);
@@ -132,7 +133,7 @@
   const item=items.find(e=>e.id===focus);
   if(item)void reply(item,button.dataset.reply);
  });
- el('retry-reply').addEventListener('click',()=>{const event=items.find(e=>e.id===pending?.eventId);if(event)void reply(event,pending.status==='open'?event.status:pending.status);});
+ el('retry-reply').addEventListener('click',()=>{const event=items.find(e=>e.id===pending?.eventId);if(event)void reply(event,pending.status);});
  el('reload-event').addEventListener('click',()=>void refresh());
  el('password-login-form').onsubmit=async event=>{event.preventDefault();if(working)return;working=true;const button=el('password-login-form').querySelector('button'),password=el('password-value').value;button.disabled=true;el('password-value').value='';status('Passwort wird geprüft …');try{session=await globalThis.H2OIdentity.loginPassword(el('password-username').value,password);persist(session);working=false;await refresh();}catch(error){showPair(error.message||'Anmeldung fehlgeschlagen.');}finally{working=false;button.disabled=false;}};
  el('passkey-login').addEventListener('click',loginPasskey);

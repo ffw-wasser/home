@@ -15,9 +15,13 @@ for(const width of [320,390,412,768]){
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  await page.getByRole('button',{name:'Bin dabei',exact:true}).click();await page.getByRole('button',{name:'Speicherung prüfen',exact:true}).waitFor();
  mode='success';await page.getByRole('button',{name:'Speicherung prüfen',exact:true}).click();await page.getByText('✓ Gespeichert!',{exact:true}).waitFor();assert.equal(jobs[0].requestId,jobs[1].requestId);
- // A second tap still withdraws the selected answer.
- await page.getByRole('button',{name:'✓ Bin dabei',exact:true}).click();await page.getByText('Deine Rückmeldung fehlt noch',{exact:false}).waitFor();assert.equal(jobs.at(-1).status,'open');
- mode='conflict';await page.getByRole('button',{name:'Noch unsicher',exact:true}).click();await page.getByRole('button',{name:'Termin neu laden',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Bin dabei',exact:true}).isDisabled(),true);
+ // A tap on the active choice preserves the answer and sends no request.
+ const selected=page.getByRole('button',{name:'✓ Bin dabei',exact:true});
+ await selected.click();
+ assert.equal(await selected.getAttribute('aria-pressed'),'true');
+ assert.equal(jobs.length,2);
+ mode='conflict';await page.getByRole('button',{name:'Noch unsicher',exact:true}).click();await page.getByRole('button',{name:'Termin neu laden',exact:true}).waitFor();assert.equal(await selected.isDisabled(),true);
+ assert.equal(jobs.at(-1).status,'maybe');
  event={...event,status:'excused',version:9};await page.getByRole('button',{name:'Termin neu laden',exact:true}).click();await page.getByRole('button',{name:'✓ Absage',exact:true}).waitFor();
  mode='success';await page.getByRole('button',{name:'Bin dabei',exact:true}).click();await page.getByText('✓ Gespeichert!',{exact:true}).waitFor();assert.equal(jobs.at(-1).expectedVersion,9);
  assert.equal(await page.evaluate(()=>__tabCloseAttempts),0,'saving alone does not close the tab');
