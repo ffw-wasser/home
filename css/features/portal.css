@@ -1939,3 +1939,5 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #portal-events .portal-agenda-entry:not([open]) .portal-agenda-response > :is(button.portal-agenda-status,button.portal-agenda-confirmed) { flex: 1 1 6rem; min-width: 0; }
 .portal-agenda-entry[open] > .portal-agenda-summary > .portal-agenda-response { display: none; }
 .portal-agenda-expanded-title { cursor: pointer; }
+
+.portal-agenda-count-symbol { display: inline-block; width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; margin-inline-end: .3em; }
