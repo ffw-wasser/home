@@ -78,7 +78,7 @@ test('Schnellzugriff und Rücknahme wirken nur auf die ungesendete Auswahl',asyn
  f.get('theater-phone-undo').onclick();assert.equal(f.get('theater-phone-total').textContent,'Gesamt: 0,00 €');
  assert.equal(f.get('theater-phone-undo').hidden,true);
 });
-test('Quittung zeigt bestätigte Originalpreise; nächste Auswahl beginnt oben und lernt Schnellzugriff',async()=>{
+test('Quittung zeigt bestätigte Originalpreise; nächste Auswahl beginnt oben und behält feste Schnellzugriffplätze',async()=>{
  const f=fixture([catalog],async(path,data)=>path==='theater/events'?{events:[catalog]}:{ok:true,id:data.requestId});await f.load();
  f.get('theater-phone-quick').children[2].children[1].onclick();await f.get('theater-phone-confirm').onclick();
  assert.match(f.get('theater-phone-last-summary').textContent,/Zuletzt gesendet.*5,00/);
@@ -86,7 +86,8 @@ test('Quittung zeigt bestätigte Originalpreise; nächste Auswahl beginnt oben u
  assert.equal(f.get('theater-phone-last-lines').children[0].textContent,'1 × Testessen');
  assert.match(f.get('theater-phone-status').textContent,/gespeichert · für die Kasse bereit/);
  assert.equal(f.get('theater-phone-section').scrolled,true);
- assert.match(f.get('theater-phone-quick').children[2].children[0].textContent,/Testessen/);
+ assert.match(f.get('theater-phone-quick').children[2].children[0].textContent,/Testartikel/);
+ card(f).children[0].onclick();assert.equal(f.get('theater-phone-status').textContent,'','confirmation must not refer to a new unsent order');f.get('theater-phone-undo').onclick();
  assert.equal(f.get('theater-phone-undo').hidden,true);f.get('theater-phone-undo').onclick();assert.equal(f.get('theater-phone-total').textContent,'Gesamt: 0,00 €');
 });
 test('Unbestätigte Übertragung sperrt auch Rücknahme und Schnellzugriff',async()=>{
@@ -98,10 +99,33 @@ test('Automatischer Preislistenabgleich entfernt Ausverkauftes, bewahrt andere M
  let latest=catalog;const f=fixture([],async()=>({events:[latest]}));await f.load();card(f).children[0].onclick();f.get('theater-phone-quick').children[2].children[1].onclick();
  latest={...catalog,version:2,items:catalog.items.map((p,i)=>({...p,active:i!==0}))};await f.tick();
  assert.equal(f.get('theater-phone-total').textContent,'1 Artikel · 5,00 €');assert.match(f.get('theater-phone-status').textContent,/Preisliste geändert/);
- assert.equal(f.get('theater-phone-undo').hidden,true);assert.equal(f.get('theater-phone-quick').children[2].children.length,1);
+ assert.equal(f.get('theater-phone-undo').hidden,true);assert.equal(f.get('theater-phone-quick').children[2].children.length,2);
+ assert.equal(f.get('theater-phone-quick').children[2].children[0].disabled,true);
+ assert.match(f.get('theater-phone-quick').children[2].children[0].textContent,/Ausverkauft/);
+ assert.equal(card(f).children[0].disabled,true);
+ assert.match(f.get('theater-phone-catalog-message').textContent,/1 × Testartikel/);
+ assert.equal(f.get('theater-phone-confirm').disabled,true);
+ f.get('theater-phone-catalog-ack').onclick();
+ assert.equal(f.get('theater-phone-confirm').disabled,false);
 });
 test('Später Preislistenabruf überschreibt keine bestätigte Bestellung',async()=>{
  let calls=0,finish;const f=fixture([],async(path,data)=>{if(path==='theater/order')return {ok:true,id:data.requestId};if(++calls===1)return {events:[catalog]};return new Promise(resolve=>finish=resolve);});await f.load();
  const refresh=f.tick();card(f).children[0].onclick();await f.get('theater-phone-confirm').onclick();finish({events:[]});await refresh;
  assert.match(f.get('theater-phone-last-lines').children[0].textContent,/Testartikel/);assert.equal(f.get('theater-phone-quick').hidden,false);
+});
+
+test('Preisänderung blockiert Senden bis die geänderte Auswahl ausdrücklich geprüft ist',async()=>{
+ let latest=catalog,submitted=0;const f=fixture([],async(path,data)=>path==='theater/events'?{events:[latest]}:(submitted++,{ok:true,id:data.requestId}));
+ await f.load();card(f).children[0].onclick();
+ latest={...catalog,version:2,items:[{...catalog.items[0],cents:200},catalog.items[1]]};await f.tick();
+ assert.equal(f.get('theater-phone-total').textContent,'1 Artikel · 2,00 €');
+ assert.match(f.get('theater-phone-catalog-message').textContent,/Preis\/Artikel geändert: Testartikel/);
+ assert.equal(f.get('theater-phone-confirm').disabled,true);await f.get('theater-phone-confirm').onclick();assert.equal(submitted,0);
+ f.get('theater-phone-catalog-ack').onclick();await f.get('theater-phone-confirm').onclick();assert.equal(submitted,1);
+});
+test('Unklare Übertragung bleibt mit derselben Kennung gesperrt und deutlich markiert',async()=>{
+ const f=fixture([catalog],async(path)=>{if(path==='theater/events')return {events:[catalog]};throw Error('Offline');});
+ await f.load();card(f).children[0].onclick();await f.get('theater-phone-confirm').onclick();
+ assert.match(f.get('theater-phone-status').textContent,/Noch nicht bestätigt/);
+ assert.equal(f.get('theater-phone-status').dataset.state,'warning');
 });

@@ -124,3 +124,23 @@ In der Verwaltung zeigt die bereits angeheftete Speichern-Leiste den Zustand
 ungespeicherter Änderungen. Die Auswertung bietet drei kompakte Kennzahlen
 vor den vorhandenen Tabellen und dem CSV-Export. Serverseitige Buchungsschemata,
 Berechtigungen und produktive Kontodaten wurden nicht verändert.
+
+## Stresssichere Bedienung (2026.12.17.6)
+
+Der Schnellzugriff verwendet die ersten vier Plätze der Preisliste in fester
+Reihenfolge. Ausverkaufte Artikel bleiben an ihrer Position sichtbar und
+gesperrt. Wurde ein ausgewählter Artikel deaktiviert, entfernt oder in Name
+oder Preis geändert, zeigt die Bestellleiste die konkrete Änderung an.
+Die Auswahl muss vor dem Senden ausdrücklich geprüft werden. Normale
+Bestellungen bleiben ohne zusätzliche Rückfrage; die Serverbestätigung und
+Wiederholungskennung schützen weiterhin vor doppelter Übertragung. Die Summe
+und die Meldung über die Übertragung stehen bei „Senden“.
+
+Die Kassenkarten behalten beim Polling ihre Position, die nächste offene
+Karte wird nach dem ältesten offenen Auftrag gewählt. Das Paket zeigt
+Artikel nach der aktuellen Preislistenreihenfolge mit ursprünglichen
+Preisen, Stornos separat und den Paketbetrag statt eines gemischten Betrags.
+Neue Bestellungen bleiben bei einer Reservierung getrennt; die reservierte
+Ansicht bleibt unverändert. Bei unterbrochener Verbindung sind Kassenaktionen
+bis zum bestätigten Abgleich gesperrt. Bestehende Buchungen, Rechte und
+Cloudflare-Schnittstellen bleiben unverändert.

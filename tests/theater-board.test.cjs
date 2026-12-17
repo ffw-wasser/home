@@ -11,11 +11,11 @@ assert.ok(start>=0&&end>start,'Kassen-Hilfsfunktionen vorhanden');
 const {orderTime,orderAge,boardMembers}=vm.runInNewContext(admin.slice(start,end)+';({orderTime,orderAge,boardMembers})',{Date,Math,Number,String,Map});
 const now=Date.UTC(2026,9,16,20,0);
 const order=(member,state,createdAt,name=member)=>({member,name,state,createdAt});
-test('Neue Bestellungen kommen nach jüngster Eingangszeit zuerst, reservierte dahinter',()=>{
+test('Älteste offene Bestellung kommt zuerst, reservierte dahinter',()=>{
  const list=[order('old','open',now-30*60000),order('reserved','reserved',now-5*60000),order('new','open',now-60000),order('iso','open',new Date(now-10000).toISOString()),order('new','done',now+999999)];
- assert.deepEqual(Array.from(boardMembers(list)),['iso','new','old','reserved']);
+ assert.deepEqual(Array.from(boardMembers(list)),['old','new','iso','reserved']);
 });
-test('Eine spätere neue Bestellung bringt denselben Mitgliedsdeckel nach vorne',()=>{
+test('Die älteste Bestellung bestimmt den Platz trotz späterer Bestellungen',()=>{
  const list=[order('alex','open',now-300000),order('bea','open',now-100000),order('alex','open',now-10000)];
  assert.deepEqual(Array.from(boardMembers(list)),['alex','bea']);
 });
@@ -64,11 +64,11 @@ test('Kassenkarten behalten bei Live-Aktualisierung dieselben Schaltflächen und
  assert.ok(start>0&&end>start);
  vm.runInContext(admin.slice(start,end)+';paintCash()',fake);
  const board=get('cards'),before=board.children.slice(),oldRedraws=board.redraws;
- assert.equal(before[0].querySelector('.theater-board-age').textContent,'vor 1 Min.');
+ assert.equal(before[0].querySelector('.theater-board-age').textContent,'vor 3 Min.');
  fake.Date=class extends Date{static now(){return now+120000;}};
  vm.runInContext('paintCash()',fake);
  assert.equal(board.children[0],before[0]);assert.equal(board.children[1],before[1]);assert.equal(board.redraws,oldRedraws,'Identische Abfrage darf Karten nicht ersetzen');
- assert.equal(before[0].querySelector('.theater-board-age').textContent,'vor 3 Min.');
+ assert.equal(before[0].querySelector('.theater-board-age').textContent,'⚠ Wartet seit 5 Min.');
  fake.orders.unshift({member:'c',name:'Person C',state:'open',createdAt:now,lines:[{cents:350,quantity:1}]});
  vm.runInContext('paintCash()',fake);
  assert.equal(board.children[0],before[0]);assert.equal(board.children[1],before[1]);assert.equal(board.children[2].dataset.member,'c');
@@ -79,4 +79,18 @@ test('Kassenkarten behalten bei Live-Aktualisierung dieselben Schaltflächen und
  assert.equal(board.children[2].dataset.member,'c');
  fake.orders=[];fake.cashOrder=[];board.replaceChildren();vm.runInContext('paintCash()',fake);
  assert.match(board.firstChild.textContent,/Noch keine offenen Bestellungen/);
+});
+
+test('Kassenpositionen folgen der Rubrik-/Artikelreihenfolge und trennen Storno ohne Saldoänderung',()=>{
+ const context=vm.createContext({});
+ vm.runInContext(fs.readFileSync('js/features/theater/theater-model.js','utf8'),context);
+ context.M=context.TheaterModel;
+ const start=admin.indexOf(' function cashLines('),end=admin.indexOf(' function lines(',start);
+ const cashLines=vm.runInContext(admin.slice(start,end)+';cashLines',context);
+ const a={id:'a',category:'Getränke',name:'Bier',cents:300},b={id:'b',category:'Essen',name:'Kuchen',cents:200},c={id:'c',category:'Getränke',name:'Wasser',cents:150};
+ const orders=[{lines:[{...b,quantity:1},{...c,quantity:2},{...a,quantity:3}]},{lines:[{...a,quantity:-1}]}];
+ const groups=cashLines(orders,[a,b,c]);
+ assert.deepEqual(Array.from(groups.positive,p=>p.id),['a','c','b']);
+ assert.deepEqual(Array.from(groups.negative,p=>p.quantity),[-1]);
+ assert.equal(context.M.total([...groups.positive,...groups.negative]),context.M.total(orders.flatMap(o=>o.lines)));
 });

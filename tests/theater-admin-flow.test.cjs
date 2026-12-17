@@ -49,14 +49,14 @@ test('Auch die erste Veranstaltung ohne Vorjahr besitzt eine gültige Kennung',(
 });
 
 function cashFixture(remaining,{next=true,query='',fail=false}={}){
- const f=fixture();Object.assign(f.c,{current:{id:'event'},selectedMember:'person',orders:[],noticeIncomingOrders(){},liveState(){},paintStats(){},
+ const f=fixture();Object.assign(f.c,{current:{id:'event'},selectedMember:'person',orders:[],cashStale:false,noticeIncomingOrders(){},liveState(){},paintStats(){},
   boardMembers:orders=>[...new Set(orders.filter(o=>o.state!=='done').map(o=>o.member))],
   api:async action=>{if(fail)throw Error('Offline');return action==='list'?{orders:remaining}:{ok:true};}});
  f.get('cash-next').checked=next;f.get('cash-search').value=query;
  vm.runInContext(section(' async function mutate(',' function table('),f.c);return f;
 }
-test('Kasse öffnet nach Abschluss verbleibende eigene Bestellungen vor der nächsten Person',async()=>{
- const f=cashFixture([{member:'other',name:'Andere',state:'open'},{member:'person',name:'Person',state:'open'}]);await f.c.mutate('complete',{});assert.equal(f.c.selectedMember,'person');
+test('Kasse öffnet nach Abschluss die älteste noch offene Person',async()=>{
+ const f=cashFixture([{member:'other',name:'Andere',state:'open'},{member:'person',name:'Person',state:'open'}]);await f.c.mutate('complete',{});assert.equal(f.c.selectedMember,'other');
 });
 test('Kasse beachtet Personensuche und ausschaltbare Weiterleitung',async()=>{
  const remaining=[{member:'other',name:'Andere',state:'open'},{member:'match',name:'Max Beispiel',state:'reserved'}];
@@ -65,4 +65,9 @@ test('Kasse beachtet Personensuche und ausschaltbare Weiterleitung',async()=>{
 });
 test('Fehlgeschlagene Kassenübertragung bleibt bei derselben Person',async()=>{
  const f=cashFixture([],{fail:true});await f.c.mutate('complete',{});assert.equal(f.c.selectedMember,'person');assert.match(f.messages.at(-1),/Offline/);
+});
+
+test('Kassenänderung wird bei unbestätigter Verbindung blockiert',async()=>{
+ const f=cashFixture([]);f.c.cashStale=true;let writes=0;f.c.api=async()=>{writes++;};
+ await f.c.mutate('complete',{});assert.equal(writes,0);assert.match(f.messages.at(-1),/bestätigte Verbindung/);
 });
