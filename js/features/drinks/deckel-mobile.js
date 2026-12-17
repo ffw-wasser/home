@@ -41,7 +41,7 @@
  }
  function finishStart(){
   if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
-  if(g.H2OPortal?.hasFocusedEvent?.()||new URLSearchParams(g.location.search).has('event')){pendingStartFocus=false;return;}
+  if(g.H2OPortal?.hasFocusedEvent?.()||/(?:^|[?&])event=/.test(g.location?.search||'')){pendingStartFocus=false;return;}
   const today=$('portal-events')?.querySelector?.('.portal-agenda-day-row[data-today="true"]');
   if(!today&&g.H2OPortal?.hasAccess?.())return;
   pendingStartFocus=false;
