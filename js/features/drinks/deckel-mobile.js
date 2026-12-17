@@ -36,14 +36,14 @@
   if(!value)pendingStartFocus=false;
   else if(!wasVisible&&current==='portal-section')pendingStartFocus=true;
   visible=Boolean(value);g.H2OIdentity?.setPortalVisible?.(visible);if($('deckel-nav'))$('deckel-nav').hidden=!visible;sync();
-  if(!g.DeckelStartup?.isActive?.()||hasStartedToday)finishStart();
+  if(!g.DeckelStartup?.isActive?.()||hasStartedToday&&!$('deckel-main')?.inert)finishStart();
   if(resumeSecurity)g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:current,previousPage:current}}));
  }
  function finishStart(){
   if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
   if(/(?:^|[?&])event=/.test(g.location?.search||'')||(!hasStartedToday&&g.H2OPortal?.hasFocusedEvent?.())){pendingStartFocus=false;return;}
   const today=$('portal-events')?.querySelector?.('.portal-agenda-day-row[data-today="true"]');
-  if(!today&&g.H2OPortal?.hasAccess?.()){$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});return;}
+  if(!today&&g.H2OPortal?.hasAccess?.()){$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});return;}
   pendingStartFocus=false;hasStartedToday=true;
   if(today){today.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});today.focus?.({preventScroll:true});}
   else{$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});}
