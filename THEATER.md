@@ -144,3 +144,16 @@ Neue Bestellungen bleiben bei einer Reservierung getrennt; die reservierte
 Ansicht bleibt unverändert. Bei unterbrochener Verbindung sind Kassenaktionen
 bis zum bestätigten Abgleich gesperrt. Bestehende Buchungen, Rechte und
 Cloudflare-Schnittstellen bleiben unverändert.
+
+## Kompakte Preislistenverwaltung (2026.12.18.1)
+
+Verwaltung öffnet die Preisliste direkt. Oben stehen die Veranstaltung,
+Vorjahr/Neuanlage, Excel-/CSV-Import und Handyvorschau. Die Rubriken zeigen
+alle Artikel als kompakte Zeilen mit Name, Gebinde, Preis und direkt
+schaltbarer Verfügbarkeit. Antippen öffnet nur den gewählten Artikel:
+Name, Rubrik, Preis, Gefäß/Größe, Sortierung und Entfernen. Unzugeordnete
+Importartikel stehen zuerst; erst nach Zuordnung kann gespeichert werden.
+„+ Artikel“ legt in der jeweiligen Rubrik an. Eine neue Rubrik entsteht
+über das Rubrikfeld. „Alles speichern“ übernimmt den gesamten Entwurf.
+Bestehende Bestellungen, Listen und Preisversionen bleiben unverändert;
+die Verwaltungsvorschau erzeugt keine Bestellungen.

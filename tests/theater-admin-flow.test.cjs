@@ -2,8 +2,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync('js/features/theater/theater-admin.js','utf8');
 const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
 function fixture(){
- const nodes=new Map(),messages=[],get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',hidden:false,setAttribute(){},classList:{toggle(){}},focus(){}});return nodes.get(id);};
- const c=vm.createContext({busy:false,loading:false,epoch:0,mode:'manage',dirty:false,current:null,draft:{items:[{id:'old'}]},selectedMember:'person',timer:null,
+ const nodes=new Map(),messages=[],get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',hidden:false,dataset:{},setAttribute(){},classList:{toggle(){}},focus(){}});return nodes.get(id);};
+ const c=vm.createContext({busy:false,loading:false,epoch:0,mode:'manage',dirty:false,expandedItemId:null,current:null,draft:{items:[{id:'old'}]},selectedMember:'person',timer:null,
   $:get,document:{querySelector:()=>get('nav'),getElementById:get},window:{scrollTo(){}},clearTimeout(){},structuredClone,crypto:require('node:crypto').webcrypto,
   g:{TheaterImport:{read:async()=>[{id:'new'}]}},confirm:()=>true,message:m=>messages.push(m),controls(){},schedule(){},paintEditor(){},updateUnsaved(){},load(){},paintCash(){}});
  vm.runInContext(section(' async function run(',' async function load(')+section(' async function importCatalog(',' function openTab(')+section(' function edit(',' function paintCategoryColors(')+section(' function route(',' function lock(')+section(' function selectCash(',' function orderTime('),c);
@@ -70,4 +70,11 @@ test('Fehlgeschlagene Kassenübertragung bleibt bei derselben Person',async()=>{
 test('Kassenänderung wird bei unbestätigter Verbindung blockiert',async()=>{
  const f=cashFixture([]);f.c.cashStale=true;let writes=0;f.c.api=async()=>{writes++;};
  await f.c.mutate('complete',{});assert.equal(writes,0);assert.match(f.messages.at(-1),/bestätigte Verbindung/);
+});
+
+test('Vorjahr übernehmen kopiert Namen, Preise, Rubriken und Verfügbarkeit, ohne das Vorjahr zu verändern',()=>{
+ const f=fixture();f.c.current={id:'prior',version:7,title:'Theaternachmittag 2026',open:true,items:[{id:'a',name:'Wasser · Flasche · 0,5 l',category:'Getränke',cents:250,active:false,categoryColor:'#075baf'}]};
+ f.c.edit(true);assert.notEqual(f.c.draft.id,'prior');assert.equal(f.c.draft.version,0);assert.equal(f.c.draft.open,false);
+ assert.equal(JSON.stringify(f.c.draft.items),JSON.stringify(f.c.current.items));
+ f.c.draft.items[0].cents=350;assert.equal(f.c.current.items[0].cents,250);
 });
