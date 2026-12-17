@@ -36,7 +36,7 @@
   if(!value)pendingStartFocus=false;
   else if(!wasVisible&&current==='portal-section')pendingStartFocus=true;
   visible=Boolean(value);g.H2OIdentity?.setPortalVisible?.(visible);if($('deckel-nav'))$('deckel-nav').hidden=!visible;sync();
-  if(!g.DeckelStartup?.isActive?.())finishStart();
+  if(!g.DeckelStartup?.isActive?.()||hasStartedToday)finishStart();
   if(resumeSecurity)g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:current,previousPage:current}}));
  }
  function finishStart(){
