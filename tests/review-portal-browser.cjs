@@ -548,6 +548,8 @@ await page.locator('#phone-beer').click();await page.locator('#phone-save').clic
 await page.waitForFunction(()=>document.getElementById('balance').textContent.includes('6,00'));
 await drinkActions.waitFor({state:'hidden'});
 assert.match(await page.locator('#phone-status').innerText(),/Gespeichert/);
+// The isolated demo snapshot deliberately returns no booking history. Render a synthetic row through the production renderer.
+await page.evaluate(()=>showRecentBookings([{type:'drinks',createdAt:new Date().toISOString(),cents:150}]));
 const recentDetails=page.locator('#deckel-recent-details');
 await recentDetails.waitFor({state:'visible'});
 assert.equal(await recentDetails.evaluate(n=>n.open),false,'recent bookings initially collapsed');
