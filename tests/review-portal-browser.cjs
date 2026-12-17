@@ -548,6 +548,15 @@ await page.locator('#phone-beer').click();await page.locator('#phone-save').clic
 await page.waitForFunction(()=>document.getElementById('balance').textContent.includes('6,00'));
 await drinkActions.waitFor({state:'hidden'});
 assert.match(await page.locator('#phone-status').innerText(),/Gespeichert/);
+const recentDetails=page.locator('#deckel-recent-details');
+await recentDetails.waitFor({state:'visible'});
+assert.equal(await recentDetails.evaluate(n=>n.open),false,'recent bookings initially collapsed');
+await recentDetails.locator('summary').click();
+assert.equal(await recentDetails.evaluate(n=>n.open),true);
+assert.equal(await page.locator('#deckel-recent-list').isVisible(),true);
+await page.evaluate(()=>{DeckelMobile.jump('portal-section');DeckelMobile.jump('account');});
+assert.equal(await recentDetails.evaluate(n=>n.open),false,'recent bookings collapse upon returning to Deckel');
+assert.equal(await page.locator('#deckel-recent-list').isVisible(),false);
 await page.evaluate(()=>DeckelMobile.jump('more-training'));assert.match(await page.locator('#more-training').innerText(),/In der Prüfdemo nicht verfügbar/);assert.equal(await page.locator('#more-training [data-training-page]').count(),0,'public review demo contains no private learning content');
 await page.evaluate(()=>DeckelMobile.jump('more-security'));await page.locator('#identity-account').evaluate(n=>n.open=true);await page.locator('#identity-delete-account-section').evaluate(n=>n.open=true);await page.locator('#identity-confirm-password').fill('demo');page.once('dialog',d=>d.accept());await page.locator('#identity-delete-account').click();await page.waitForFunction(()=>document.getElementById('identity-message')?.textContent.includes('Portal-Konto wurde gelöscht'));
 assert.equal(await page.locator('#portal-section').isVisible(),false);await page.locator('#review-reset').click();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
