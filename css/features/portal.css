@@ -1988,3 +1988,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 @media (max-width: 360px) {
   #portal-events .portal-agenda-card-header { gap: .3rem; }
 }
+
+/* Consistent fire-service accent on every appointment; retain stronger next-event emphasis. */
+#portal-events .portal-agenda-entry { border-top: 3px solid #782b3c; }
+#portal-events .portal-agenda-entry.portal-agenda-featured { border-top: 5px solid #79283b; }
