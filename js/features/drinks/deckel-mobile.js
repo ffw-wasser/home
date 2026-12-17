@@ -43,7 +43,7 @@
   if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
   if(g.H2OPortal?.hasFocusedEvent?.()||/(?:^|[?&])event=/.test(g.location?.search||'')){pendingStartFocus=false;return;}
   const today=$('portal-events')?.querySelector?.('.portal-agenda-day-row[data-today="true"]');
-  if(!today&&g.H2OPortal?.hasAccess?.())return;
+  if(!today&&g.H2OPortal?.hasAccess?.()){$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});return;}
   pendingStartFocus=false;
   if(today){today.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});today.focus?.({preventScroll:true});}
   else{$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});}
