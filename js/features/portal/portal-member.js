@@ -736,7 +736,7 @@
   }
  }
  const focus=new URLSearchParams(location.search).get('event');if(!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus))focusLinkedEvent(focus);
- if(typeof g.CustomEvent==='function')g.dispatchEvent(new CustomEvent('portal-agenda-ready'));
+ if(typeof globalThis.CustomEvent==='function')globalThis.dispatchEvent?.(new globalThis.CustomEvent('portal-agenda-ready'));
  }
  // Update confirmed replies in place so the rest of the agenda keeps its state.
  function updateReplyCard(event){
