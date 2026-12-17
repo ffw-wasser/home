@@ -266,7 +266,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   DeckelMobile.show(false);DeckelMobile.show(true);
  });
  assert.equal(await portal.locator('.portal-agenda-day-row[data-today=true]').evaluate(n=>document.activeElement===n),true,'the agenda reopens focused on today');
- assert.equal(await portal.evaluate(()=>document.activeElement.id),'portal-menu-title');
+ assert.equal(await portal.evaluate(()=>document.activeElement.dataset.today),'true');
  await portal.evaluate(()=>H2OPortal.clear());
  assert.equal(await launch.isVisible(),false,'clearing personal access hides the menu action');
  layoutGuest=true;
