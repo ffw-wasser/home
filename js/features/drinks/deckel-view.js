@@ -103,14 +103,16 @@ async function load(options={}){
  if(globalThis.AppRelease?.pending&&await globalThis.AppRelease.ready)return;
  if(document.hidden)return;
  if(options.checkUpdate!==false)globalThis.DeckelUpdate?.check();
+ const showStartReply=(options.startup===true||!currentAccess)&&!new URLSearchParams(location.search).has('event')&&!location.hash.startsWith('#checkin=');
  const number=++generation,startupToken=(!currentAccess||globalThis.DeckelStartup?.isActive?.())?globalThis.DeckelStartup?.begin():undefined;
  currentRequest?.abort();loading=true;$('status').textContent='';$('deckel-load-retry').hidden=true;
  let portalReady=false,verifiedRecord=null,deckelResult,seen=false;
  const markSeen=()=>{if(!seen){seen=true;globalThis.DeckelPush?.markRead();}};
  const showDeckelResult=()=>{if(deckelResult){paintDeckel(deckelResult,verifiedRecord);if(hasData&&!deckelResult.error)markSeen();}};
- const finishPortal=()=>{
+ const finishPortal=(freshResult)=>{
   if(portalReady||!activeLoad(number))return;
   portalReady=true;loading=false;globalThis.DeckelStartup?.finish(startupToken);globalThis.H2OCheckin?.resume();
+  if(showStartReply&&verifiedRecord&&freshResult)globalThis.H2OPortal?.offerStartupReply?.(freshResult);
   if(verifiedRecord){if(globalThis.H2OPortal?.hasAccess?.()&&globalThis.H2OPortal?.audiencePending?.()===false)markSeen();showDeckelResult();}
  };
  try{

@@ -1992,3 +1992,29 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 /* Consistent fire-service accent on every appointment; retain stronger next-event emphasis. */
 #portal-events .portal-agenda-entry { border-top: 3px solid #782b3c; }
 #portal-events .portal-agenda-entry.portal-agenda-featured { border-top: 5px solid #79283b; }
+
+/* The first personal appointment can be answered directly when opening H₂O. */
+.portal-start-reply-dialog{box-sizing:border-box;width:min(calc(100vw - 28px),440px);max-width:100%;max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #d5dfe6;border-top:5px solid #a52638;border-radius:20px;padding:20px;background:#fff;color:#172634;box-shadow:0 12px 40px #17364d30;font-size:1rem;line-height:1.45}
+.portal-start-reply-dialog::backdrop{background:#17364d80}
+.portal-start-reply-dialog h2:focus{outline:none}
+.portal-start-reply-dialog h2{margin:8px 0 6px;font-size:1.65rem;line-height:1.2;overflow-wrap:anywhere;letter-spacing:-.02em}
+.portal-start-reply-eyebrow{display:flex;align-items:center;gap:8px;margin:0;color:#79510b;font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.portal-start-reply-eyebrow::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#dfaa34}
+.portal-start-reply-intro{margin:0 0 16px;color:#526372}
+.portal-start-reply-event{padding:14px;border:1px solid #dce5eb;background:#f4f7f9;border-radius:13px;margin:0 0 16px;overflow-wrap:anywhere}
+.portal-start-reply-date{font-weight:700;color:#2d536d;margin:0 0 7px;font-size:.94rem}
+.portal-start-reply-event h3{margin:0 0 6px;font-size:1.4rem;line-height:1.25}
+.portal-start-reply-place{margin:0;color:#536571}
+.portal-start-reply-choices{display:grid;gap:10px}
+.portal-start-reply-dialog button{box-sizing:border-box;width:100%;height:auto;min-height:54px;margin:0;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:750;line-height:1.25;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+.portal-start-reply-choices button{display:flex;align-items:center;gap:12px;text-align:left;font-size:1.2rem}
+.portal-start-reply-choices button[data-reply=yes]{background:#287b4b;color:#fff}
+.portal-start-reply-choices button[data-reply=excused]{background:#f8e5a1;color:#3e330e}
+.portal-start-reply-choices button[data-reply=maybe]{background:#ffead8;color:#723c0e}
+.portal-start-reply-icon{flex:0 0 auto;display:grid;place-items:center;background:#00000012;width:32px;height:32px;border-radius:50%;font-weight:800}
+.portal-start-reply-choices button[data-reply=yes] .portal-start-reply-icon{background:#ffffff24}
+.portal-start-reply-dialog button:disabled{opacity:.55}
+.portal-start-reply-dialog button:focus-visible{outline:3px solid #176eb1;outline-offset:2px}
+.portal-start-reply-dialog .portal-start-reply-fallback,.portal-start-reply-dialog .portal-start-reply-retry{background:transparent;color:#335770;font-size:1rem;margin-top:8px;text-align:center}
+.portal-start-reply-feedback{margin:12px 0 0;color:#79510b;font-size:.94rem;overflow-wrap:anywhere}
+.portal-start-reply-dialog [hidden]{display:none}
