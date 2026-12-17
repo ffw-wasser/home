@@ -41,10 +41,12 @@
  }
  function finishStart(){
   if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
+  if(g.H2OPortal?.hasFocusedEvent?.()||new URLSearchParams(g.location.search).has('event')){pendingStartFocus=false;return;}
+  const today=$('portal-events')?.querySelector?.('.portal-agenda-day-row[data-today="true"]');
+  if(!today&&g.H2OPortal?.hasAccess?.())return;
   pendingStartFocus=false;
-  if(g.H2OPortal?.hasFocusedEvent?.())return;
-  $('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});
-  $('portal-menu-title')?.focus?.({preventScroll:true});
+  if(today){today.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});today.focus?.({preventScroll:true});}
+  else{$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});}
  }
  function init(){if(g.H2OFeatures?.rewards===false)document.querySelectorAll('[data-portal-tile="portal-points"]').forEach(n=>n.remove());const nav=$('deckel-nav');if(!nav)return;const main=$('deckel-main'),grid=$('portal-more-grid'),dialog=$('portal-layout-dialog'),selector=$('portal-layout-item'),layoutStatus=$('portal-layout-status'),tileHeadings=new Map();
   if(g.history&&'scrollRestoration' in g.history)g.history.scrollRestoration='manual';
@@ -120,6 +122,8 @@
   if(g.history?.replaceState)g.history.replaceState({...g.history.state,portalPage:current},'');
   g.addEventListener('popstate',event=>{if(pages[event.state?.portalPage]||event.state?.portalPage==='phone-menu'){if(jump(event.state.portalPage,false)===false)g.history?.pushState({...g.history.state,portalPage:current},'');}});
   g.addEventListener('hashchange',()=>{current='portal-section';sync();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&visible&&current==='portal-section'){pendingStartFocus=true;finishStart();}});
+  g.addEventListener('portal-agenda-ready',()=>{if(!g.DeckelStartup?.isActive?.())finishStart();});
   let fullHeight=g.visualViewport?.height||g.innerHeight,fullWidth=g.innerWidth;
   function fitKeyboard(){
    const viewport=g.visualViewport;
