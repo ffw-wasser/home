@@ -134,6 +134,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   const bounds=await cardGeometry(entry);
   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({viewport,bounds}));
   assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+  assert.deepEqual(await entry.evaluate(n=>{const s=getComputedStyle(n);return [s.borderTopWidth,s.borderTopColor];}),['3px','rgb(120, 43, 60)'],'ordinary appointments have a subtle bordeaux top stripe');
   const information=await entry.evaluate(card=>{
    const clock=card.querySelector('.portal-agenda-timing').getBoundingClientRect();
    const place=card.querySelector('.portal-agenda-place').getBoundingClientRect();
