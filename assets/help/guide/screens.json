@@ -350,5 +350,9 @@
   "h2o-whatsapp-einladung": {
     "width": 367,
     "height": 390
+  },
+  "h2o-start-rueckmeldung": {
+    "width": 362,
+    "height": 478
   }
 }

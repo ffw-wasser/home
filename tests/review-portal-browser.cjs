@@ -8,6 +8,32 @@ page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
 await page.addInitScript(()=>{localStorage.setItem('h2o-portal-identity-v1','real-member-marker');window.webkit={messageHandlers:{h2oWidget:{postMessage(){}},h2oPdf:{postMessage(){}},h2oNotifications:{postMessage(m){setTimeout(()=>dispatchEvent(new CustomEvent('h2o-native-notifications',{detail:{id:m.id,permission:'unavailable'}})),0);}}}};});
 await page.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});escaped.push(u.origin+u.pathname);return route.abort();});
 await page.goto('https://ffw-wasser.github.io/home/review.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+// The initial app opening must surface the next unanswered personal appointment.
+const startupReply=page.locator('#portal-start-reply[open]');
+await startupReply.waitFor();assert.match(await startupReply.innerText(),/Fahrzeugkunde/);assert.equal(await startupReply.getByRole('button').count(),3,'only the three reply buttons are visible');
+if(process.env.CAPTURE_STARTUP_REPLY_HELP==='1'){
+ const out=path.join(root,'assets/help/guide'),box=await startupReply.boundingBox();
+ await startupReply.screenshot({path:path.join(out,'h2o-start-rueckmeldung.jpg'),type:'jpeg',quality:82,animations:'disabled'});
+ const sizes=JSON.parse(fs.readFileSync(path.join(out,'screens.json'),'utf8'));
+ sizes['h2o-start-rueckmeldung']={width:Math.round(box.width),height:Math.round(box.height)};
+ fs.writeFileSync(path.join(out,'screens.json'),JSON.stringify(sizes,null,2)+'\n');
+}
+await page.setViewportSize({width:320,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+assert.ok(await startupReply.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth),'startup prompt fits 320 px at 200% text');
+await page.keyboard.press('Escape');await startupReply.waitFor({state:'hidden'});
+assert.equal(await page.locator('.portal-agenda-status[data-state=open]').count(),3,'native back/Escape stores no answer');
+await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='');
+await page.reload();await startupReply.waitFor();
+await page.evaluate(()=>{const original=fetch;let fail=true;window.fetch=(input,options)=>{if(fail&&String(input).endsWith('/portal/reply')){fail=false;return Promise.reject(new TypeError('Load failed'));}return original(input,options);};});
+await startupReply.getByRole('button',{name:'Unsicher',exact:true}).click();
+await startupReply.getByRole('button',{name:'Erneut prüfen'}).waitFor();assert.equal(await startupReply.getByRole('button',{name:'Zu den Terminen'}).isVisible(),true,'an error must not trap the member');
+assert.equal(await page.locator('.portal-agenda-status[data-state=open]').count(),3,'unconfirmed write remains open');
+await startupReply.getByRole('button',{name:'Erneut prüfen'}).click();
+await startupReply.waitFor({state:'hidden'});
+assert.equal(await page.locator('.portal-agenda-status[data-state=maybe]').count(),1);
+await page.reload();await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+assert.equal(await startupReply.count(),0,'answered next appointment takes precedence over further open appointments');
+await page.locator('#review-reset').click();await startupReply.waitFor();await page.keyboard.press('Escape');
 assert.equal(await page.locator('.portal-agenda-featured').count(),0,'review fixtures start in the future, not today');
 const firstSummary=page.locator('.portal-agenda-summary').first();
 const cardBackground=()=>firstSummary.evaluate(node=>getComputedStyle(node).backgroundImage);
@@ -561,5 +587,5 @@ assert.equal(await recentDetails.evaluate(n=>n.open),false,'recent bookings coll
 assert.equal(await page.locator('#deckel-recent-list').isVisible(),false);
 await page.evaluate(()=>DeckelMobile.jump('more-training'));assert.match(await page.locator('#more-training').innerText(),/In der Prüfdemo nicht verfügbar/);assert.equal(await page.locator('#more-training [data-training-page]').count(),0,'public review demo contains no private learning content');
 await page.evaluate(()=>DeckelMobile.jump('more-security'));await page.locator('#identity-account').evaluate(n=>n.open=true);await page.locator('#identity-delete-account-section').evaluate(n=>n.open=true);await page.locator('#identity-confirm-password').fill('demo');page.once('dialog',d=>d.accept());await page.locator('#identity-delete-account').click();await page.waitForFunction(()=>document.getElementById('identity-message')?.textContent.includes('Portal-Konto wurde gelöscht'));
-assert.equal(await page.locator('#portal-section').isVisible(),false);await page.locator('#review-reset').click();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+assert.equal(await page.locator('#portal-section').isVisible(),false);await page.locator('#review-reset').click();await startupReply.waitFor();await page.keyboard.press('Escape');await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 fs.mkdirSync(path.join(root,'qa/review-portal'),{recursive:true});await page.screenshot({path:path.join(root,'qa/review-portal/demo-phone.png'),fullPage:true});assert.deepEqual(errors,[]);assert.deepEqual(escaped,[]);await context.close();console.log('Review demo: actual UI, replies, evidence, ledger, training, deletion, reset; no external network.');}finally{if(lastPage){fs.mkdirSync(path.join(root,'qa/review-portal'),{recursive:true});await lastPage.screenshot({path:path.join(root,'qa/review-portal/last-state.png'),fullPage:true}).catch(()=>{});}await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

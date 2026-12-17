@@ -36,6 +36,8 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  assert.equal(await signed.locator('#deckel-nav').isVisible(),true,'menu works without the balance');
  assert.equal(await signed.locator('#account').evaluate(e=>e.hidden),true,'no balance data before verified snapshot');
  assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
+ const startReply=signed.locator('#portal-start-reply[open]');
+ if(await startReply.isVisible())await signed.keyboard.press('Escape');
  snapshot.release(); // A 503 is local to the Deckel, not a calendar failure.
  await signed.locator('#portal-page-deckel').getByText('Kontodienst im Test nicht verfügbar.').waitFor({state:'attached'});
  assert.equal(await signed.locator('.portal-agenda-summary').first().isVisible(),true);
@@ -66,7 +68,7 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  assert.equal(await signed.locator('#deckel-main').evaluate(main=>main.scrollTop),0,'the opening position is reset after the splash');
  assert.equal(await signed.evaluate(()=>document.activeElement.id),'portal-menu-title','the heading receives focus after becoming interactive');
  await signed.locator('#qa-start-scroll-spacer').evaluate(spacer=>spacer.remove());
- calendar.release();await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
+ calendar.release();await signed.waitForFunction(()=>!DeckelReload.isLoading());if(await startReply.isVisible())await signed.keyboard.press('Escape');await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
  offline=true;await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await signed.locator('#h2oStartup').waitFor({state:'hidden'});assert.equal(await signed.locator('#identity-login').isVisible(),true);assert.equal(await signed.locator('#deckel-nav').isVisible(),false);assert.match(await signed.locator('#status').textContent(),/Internetverbindung|Verbindung/);assert.equal(await signed.evaluate(()=>JSON.parse(localStorage.getItem('h2o-portal-identity-v1')).token),token,'network failure does not delete valid stored session');
  await signed.emulateMedia({reducedMotion:'reduce'});await signed.evaluate(()=>{const token=DeckelStartup.begin();window.qaStartupToken=token;});assert.equal(await signed.locator('.h2o-startup-progress').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');await signed.evaluate(()=>DeckelStartup.finish(qaStartupToken));assert.equal(await signed.locator('#h2oStartup').isVisible(),false);
  assert.deepEqual(errors,[]);console.log('PASS H2O startup: missing startup script, stalled snapshot/calendar deadline, held evidence, anonymous/signed-in/offline, privacy on resume, ordinary refresh, 320–1280 px and landscape at 100/200%, reduced motion');

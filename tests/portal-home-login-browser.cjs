@@ -17,6 +17,7 @@ const ios='Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/60
  await safari.p.locator('#h2o-onboarding').waitFor({state:'hidden'});
  await safari.p.locator('#portal-section').waitFor({state:'visible'});
  await safari.p.locator('#portal-setup-hint').waitFor({state:'visible'});
+ if(await safari.p.locator('#portal-start-reply[open]').isVisible())await safari.p.keyboard.press('Escape');
  await safari.p.getByRole('button',{name:'Hinweis ausblenden'}).click();
  assert.equal(await safari.p.locator('#portal-setup-hint').isVisible(),false);
  let credential=(await safari.client.send('WebAuthn.getCredentials',{authenticatorId:safari.authenticatorId})).credentials[0];assert.ok(credential);
@@ -51,6 +52,7 @@ const ios='Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/60
  await android.p.locator('#identity-register').click();await android.p.locator('#identity-message').filter({hasText:'Passkey gespeichert'}).waitFor();await android.p.locator('#identity-login').click();
  await android.p.locator('#h2o-onboarding').waitFor({state:'hidden'});
  await android.p.locator('#portal-section').waitFor({state:'visible'});
+ if(await android.p.locator('#portal-start-reply[open]').isVisible())await android.p.keyboard.press('Escape');
  await android.p.locator('#portal-setup-options').click();
  await android.p.locator('#more-security').waitFor({state:'visible'});
  assert.equal(await android.p.locator('#portal-setup-hint').isVisible(),false);

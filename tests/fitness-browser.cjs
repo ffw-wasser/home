@@ -82,6 +82,7 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>lockAdministration());assert.equal(await page.locator('#fitnessStatistics').innerText(),'');const trainerAccount=f.people[1],token='t'.repeat(43),now=Date.now();f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(require('node:crypto').createHash('sha256').update('portal-session:'+token).digest('base64url'),trainerAccount.alias,trainerAccount.revision,'fixture-'+trainerAccount.alias,now,now+86400000);
   await page.addInitScript(session=>{localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(session));localStorage.setItem('h2o-portal-identity-mode','1');},{scope:'portal',alias:trainerAccount.alias,revision:trainerAccount.revision,token,expiresAt:now+86400000});await page.setViewportSize({width:390,height:844});await page.goto('https://ffw-wasser.github.io/home/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});
   assert.equal(await page.locator('[data-portal-tile=portal-evidence]').isVisible(),false);assert.equal(await page.locator('#memberCheckinButton').isVisible(),false);
+  const startReply=page.locator('#portal-start-reply[open]');if(await startReply.isVisible())await page.keyboard.press('Escape');
   const fitnessCard=page.locator('#portal-events .portal-agenda-entry');
   const reply=fitnessCard.locator('button.portal-agenda-status');
   const participation=fitnessCard.locator('.portal-fitness-participation');
@@ -132,6 +133,7 @@ const root=path.resolve(__dirname,'..');
 
   await participation.locator('strong').filter({hasText:'Ausgebucht'}).waitFor();
   assert.equal(await participation.locator('span').textContent(),'14 von 14 Plätzen belegt');
+  await startReply.waitFor();assert.equal(await startReply.getByRole('button',{name:'Dabei (voll)',exact:true}).isDisabled(),true);await page.keyboard.press('Escape');
   await reply.click();
   assert.equal(await fitnessCard.getByRole('button',{name:'Dabei (voll)',exact:true}).getAttribute('data-full'),'true');
   assert.equal(await fitnessCard.getByRole('button',{name:'Absage',exact:true}).isEnabled(),true);

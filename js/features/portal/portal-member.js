@@ -301,7 +301,7 @@
    if(groups.some(group=>group.title==='Atemschutz'))details.append(node('p','Angezeigt werden die hinterlegten Nachweise. Die konkrete Einsatzfreigabe prüft die verantwortliche Führungskraft.'));
   }catch(e){if(version===generation){evidencePriority([],'Nachweise konnten nicht aktuell geprüft werden. Bitte den Datenstand unter „Meine Nachweise“ beachten.');status.textContent=e.status===404?'Die Nachweisanzeige benötigt das aktuelle Portal-Update. Bitte die Verwaltung informieren.':(navigator.onLine===false?'Offline. ':'')+'Nachweise konnten nicht aktuell geprüft werden. '+(details.children.length?'Angezeigt bleibt der zuletzt geladene Stand.':'Bitte erneut aktualisieren.');}}
  }
- async function refresh(onReady){if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{
+ async function refresh(onReady){if(!access||busy||pending||document.hidden)return;const version=generation;busy=true;controls();let evidence,readyResult;$('status').textContent=loaded?'Termine werden aktualisiert …':'Kalender wird geladen …';try{
   // Do not repaint an old list if a swap was confirmed while it was loading.
   let result,requestedStaffing;
   do{
@@ -309,7 +309,7 @@
    result=await api('list',globalThis.webkit?.messageHandlers?.h2oWidget?{widget:true}:{});
    if(version!==generation)return;
   }while(requestedStaffing!==staffingRevision);
-  loaded=true;paint(result);if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady();}await evidence;}}
+  loaded=true;paint(result);readyResult=result;if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)&&typeof syncNativeWidget==='function')syncNativeWidget(null);const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();schedule();if(typeof onReady==='function')onReady(readyResult);}await evidence;}}
  let overviewDialog=null,overviewRequest=0;
  function closeOverview(){overviewRequest++;overviewDialog?.close();}
  function staffingSeat(assignment,compact=false){
@@ -789,14 +789,71 @@
    if(version===generation){busy=false;replyFeedback(job.eventId,$('status').textContent,outcome);controls();if(!pending)schedule();}
   }
  }
- function clear({preserveNativeState=false}={}){if(!preserveNativeState&&typeof syncNativeWidget==='function')syncNativeWidget(null);responseBadge();g.DeckelPush?.clear({unsubscribeNative:!preserveNativeState});g.PortalYearPlan?.lock();g.PortalHydrantsView?.clear();g.PortalTraining?.clear();globalThis.PortalEvidenceEditor?.clear();globalThis.H2OIdentity?.setMemberName?.('');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=true;g.H2OGFBreathing?.clear();closeOverview();g.TheaterPhone?.clear();generation++;evidencePriority([]);if($('evidence'))$('evidence').hidden=true;$('evidence-details')?.replaceChildren();if($('evidence-status'))$('evidence-status').textContent='';access=null;busy=false;pending=null;loaded=false;visible=false;deepLinkDone=false;latestResult=null;clearTimeout(timer);if($('section'))$('section').hidden=true;$('events')?.replaceChildren();if($('birthday')){$('birthday').hidden=true;$('birthday').textContent='';}if($('status'))$('status').textContent='';g.DeckelMobile?.sync();}
+ // The first upcoming *personal* appointment determines the startup prompt.
+ // An answered appointment must not be bypassed to prompt for a later one.
+ function startupReplyCandidate(result,now=Date.now()){
+  if(!result||result.configured!==true||result.stale===true||!Array.isArray(result.events))return null;
+  const event=eventSections(result.events,now).find(e=>e.start>now&&e.canReply!==false&&!e.observerOnly&&!e.organizes&&e.participation?.state!=='cancelled');
+  return event&&(!event.status||event.status==='open')?event:null;
+ }
+ let startupReplyDialog=null;
+ function closeStartupReply(){if(startupReplyDialog?.open)startupReplyDialog.close();startupReplyDialog?.remove();startupReplyDialog=null;}
+ function offerStartupReply(result){
+  if(!access||document.hidden||busy||pending||result!==latestResult||deepLinkDone||new URLSearchParams(location.search).has('event')||location.hash.startsWith('#checkin=')||g.DeckelMobile?.isResources?.()||document.getElementById('portal-page-terms')?.hidden!==false||document.querySelector('dialog[open]'))return;
+  const event=startupReplyCandidate(result);if(!event)return;
+  const dialog=node('dialog'),heading=node('h2','Kannst du dabei sein?'),eyebrow=node('p','Rückmeldung offen'),intro=node('p','Bitte gib uns noch deine Rückmeldung.');
+  heading.id='portal-start-reply-title';heading.tabIndex=-1;heading.setAttribute('autofocus','');
+  dialog.className='portal-start-reply-dialog';dialog.id='portal-start-reply';dialog.setAttribute('aria-labelledby',heading.id);
+  eyebrow.className='portal-start-reply-eyebrow';intro.className='portal-start-reply-intro';
+  const details=node('div'),when=node('p',date(event)),title=node('h3',eventTopic(event)),place=node('p',event.location||'GH Wasser');
+  details.className='portal-start-reply-event';when.className='portal-start-reply-date';place.className='portal-start-reply-place';
+  details.append(when,title,place);
+  const choices=node('div'),feedback=node('p'),retryButton=node('button','Erneut prüfen'),fallback=node('button','Zu den Terminen');
+  choices.className='portal-start-reply-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label','Deine Rückmeldung wählen');
+  feedback.className='portal-start-reply-feedback';feedback.setAttribute('role','status');feedback.hidden=true;
+  retryButton.type='button';retryButton.className='portal-start-reply-retry';retryButton.hidden=true;
+  fallback.type='button';fallback.className='portal-start-reply-fallback';fallback.hidden=true;
+  let saving=false;
+  const options=[];
+  const setSaving=value=>{saving=value;fallback.disabled=value;retryButton.disabled=value;for(const option of options)option.disabled=value||option.dataset.full==='true'||!!pending;};
+  const dismiss=()=>{closeStartupReply();const today=$('events')?.querySelector('.portal-agenda-day-row[data-today="true"]');if(today){today.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});today.focus({preventScroll:true});}else document.getElementById('portal-menu-title')?.focus({preventScroll:true});};
+  const submit=async(status,again=false)=>{
+   if(saving||busy||startupReplyDialog!==dialog)return;
+   const current=latestResult?.events?.find(e=>e.id===event.id);
+   if(!again&&(pending||startupReplyCandidate(latestResult)?.id!==event.id||!current||(status==='yes'&&fitnessFull(current)))){feedback.hidden=false;feedback.textContent='Der Termin hat sich geändert. Bitte in den Terminen prüfen.';fallback.hidden=false;return;}
+   if(again&&pending?.eventId!==event.id)return;
+   const requested=again?pending.status:status;
+   setSaving(true);feedback.hidden=false;feedback.textContent='Rückmeldung wird gespeichert …';retryButton.hidden=true;fallback.hidden=true;
+   if(again)await retry();else await reply(current,requested);
+   if(startupReplyDialog!==dialog)return;
+   const saved=latestResult?.events?.find(e=>e.id===event.id);
+   if(!pending&&saved?.status===requested){dismiss();return;}
+   setSaving(false);feedback.textContent=$('status').textContent;
+   retryButton.hidden=pending?.eventId!==event.id;fallback.hidden=false;
+   // A definite conflict requires a fresh list before another reply; allow leaving.
+   if(!pending)for(const option of options)option.disabled=true;
+  };
+  for(const [status,label,symbol] of [['yes','Dabei','✓'],['excused','Absage','×'],['maybe','Unsicher','?']]){
+   if(status==='maybe'&&!result.uncertainReplies)continue;
+   const option=node('button'),icon=node('span',symbol),text=node('span',label);
+   option.type='button';option.dataset.reply=status;option.dataset.full=String(status==='yes'&&fitnessFull(event));option.disabled=option.dataset.full==='true';
+   if(option.disabled)text.textContent='Dabei (voll)';
+   icon.className='portal-start-reply-icon';icon.setAttribute('aria-hidden','true');option.append(icon,text);option.onclick=()=>submit(status);choices.append(option);options.push(option);
+  }
+  retryButton.onclick=()=>submit(null,true);fallback.onclick=dismiss;
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(!saving)dismiss();});
+  dialog.append(eyebrow,heading,intro,details,choices,feedback,retryButton,fallback);
+  if(typeof dialog.showModal!=='function')return;
+  document.body.append(dialog);startupReplyDialog=dialog;try{dialog.showModal();}catch{closeStartupReply();}
+ }
+ function clear({preserveNativeState=false}={}){closeStartupReply();if(!preserveNativeState&&typeof syncNativeWidget==='function')syncNativeWidget(null);responseBadge();g.DeckelPush?.clear({unsubscribeNative:!preserveNativeState});g.PortalYearPlan?.lock();g.PortalHydrantsView?.clear();g.PortalTraining?.clear();globalThis.PortalEvidenceEditor?.clear();globalThis.H2OIdentity?.setMemberName?.('');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=true;g.H2OGFBreathing?.clear();closeOverview();g.TheaterPhone?.clear();generation++;evidencePriority([]);if($('evidence'))$('evidence').hidden=true;$('evidence-details')?.replaceChildren();if($('evidence-status'))$('evidence-status').textContent='';access=null;busy=false;pending=null;loaded=false;visible=false;deepLinkDone=false;latestResult=null;clearTimeout(timer);if($('section'))$('section').hidden=true;$('events')?.replaceChildren();if($('birthday')){$('birthday').hidden=true;$('birthday').textContent='';}if($('status'))$('status').textContent='';g.DeckelMobile?.sync();}
  async function render(snapshot,{onReady}={}){const p=new URLSearchParams(location.hash.slice(1)),next=snapshot.actions?{...snapshot.actions,alias:g.H2OIdentity?.credentials()?.alias||p.get('a')}:null;if(!next?.central){clear();$('section').hidden=false;$('evidence').hidden=false;$('evidence-status').textContent='Für persönliche Nachweise bitte die Verwaltung um einen verbundenen Portalzugang bitten.';visible=true;$('status').textContent='Für Proben und Termine muss die Verwaltung deinen Portalzugang mit dem Kontodienst verbinden.';g.DeckelMobile?.sync();onReady?.();return;}const changed=next.alias!==access?.alias||next.revision!==access?.revision||next.origin!==access?.origin;if(changed)clear();access=next;g.TheaterPhone?.connect(next);$('section').hidden=false;visible=true;g.DeckelMobile?.sync();g.DeckelPush?.render(next);await refresh(onReady);}
- function init(){if($('priority-open'))$('priority-open').onclick=openEvidence;$('refresh').onclick=refresh;g.addEventListener('portal-pagechange',event=>{closeOverview();if(['portal-section','portal-evidence'].includes(event.detail.page)){refresh();schedule();}else clearTimeout(timer);});$('retry').onclick=retry;document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else{refresh();schedule();}});g.addEventListener('hashchange',clear);}
+ function init(){if($('priority-open'))$('priority-open').onclick=openEvidence;$('refresh').onclick=refresh;g.addEventListener('portal-pagechange',event=>{closeOverview();closeStartupReply();if(['portal-section','portal-evidence'].includes(event.detail.page)){refresh();schedule();}else clearTimeout(timer);});$('retry').onclick=retry;document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else{refresh();schedule();}});g.addEventListener('hashchange',clear);}
  function openEvent(id){
   if(typeof id!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(id))return;
-  const url=new URL(location.href);url.searchParams.set('event',id);history.replaceState(history.state,'',url.pathname+url.search+url.hash);deepLinkDone=false;
+  closeStartupReply();const url=new URL(location.href);url.searchParams.set('event',id);history.replaceState(history.state,'',url.pathname+url.search+url.hash);deepLinkDone=false;
   g.DeckelMobile?.jump('portal-section');focusLinkedEvent(id);
  }
- g.H2OPortal={openEvent,collapseAnsweredCards,hasFocusedEvent:()=>deepLinkDone,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),audiencePending:()=>Boolean(access&&!latestResult),canCheckIn:()=>Boolean(access&&latestResult&&latestResult.fitnessTrainer!==true),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ g.H2OPortal={openEvent,offerStartupReply,collapseAnsweredCards,hasFocusedEvent:()=>deepLinkDone,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),audiencePending:()=>Boolean(access&&!latestResult),canCheckIn:()=>Boolean(access&&latestResult&&latestResult.fitnessTrainer!==true),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);
 
