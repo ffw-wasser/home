@@ -654,6 +654,7 @@
   date.append(node('span',agendaWeekdayFormat.format(stamp).replace(/\.$/,'')),node('strong',day.slice(-2)));
   content.className='portal-agenda-day-content';
   if(isToday){
+   row.dataset.today='true';row.setAttribute('tabindex','-1');row.setAttribute('aria-label','Heute · '+dateLabel);
    date.setAttribute('aria-current','date');
    const today=node('span','Heute');today.className='portal-agenda-today-label';content.append(today);
   }
@@ -685,6 +686,7 @@
   if(result.fitnessTrainer===true){if($('evidence'))$('evidence').hidden=true;evidencePriority([]);g.PortalEvidenceEditor?.clear();}
  syncNativeWidget(result);responseBadge(result.events);globalThis.H2OIdentity?.setMemberName?.(result.memberName||'');const gfTile=document.getElementById('portal-more-breathing-tile');if(gfTile)gfTile.hidden=result.leader!==true;$('birthday').hidden=globalThis.H2OFeatures?.rewards===false||!result.birthday?.today;$('birthday').textContent=result.birthday?.today?'🎂 Alles Gute zum Geburtstag! '+(result.birthday.awarded?'Dein Geburtstagsbonus wurde gutgeschrieben: ':'Dein Geburtstagsbonus wird heute gutgeschrieben: ')+(result.birthday.awardUnits/150).toLocaleString('de-DE')+' Treuepunkt'+(result.birthday.awardUnits===150?'':'e')+'.':'';
  const list=$('events');
+ const restoreTodayFocus=document.activeElement?.dataset?.today==='true';
  list.replaceChildren();
  const now=Date.now(),upcoming=eventSections(result.events,now),today=calendarDay(now);
  if(result.configured===false)return;
@@ -735,6 +737,8 @@
   }
  }
  const focus=new URLSearchParams(location.search).get('event');if(!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus))focusLinkedEvent(focus);
+ if(restoreTodayFocus&&!document.getElementById('portal-page-terms')?.hidden){const row=list.querySelector?.('.portal-agenda-day-row[data-today="true"]');row?.focus?.({preventScroll:true});}
+ if(typeof globalThis.CustomEvent==='function')globalThis.dispatchEvent?.(new globalThis.CustomEvent('portal-agenda-ready'));
  }
  // Update confirmed replies in place so the rest of the agenda keeps its state.
  function updateReplyCard(event){

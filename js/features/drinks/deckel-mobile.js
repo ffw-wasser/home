@@ -1,6 +1,6 @@
 /* Separate portal screens. Personal credentials remain in the URL fragment. */
 (function(g){
- 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},selectedTile='',longPress=null,pendingStartFocus=false;
+ 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},selectedTile='',longPress=null,pendingStartFocus=false,hasStartedToday=false;
  const guestPages=new Set(['portal-section','deckel-more','more-security','more-help','more-bundesliga']);
  const audiencePending=()=>g.H2OPortal?.audiencePending?.()===true;
  const brezelAllowed=()=>g.H2OPortal?.hasAccess?.()===true&&!audiencePending()&&g.H2OPortal?.isFitnessTrainer?.()!==true;
@@ -36,15 +36,17 @@
   if(!value)pendingStartFocus=false;
   else if(!wasVisible&&current==='portal-section')pendingStartFocus=true;
   visible=Boolean(value);g.H2OIdentity?.setPortalVisible?.(visible);if($('deckel-nav'))$('deckel-nav').hidden=!visible;sync();
-  if(!g.DeckelStartup?.isActive?.())finishStart();
+  if(!g.DeckelStartup?.isActive?.()||hasStartedToday&&!$('deckel-main')?.inert)finishStart();
   if(resumeSecurity)g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:current,previousPage:current}}));
  }
  function finishStart(){
   if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
-  pendingStartFocus=false;
-  if(g.H2OPortal?.hasFocusedEvent?.())return;
-  $('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});
-  $('portal-menu-title')?.focus?.({preventScroll:true});
+  if(/(?:^|[?&])event=/.test(g.location?.search||'')||(!hasStartedToday&&g.H2OPortal?.hasFocusedEvent?.())){pendingStartFocus=false;return;}
+  const today=$('portal-events')?.querySelector?.('.portal-agenda-day-row[data-today="true"]');
+  if(!today&&g.H2OPortal?.hasAccess?.()){$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});return;}
+  pendingStartFocus=false;hasStartedToday=true;
+  if(today){today.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});today.focus?.({preventScroll:true});}
+  else{$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});}
  }
  function init(){if(g.H2OFeatures?.rewards===false)document.querySelectorAll('[data-portal-tile="portal-points"]').forEach(n=>n.remove());const nav=$('deckel-nav');if(!nav)return;const main=$('deckel-main'),grid=$('portal-more-grid'),dialog=$('portal-layout-dialog'),selector=$('portal-layout-item'),layoutStatus=$('portal-layout-status'),tileHeadings=new Map();
   if(g.history&&'scrollRestoration' in g.history)g.history.scrollRestoration='manual';
@@ -120,6 +122,8 @@
   if(g.history?.replaceState)g.history.replaceState({...g.history.state,portalPage:current},'');
   g.addEventListener('popstate',event=>{if(pages[event.state?.portalPage]||event.state?.portalPage==='phone-menu'){if(jump(event.state.portalPage,false)===false)g.history?.pushState({...g.history.state,portalPage:current},'');}});
   g.addEventListener('hashchange',()=>{current='portal-section';sync();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&visible&&current==='portal-section'){pendingStartFocus=true;finishStart();}});
+  g.addEventListener('portal-agenda-ready',()=>{if(!g.DeckelStartup?.isActive?.())finishStart();});
   let fullHeight=g.visualViewport?.height||g.innerHeight,fullWidth=g.innerWidth;
   function fitKeyboard(){
    const viewport=g.visualViewport;
