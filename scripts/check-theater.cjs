@@ -286,13 +286,21 @@ if(process.env.CAPTURE_THEATER_HELP){await page.screenshot({path:path.join(root,
 assert.equal(await page.getByRole('button',{name:'Bestellung stornieren',exact:true}).count(),0);
 await annaCard.click();await page.getByRole('button',{name:'Für Kasse reservieren'}).click();
 await page.getByText('Neu eingegangen',{exact:true}).waitFor();
-assert.ok((await page.locator('.theater-reserved').innerText()).includes('4 × Testbier'));
+assert.match(await page.locator('.theater-reserved .theater-lines').innerText(),/4 ×\s+Testbier/);
+await page.locator('.theater-reserved button').first().evaluate(el=>el.dataset.qaStable='yes');
+await page.evaluate(()=>{qaOrders.push({id:'extra-storno',member:'person-a',name:'Anna Beispiel',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[0],quantity:-1}]});});
+await page.evaluate(()=>TheaterAdmin.load(false));
+assert.equal(await page.locator('.theater-reserved button').first().getAttribute('data-qa-stable'),'yes');
+assert.match(await page.locator('.theater-new-order').innerText(),/Storno \/ Rückgabe/);
+// remove synthetic extra correction before the pre-existing financial totals test
+await page.evaluate(()=>{qaOrders=qaOrders.filter(o=>o.id!=='extra-storno');});await page.evaluate(()=>TheaterAdmin.load(false));
+
 await page.getByRole('button',{name:'✓ In Kasse übertragen',exact:true}).click();
 await page.locator('#theater-cash-detail').waitFor({state:'visible'});
-assert.ok((await page.locator('#theater-cash-detail').innerText()).includes('2 × Testbier'));await page.locator('#theater-cash-back').click();
+assert.ok((await page.locator('#theater-cash-detail').innerText()).includes('Max Muster'),'oldest remaining open person');await page.locator('#theater-cash-back').click();
 assert.equal(await page.locator('.theater-board-card').filter({hasText:'Anna Beispiel'}).getAttribute('data-state'),'new');
 await page.locator('.theater-board-card').filter({hasText:'Anna Beispiel'}).click();
-assert.ok((await page.locator('#theater-cash-detail').innerText()).includes('2 × Testbier'));
+assert.match(await page.locator('#theater-cash-detail').innerText(),/2 ×\s+Testbier/);
 await page.getByRole('button',{name:'Zurück zu den Kassenkarten'}).click();
 await page.locator('#theater-cash-close:visible,.theater-workspace-heading > button:visible').click();await page.locator('#theaterMenuView .theater-launch-card').nth(1).click();await page.locator('#theater-stats').waitFor({state:'visible'});assert.ok((await page.locator('#theater-stats').innerText()).includes('29,00'));
 await page.locator('#theater-cash-close:visible,.theater-workspace-heading > button:visible').click();await page.locator('#theaterMenuView .theater-launch-card').nth(0).click();
@@ -302,7 +310,7 @@ await page.locator('#theater-cash-close:visible,.theater-workspace-heading > but
 await page.waitForFunction(()=>document.querySelector('#theater-status').textContent.includes('Artikel eingelesen'));
 await page.getByRole('button',{name:'Testcola innerhalb der Rubrik nach oben',exact:true}).click();assert.deepEqual(await page.locator('.theater-edit-row').evaluateAll(rows=>rows.map(r=>r.querySelector('input').value)),['Testcola','Testbier','Testessen']);assert.equal(await page.getByRole('button',{name:'Testcola innerhalb der Rubrik nach oben',exact:true}).isDisabled(),true);assert.equal(await page.getByRole('button',{name:'Testessen innerhalb der Rubrik nach unten',exact:true}).isDisabled(),true);await page.locator('#theater-preview-open').click();await page.locator('#theater-preview').waitFor({state:'visible'});assert.equal(await page.locator('#theater-preview .theater-product').count(),3);assert.match(await page.locator('#theater-preview-items').innerText(),/3,20/);await page.locator('#theater-preview-close').click();
 await page.locator('.theater-edit-row input[type=checkbox]').first().uncheck();await page.locator('#theater-save').click();await page.waitForFunction(()=>document.querySelector('#theater-status').textContent.includes('gespeichert'));assert.equal(await page.evaluate(()=>qaTheater.items.find(p=>p.name==='Testcola').active),false);assert.equal(await page.evaluate(()=>qaOrders.length),3);
-await page.locator('#theater-preview-open').click();assert.equal(await page.locator('#theater-preview .theater-product').count(),2);await page.locator('#theater-preview-close').click();await page.locator('.theater-edit-row input[type=checkbox]').first().check();
+await page.locator('#theater-preview-open').click();assert.equal(await page.locator('#theater-preview .theater-product').count(),3);assert.equal(await page.locator('#theater-preview [data-available=false]').count(),1);await page.locator('#theater-preview-close').click();await page.locator('.theater-edit-row input[type=checkbox]').first().check();
 await page.locator('#theater-save').click();await page.waitForFunction(()=>document.querySelector('#theater-status').textContent.includes('gespeichert'));assert.deepEqual(await page.evaluate(()=>qaTheater.items.filter(p=>p.category==='Getränke').map(p=>p.name)),['Testcola','Testbier']);assert.equal(await page.evaluate(()=>qaTheater.items.find(p=>p.name==='Testbier').cents),320);const sortedCatalog=await page.evaluate(()=>qaTheater);for(const width of [390,768,1024]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'tablet overflow '+width);}await page.setViewportSize({width:1024,height:900});await page.locator('#theater-cash-close:visible,.theater-workspace-heading > button:visible').click();await page.locator('#theaterMenuView .theater-launch-card').nth(0).click();await page.locator('#theater-cash-close:visible,.theater-workspace-heading > button:visible').click();await page.locator('#theaterMenuView .theater-launch-card').nth(2).click();await page.locator('summary').filter({hasText:'⚙️ Zurücksetzen'}).click();await page.locator('#theater-reset').click();await page.waitForFunction(()=>document.querySelector('#theater-status').textContent.includes('zurückgesetzt'));assert.equal(await page.evaluate(()=>qaOrders.length),0);
 await page.goto('http://localhost/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.waitForFunction(()=>document.getElementById('status').dataset.state==='error');await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{window.phoneEvent={id:'event-a',version:1,title:'Testtheater',open:true,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true}]};window.phoneCalls=[];window.failOnce=true;H2OPortal.api=async(p,data)=>{if(p.endsWith('/events'))return {events:[phoneEvent]};phoneCalls.push(data.requestId);window.lastPhoneLines=data.lines;if(failOnce){failOnce=false;throw Error('Verbindung unterbrochen');}return {ok:true,id:data.requestId};};document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);DeckelMobile.jump('deckel-more');TheaterPhone.connect({origin:'https://example.workers.dev',alias:'synthetic',revision:'r1'});});await page.locator('#theater-phone-open').click();await page.locator('#portal-page-theater').waitFor({state:'visible'});assert.equal(await page.locator('#deckel-nav').isVisible(),false);assert.equal(await page.locator('.deckel-header').isVisible(),false);await page.locator('#theater-phone-quick button').first().click();await page.locator('#theater-phone-cart').click();
 await page.locator('#theater-phone-undo').click();assert.equal(await page.locator('#theater-phone-total').textContent(),'Gesamt: 0,00 €');
@@ -313,6 +321,10 @@ assert.match(await page.locator('#theater-phone-last-lines').innerText(),/2 × T
 await page.locator('#theater-phone-last-summary').click();assert.equal(await page.locator('#theater-phone-undo').isVisible(),false);assert.equal(await page.locator('#theater-phone-total').textContent(),'Gesamt: 0,00 €');assert.equal(await page.locator('#theater-phone-mode').isVisible(),false);
 await page.locator('#theater-phone-options summary').click();
 await page.locator('#theater-phone-mode').click();assert.equal(await page.locator('#theater-phone-section').getAttribute('data-mode'),'cancellation');assert.match(await page.locator('#theater-phone-confirm').innerText(),/Storno/);await page.locator('.theater-product-add').filter({hasText:'Testbier'}).click();assert.equal(await page.locator('#theater-phone-total').textContent(),'Storno · 1 Artikel · -3,00 €');await page.locator('#theater-phone-confirm').click();await page.waitForFunction(()=>document.querySelector('#theater-phone-status').textContent.includes('für die Kasse bereit'));assert.equal(await page.evaluate(()=>lastPhoneLines[0].quantity),-1);await page.locator('.theater-product-add').filter({hasText:'Testbier'}).click();for(const width of [320,390,768]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'phone overflow '+width);}await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{for(const el of document.querySelectorAll('*'))if(el.scrollTop)el.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});});let accepted=false;page.removeAllListeners('dialog');page.on('dialog',d=>{assert.ok(d.message().includes('wirklich schließen'));return accepted?d.accept():d.dismiss();});await page.locator('#theater-phone-close').click();assert.equal(await page.locator('#portal-page-theater').isVisible(),true);accepted=true;await page.locator('#theater-phone-close').click();assert.equal(await page.locator('#portal-page-more').isVisible(),true);assert.equal(await page.locator('#deckel-nav').isVisible(),true);await page.locator('#theater-phone-open').click();assert.equal(await page.locator('#theater-phone-total').textContent(),'1 Artikel · 3,00 €');await page.evaluate(catalog=>{phoneEvent=catalog;},sortedCatalog);await page.locator('#theater-phone-close').click();await page.locator('#theater-phone-open').click();await page.waitForFunction(()=>document.querySelectorAll('.theater-product').length===3);assert.deepEqual(await page.locator('.theater-product-add strong').allTextContents(),['Testcola','Testbier','Testessen']);
+await page.locator('#theater-phone-catalog-notice').waitFor({state:'visible'});
+assert.equal(await page.locator('#theater-phone-confirm').isDisabled(),true);
+assert.match(await page.locator('#theater-phone-catalog-message').innerText(),/Veranstaltung geändert/);
+await page.locator('#theater-phone-catalog-ack').click();
 const categoryNav=page.locator('#theater-phone-categories');
 const categoryButtons=categoryNav.locator('button');
 assert.equal(await categoryButtons.first().getAttribute('aria-current'),'location');
@@ -364,6 +376,7 @@ await page.evaluate(()=>{
  document.getElementById('theater-phone-refresh').onclick();
 });
 await page.waitForFunction(()=>document.getElementById('theater-phone-title').textContent==='Theaternachmittag');
+if(await page.locator('#theater-phone-catalog-notice').isVisible())await page.locator('#theater-phone-catalog-ack').click();
 const pair=page.locator('#theater-phone-items .theater-product-pair'),quick=page.locator('#theater-phone-quick');
 assert.equal(await pair.count(),1);
 assert.deepEqual(await pair.locator('.theater-product').evaluateAll(nodes=>nodes.map(el=>el.dataset.item)),['water-glass','water-bottle']);
@@ -416,4 +429,22 @@ const alpha=Number(levels[0].fill.split(',').at(-1)?.replace(')',''));
 assert.ok(alpha>0&&alpha<.15,'the bottle fill stays subtle');
 if(process.env.CAPTURE_THEATER_TEXT_PREVIEW)await sets.screenshot({path:process.env.CAPTURE_THEATER_TEXT_PREVIEW,animations:'disabled',style:'.theater-phone-footer,#theater-phone-categories{visibility:hidden!important}'});
 
+const bottle=page.locator('.theater-product[data-item="water-bottle"]'),glass=page.locator('.theater-product[data-item="water-glass"]');
+await bottle.locator('.theater-product-add').click();await glass.locator('.theater-product-add').click();
+const glassX=(await glass.boundingBox()).x;
+await page.evaluate(()=>{phoneEvent={...phoneEvent,version:phoneEvent.version+1,items:phoneEvent.items.map(p=>p.id==='water-bottle'?{...p,active:false}:p)};document.getElementById('theater-phone-refresh').onclick();});
+await page.locator('#theater-phone-catalog-notice').waitFor({state:'visible'});
+assert.equal(await bottle.locator('button').first().isDisabled(),true);
+assert.equal((await glass.boundingBox()).x,glassX,'other article retains its position');
+assert.match(await page.locator('#theater-phone-catalog-message').innerText(),/Mineralwasser.*Flasche/);
+assert.equal(await page.locator('#theater-phone-confirm').isDisabled(),true);
+await page.locator('#theater-phone-catalog-ack').click();
+assert.equal(await page.locator('#theater-phone-confirm').isDisabled(),false);
+await page.evaluate(()=>{phoneEvent={...phoneEvent,version:phoneEvent.version+1,items:[...phoneEvent.items,...Array.from({length:12},(_,i)=>({id:'extra'+i,name:'Testartikel '+i,category:'Essen',cents:100,active:true}))]};document.getElementById('theater-phone-refresh').onclick();});
+await page.locator('.theater-product[data-item="extra11"]').waitFor();
+for(let i=0;i<12;i++)await page.locator('.theater-product[data-item="extra'+i+'"] .theater-product-add').click();
+await page.setViewportSize({width:320,height:568});
+if(await page.locator('#theater-phone-cart').getAttribute('aria-expanded')==='false')await page.locator('#theater-phone-cart').click();
+const sendBounds=await page.locator('#theater-phone-confirm').boundingBox();
+assert.ok(sendBounds.y>=0&&sendBounds.y+sendBounds.height<=568,'send remains visible even with a long cart');
 assert.deepEqual(errors,[]);console.log('Theater: iPad cards/reservation/statistics/import, phone +/-/retry, responsive layout and no runtime errors passed.');}catch(e){if(process.env.CAPTURE_THEATER_HELP&&reviewPage){fs.mkdirSync(path.join(root,'qa/theater-review'),{recursive:true});await reviewPage.screenshot({path:path.join(root,'qa/theater-review/failure.png'),fullPage:true}).catch(()=>{});}throw e;}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
