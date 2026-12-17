@@ -117,7 +117,7 @@ const root=path.resolve(__dirname,'..');
   await participation.locator('strong').filter({hasText:'Mindestzahl erreicht'}).waitFor();
   assert.equal(await participation.locator('span').textContent(),'5 Zusagen · 9 Plätze frei');
   const watermark=await fitnessCard.locator('.portal-event-content').evaluate(el=>getComputedStyle(el,'::before').maskImage);
-  assert.match(watermark,/spinningrad-wasserzeichen\.webp/);
+  assert.equal(watermark,'none','Fitness cards no longer display a spinning bike watermark');
   for(const [width,scale] of [[320,100],[390,200]]){
    await page.setViewportSize({width,height:844});
    assert.equal(await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';const notice=document.querySelector('.portal-fitness-participation');return notice.scrollWidth<=notice.clientWidth;},scale),true);
