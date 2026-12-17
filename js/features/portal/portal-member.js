@@ -654,6 +654,7 @@
   date.append(node('span',agendaWeekdayFormat.format(stamp).replace(/\.$/,'')),node('strong',day.slice(-2)));
   content.className='portal-agenda-day-content';
   if(isToday){
+   row.dataset.today='true';row.setAttribute('tabindex','-1');row.setAttribute('aria-label','Heute · '+dateLabel);
    date.setAttribute('aria-current','date');
    const today=node('span','Heute');today.className='portal-agenda-today-label';content.append(today);
   }
@@ -735,6 +736,7 @@
   }
  }
  const focus=new URLSearchParams(location.search).get('event');if(!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus))focusLinkedEvent(focus);
+ if(typeof g.CustomEvent==='function')g.dispatchEvent(new CustomEvent('portal-agenda-ready'));
  }
  // Update confirmed replies in place so the rest of the agenda keeps its state.
  function updateReplyCard(event){
