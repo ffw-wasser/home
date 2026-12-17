@@ -265,7 +265,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   document.getElementById('deckel-main').scrollTop=150;
   DeckelMobile.show(false);DeckelMobile.show(true);
  });
- assert.equal(await portal.locator('.portal-agenda-day-row[data-today=true]').evaluate(n=>document.activeElement===n),true,'the agenda reopens focused on today');
+ await portal.waitForFunction(()=>document.activeElement?.dataset.today==='true',null,{timeout:5000}).catch(async e=>{throw new Error('Reopen focus: '+JSON.stringify(await portal.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,200),today:document.querySelector('[data-today=true]')?.outerHTML.slice(0,200),startup:DeckelStartup.isActive(),hidden:document.hidden,url:location.search,terms:document.getElementById('portal-page-terms').hidden,focusedEvent:H2OPortal.hasFocusedEvent()}))));});
  assert.equal(await portal.evaluate(()=>document.activeElement.dataset.today),'true');
  await portal.evaluate(()=>H2OPortal.clear());
  assert.equal(await launch.isVisible(),false,'clearing personal access hides the menu action');
