@@ -191,10 +191,33 @@
 #deckel-recent {
   margin: 1rem 0;
 }
-#deckel-recent h3 {
-  margin: 0 0 .5rem;
+#deckel-recent summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .75rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--card);
   font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
 }
+#deckel-recent summary::-webkit-details-marker { display: none; }
+#deckel-recent summary::after {
+  content: '';
+  width: .55rem;
+  height: .55rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+#deckel-recent details[open] summary { margin-bottom: .5rem; }
+#deckel-recent details[open] summary::after { transform: rotate(225deg); }
 #deckel-recent-list {
   display: grid;
   gap: .375rem;
