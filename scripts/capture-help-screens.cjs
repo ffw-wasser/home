@@ -140,7 +140,12 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
   await page.evaluate(()=>{Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 Chrome'});document.getElementById('installSection').open=false;DeckelInstall.refresh();});await page.setViewportSize({width:390,height:780});
  }
  await page.evaluate(async stamp=>{const identity={version:1,alias:'1'.repeat(32),key:'2'.repeat(64),revision:'help',token:'synthetic-session'};H2OIdentity.onboarding=()=>false;H2OIdentity.prepare=async()=>{};H2OIdentity.credentials=()=>identity;H2OIdentity.session=()=>identity;H2OIdentity.setMemberName('Anna Beispiel');DeckelLive.origin='https://help.example.workers.dev';DeckelLive.load=async()=>({});DeckelCrypto.open=async()=>({version:1,balance:450,credit:0,pointUnits:300,thresholdCents:1000,progressCents:500,awardUnits:150,beerUnits:150,wineUnits:150,needed:500,updatedAt:new Date(stamp).toISOString(),bookings:[{type:'drinks',count:1,cents:150,createdAt:new Date(stamp).toISOString()},{type:'drinks',drink:'wine',count:1,cents:300,createdAt:new Date(stamp).toISOString()}],actions:{central:true,origin:'https://help.example.workers.dev',capability:'a'.repeat(43),revision:'help'}});await DeckelReload({checkUpdate:false});DeckelMobile.show(true);DeckelMobile.jump('portal-section');},stamp);
- await page.locator('.portal-agenda-summary').first().waitFor();await shot('h2o-termine');
+ await page.locator('.portal-agenda-summary').first().waitFor();
+ // The startup reply has its own guide image. Leave it via the normal
+ // keyboard/back action before capturing the ordinary agenda and scanner.
+ const startupReply=page.locator('#portal-start-reply[open]');
+ if(await startupReply.isVisible()){await page.keyboard.press('Escape');await startupReply.waitFor({state:'hidden'});}
+ await shot('h2o-termine');
  if(!only||only.split(',').includes('h2o-termin-rueckmeldung')){
   const toggle=page.locator('button.portal-agenda-status').first();
   await toggle.click();
