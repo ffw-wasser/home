@@ -23,7 +23,7 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  let snapshot=gate(),snapshotStarted=gate(),calendar=gate(),calendarStarted=gate(),evidence=gate(),calendarRequests=0,snapshotRequests=0,snapshotFail=true,offline=false;
  await signed.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(u.hostname.endsWith('workers.dev')){
   if(offline)return route.abort();if(u.pathname==='/central/snapshot'){snapshotRequests++;snapshotStarted.release();await snapshot.promise;if(snapshotFail)return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':new URL(base).origin},json:{error:'Kontodienst im Test nicht verfügbar.'}});}if(u.pathname==='/portal/list'){calendarRequests++;calendarStarted.release();await calendar.promise;}if(u.pathname==='/portal/evidence')await evidence.promise;
-  const response=await f.c.worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),...(req.method()==='POST'?{body:req.postData()}: {})}),f.env);return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+  const response=await f.c.worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),...(req.method()==='POST'?{body:req.postData()}: {})}),f.env);let body=await response.text();if(u.pathname==='/portal/list'&&calendarRequests===1){const data=JSON.parse(body);data.stale=true;body=JSON.stringify(data);}return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
  }return local(route);});
  await signed.goto(base+'deckel.html');
  await wait(snapshotStarted.promise);await wait(calendarStarted.promise);
@@ -37,7 +37,9 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  assert.equal(await signed.locator('#account').evaluate(e=>e.hidden),true,'no balance data before verified snapshot');
  assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
  const startReply=signed.locator('#portal-start-reply[open]');
- if(await startReply.isVisible())await signed.keyboard.press('Escape');
+ assert.equal(await startReply.count(),0,'stale calendar cannot prompt for an unverified vote');
+ await startReply.waitFor();assert.equal(calendarRequests,2,'a fresh list is requested automatically after the stale opening response');
+ await signed.keyboard.press('Escape');
  snapshot.release(); // A 503 is local to the Deckel, not a calendar failure.
  await signed.locator('#portal-page-deckel').getByText('Kontodienst im Test nicht verfügbar.').waitFor({state:'attached'});
  assert.equal(await signed.locator('.portal-agenda-summary').first().isVisible(),true);
@@ -50,7 +52,7 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  await signed.locator('#deckel-account-retry').click();
  await signed.locator('#portal-page-deckel #balance').waitFor({state:'visible'});
  assert.equal(snapshotRequests,2);
- assert.equal(calendarRequests,1,'retry loads only the Deckel; held evidence does not block the recovered balance');
+ assert.equal(calendarRequests,2,'retry loads only the Deckel; held evidence does not block the recovered balance');
  assert.equal(await signed.locator('#deckel-account-retry').isVisible(),false);
  evidence.release();
  await signed.evaluate(()=>DeckelMobile.jump('account'));calendar=gate();calendarStarted=gate();const refresh=signed.evaluate(()=>DeckelReload({checkUpdate:false}));await wait(calendarStarted.promise);assert.equal(await signed.locator('#h2oStartup').isVisible(),false,'ordinary refresh does not cover the app');calendar.release();await refresh;
@@ -68,7 +70,14 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  assert.equal(await signed.locator('#deckel-main').evaluate(main=>main.scrollTop),0,'the opening position is reset after the splash');
  assert.equal(await signed.evaluate(()=>document.activeElement.id),'portal-menu-title','the heading receives focus after becoming interactive');
  await signed.locator('#qa-start-scroll-spacer').evaluate(spacer=>spacer.remove());
- calendar.release();await signed.waitForFunction(()=>!DeckelReload.isLoading());if(await startReply.isVisible())await signed.keyboard.press('Escape');await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
+ calendar.release();await signed.waitForFunction(()=>!DeckelReload.isLoading());await startReply.waitFor();await signed.keyboard.press('Escape');await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
+ // The native widget opens the selected event through this exact entry point.
+ const nextId=await signed.locator('.portal-agenda-entry article').first().getAttribute('id');
+ await signed.evaluate(id=>H2OPortal.openEvent(id),nextId.replace('portal-event-',''));
+ await startReply.waitFor();await signed.keyboard.press('Escape');
+ // A cold start via a link to the same unanswered next appointment also prompts.
+ await signed.goto(base+'deckel.html?event='+nextId.replace('portal-event-',''));
+ await startReply.waitFor();await signed.keyboard.press('Escape');
  offline=true;await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await signed.locator('#h2oStartup').waitFor({state:'hidden'});assert.equal(await signed.locator('#identity-login').isVisible(),true);assert.equal(await signed.locator('#deckel-nav').isVisible(),false);assert.match(await signed.locator('#status').textContent(),/Internetverbindung|Verbindung/);assert.equal(await signed.evaluate(()=>JSON.parse(localStorage.getItem('h2o-portal-identity-v1')).token),token,'network failure does not delete valid stored session');
  await signed.emulateMedia({reducedMotion:'reduce'});await signed.evaluate(()=>{const token=DeckelStartup.begin();window.qaStartupToken=token;});assert.equal(await signed.locator('.h2o-startup-progress').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');await signed.evaluate(()=>DeckelStartup.finish(qaStartupToken));assert.equal(await signed.locator('#h2oStartup').isVisible(),false);
  assert.deepEqual(errors,[]);console.log('PASS H2O startup: missing startup script, stalled snapshot/calendar deadline, held evidence, anonymous/signed-in/offline, privacy on resume, ordinary refresh, 320–1280 px and landscape at 100/200%, reduced motion');

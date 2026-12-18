@@ -18,3 +18,15 @@ test('Keine Startkarte bei veralteten, unkonfigurierten oder fehlenden Daten',()
  assert.equal(select([event('next',20000)],{configured:false}),null);
  assert.equal(select([]),null);assert.equal(c.startupReplyCandidate(null),null);
 });
+test('Öffnungsauftrag wartet auf frischen Kalender und respektiert gezielte Terminlinks',()=>{
+ const next=event('next',20000),later=event('later',30000),shown=[];
+ Object.assign(c,{access:{},document:{hidden:false,getElementById:()=>({hidden:false}),querySelector:()=>null},location:{hash:''},g:{},busy:false,pending:null,startupReplyRequest:null,offerStartupReply:(_,e)=>shown.push(e.id)});
+ vm.runInContext(source.slice(source.indexOf(' function requestStartupReply('),source.indexOf(' function offerStartupReply(')),c);
+ const fresh={configured:true,stale:false,events:[next,later]};
+ c.requestStartupReply();c.checkStartupReply({...fresh,stale:true});assert.ok(c.startupReplyRequest);assert.deepEqual(shown,[]);
+ c.latestResult=fresh;c.checkStartupReply(fresh);assert.deepEqual(shown,['next']);assert.equal(c.startupReplyRequest,null);
+ c.checkStartupReply(fresh);assert.deepEqual(shown,['next'],'ordinary refresh cannot reopen the prompt');
+ c.requestStartupReply('later');c.checkStartupReply(fresh);assert.deepEqual(shown,['next'],'a link to a later event keeps its destination');
+ c.requestStartupReply('next');c.checkStartupReply(fresh);assert.deepEqual(shown,['next','next']);
+ c.location.hash='#checkin=synthetic';c.requestStartupReply();c.checkStartupReply(fresh);assert.equal(c.startupReplyRequest,null);assert.deepEqual(shown,['next','next']);
+});
