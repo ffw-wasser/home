@@ -1072,9 +1072,11 @@ body.h2o-portal.portal-terms-header > #deckel-main {
 }
 #portal-events :is(.portal-agenda-reply-retry, .portal-reply-retry)[aria-disabled=true] { cursor: default; }
 
+/* Attendance counts are read as ordinary text, not aligned in a table. */
 .portal-agenda-confirmed {
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: proportional-nums;
+  font-kerning: normal;
 }
 .portal-agenda-featured :is(.portal-agenda-meta, .portal-agenda-confirmed, .portal-agenda-status[data-state=info]) {
   color: #fff6f4;
