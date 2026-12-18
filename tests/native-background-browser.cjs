@@ -29,6 +29,7 @@ const root=path.resolve(__dirname,'..');
   // Native Swift maps the Calendar URL to this destination; inject the actual
   // bundled entry script and exercise navigation, reply and widget together.
   await page.addScriptTag({url:'https://ffw-wasser.github.io/home/native/shared/ios-entry.js'});
+  const prompt=page.locator('#portal-start-reply[open]');await prompt.waitFor();assert.equal(await prompt.getByRole('button',{name:'Dabei',exact:true}).isVisible(),true,'opening the next unanswered event in the widget shows the reply card');await page.keyboard.press('Escape');await prompt.waitFor({state:'hidden'});
   const entry=page.locator('.portal-agenda-entry[data-event-id="'+eventId+'"]');
   const quickReply=entry.locator('button[data-reply-cycle]');
   await quickReply.waitFor({state:'visible'});

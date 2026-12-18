@@ -103,16 +103,15 @@ async function load(options={}){
  if(globalThis.AppRelease?.pending&&await globalThis.AppRelease.ready)return;
  if(document.hidden)return;
  if(options.checkUpdate!==false)globalThis.DeckelUpdate?.check();
- const showStartReply=(options.startup===true||!currentAccess)&&!new URLSearchParams(location.search).has('event')&&!location.hash.startsWith('#checkin=');
+ const showStartReply=(options.startup===true||!currentAccess)&&!location.hash.startsWith('#checkin=');
  const number=++generation,startupToken=(!currentAccess||globalThis.DeckelStartup?.isActive?.())?globalThis.DeckelStartup?.begin():undefined;
  currentRequest?.abort();loading=true;$('status').textContent='';$('deckel-load-retry').hidden=true;
  let portalReady=false,verifiedRecord=null,deckelResult,seen=false;
  const markSeen=()=>{if(!seen){seen=true;globalThis.DeckelPush?.markRead();}};
  const showDeckelResult=()=>{if(deckelResult){paintDeckel(deckelResult,verifiedRecord);if(hasData&&!deckelResult.error)markSeen();}};
- const finishPortal=(freshResult)=>{
+ const finishPortal=()=>{
   if(portalReady||!activeLoad(number))return;
   portalReady=true;loading=false;globalThis.DeckelStartup?.finish(startupToken);globalThis.H2OCheckin?.resume();
-  if(showStartReply&&verifiedRecord&&freshResult)globalThis.H2OPortal?.offerStartupReply?.(freshResult);
   if(verifiedRecord){if(globalThis.H2OPortal?.hasAccess?.()&&globalThis.H2OPortal?.audiencePending?.()===false)markSeen();showDeckelResult();}
  };
  try{
@@ -128,7 +127,7 @@ async function load(options={}){
   globalThis.DeckelStartup?.stage(startupToken,'Deine Termine werden geladen …');
   // The session has already been checked by the Worker. It is also the bearer
   // used by /portal/list, so no ledger response is needed to start the portal.
-  const portal=globalThis.H2OPortal?.render({actions:{origin:globalThis.DeckelLive.origin,revision:session.revision,capability:session.token,central:true}},{onReady:finishPortal});
+  const portal=globalThis.H2OPortal?.render({actions:{origin:globalThis.DeckelLive.origin,revision:session.revision,capability:session.token,central:true}},{onReady:finishPortal,startupReply:showStartReply});
   globalThis.DeckelMobile?.show(true,{resources:Boolean(globalThis.DeckelMobile?.isResources?.()),resumeSecurity});
   const deckel=loadDeckel(record,number).then(result=>{if(!activeLoad(number))return;deckelResult=result;if(portalReady)showDeckelResult();});
   await Promise.all([Promise.resolve(portal).catch(()=>{}).finally(finishPortal),deckel]);
