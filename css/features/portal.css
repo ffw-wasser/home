@@ -1379,6 +1379,12 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
   min-width: 0; margin: 0; padding: .35rem .2rem; text-align: center;
   font-weight: 750; overflow-wrap: anywhere;
 }
+#more-brezel #brezel-round:has(.brezel-current-set) {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
+  column-gap: .55em; row-gap: .12em;
+}
+#more-brezel #brezel-round .brezel-current-set { color: #713343; }
+#more-brezel #brezel-round:has(.brezel-current-set) span { min-inline-size: 0; }
 #brezel-round:focus-visible { outline: 2px solid #16639c; outline-offset: 1px; border-radius: .25rem; }
 #more-brezel .brezel-score-table,
 #more-brezel #brezel-paper-overview { width: 100%; border-collapse: collapse; }
@@ -1436,7 +1442,7 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
   font-size: min(1.3rem, 26px); font-variant-numeric: tabular-nums;
 }
 #more-brezel .brezel-keypad-actions {
-  display: grid; grid-template-columns: minmax(0,1fr) minmax(42px,.55fr) minmax(0,1.3fr); gap: .3rem; margin-top: .3rem;
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.6fr); gap: .3rem; margin-top: .3rem;
 }
 #more-brezel .brezel-keypad-actions button:disabled { opacity: .48; }
 #more-brezel #brezel-paper-overview .brezel-score-active {

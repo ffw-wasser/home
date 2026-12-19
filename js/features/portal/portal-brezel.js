@@ -20,9 +20,8 @@
  const celebrationPoints=order=>order==='lowest'?6:300;
  function scoreAfterKey(current,key,replace=false){
   if(key==='Backspace'){const shorter=current.slice(0,-1);return shorter==='-'?'':shorter;}
-  if(key==='sign')return current&&Number(current)!==0?String(-Number(current)):current;
   if(!/^[0-9]$/.test(key))return current;
-  const next=Number((replace?'':current)+key);
+  const next=Number((replace?'':current.replace(/^-/,''))+key);
   return isScore(next)?String(next):null;
  }
 
@@ -322,7 +321,12 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   $('brezel-reset').disabled=!history.length&&!archive.length&&!pastDrafts.length&&!game.players.some(p=>p.scores.some(isScore));
  }
  function renderRounds(){
-  roundTitle.textContent='Spielrunde '+(game.active+1)+' von '+game.rounds;
+  const round=(game.active+1)+' von '+game.rounds;
+  if(game.setCount>1){
+   const set=nodes('span','Satz '+game.setIndex+' von '+game.setCount);
+   set.className='brezel-current-set';
+   roundTitle.replaceChildren(set,nodes('span','Runde '+round));
+  }else roundTitle.textContent='Spielrunde '+round;
   $('brezel-prev').disabled=game.active===0;$('brezel-next').disabled=game.active===game.rounds-1;
  }
  const markScore=n=>isScore(n)?number.format(n):'–';
@@ -438,7 +442,6 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function refreshKeyActions(){
   const current=activeInput?.isConnected?activeInput:null;
-  $('brezel-sign').disabled=!current||!current.value||Number(current.value)===0;
   $('brezel-backspace').disabled=!current||!current.value;
   const advance=$('brezel-next-score'), round=current?nextOpenRound(game):-1, done=current&&complete(game);
   advance.textContent=done?(game.setCount>1?'Satz auswerten':'Auswerten'):round>=0?'Zu Runde '+(round+1):'Weiter';
@@ -514,7 +517,6 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!button)return;
   if(button.dataset.brezelDigit!==undefined)enterDigit(button.dataset.brezelDigit);
   else if(button.id==='brezel-backspace')enterDigit('Backspace');
-  else if(button.id==='brezel-sign')enterDigit('sign');
   else if(button.id==='brezel-next-score')advanceScore();
  });
 
@@ -569,8 +571,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   input.addEventListener('keydown',event=>{
    if(event.isComposing||event.altKey||event.metaKey||event.ctrlKey)return;
    if(event.key==='Enter'){event.preventDefault();advanceScore();return;}
-   if(/^[0-9]$/.test(event.key)||['Backspace','-','+'].includes(event.key)){
-    event.preventDefault();enterDigit(['-','+'].includes(event.key)?'sign':event.key);
+   if(/^[0-9]$/.test(event.key)||event.key==='Backspace'){
+    event.preventDefault();enterDigit(event.key);
    }
   });
   return input;
@@ -734,7 +736,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   $('brezel-next-set-title').textContent=hasNext?'Satz '+(game.setIndex+1)+': Welche Summe gewinnt?':'';
   for(const button of nextSetChoices)button.disabled=nextSetActions.hidden;
   $('brezel-set-progress').textContent=game.setCount>1?'Satz '+game.setIndex+' von '+game.setCount:'Brezel-Spielzettel';
-  $('brezel-new-game').textContent=hasNext?'Partie beenden':game.finished?'Neu einrichten':'Neues Spiel beginnen';
+  $('brezel-new-game').textContent=game.finished&&!hasNext?'Neu einrichten':'Partie beenden';
   $('brezel-entry').hidden=!started||game.finished;
   $('brezel-join').hidden=!started||game.finished||game.players.length>=maxPlayers;
   $('brezel-final').hidden=!game.finished;
@@ -845,8 +847,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!['lowest','highest'].includes(order)||syncDay()||!game.finished||game.setIndex>=game.setCount)return;
   game.setOrders[game.setIndex]=order;
   game.setIndex++;game.finished=false;pendingScore=null;shareRevision++;game.active=0;recordId=null;celebrationParty=null;celebrated.clear();
-  game.players=game.players.map(({name})=>({name,scores:scoresOf(null,game.rounds)}));
-  save();render();focusScore();queueShare();
+  game.players=nextGamePlayers(game.players,game.rounds);
+  save();render();$('deckel-main')?.scrollTo({top:0,behavior:'instant'});focusScore();queueShare();
  });
  g.addEventListener('portal-pagechange',event=>{if(event.detail?.page==='more-brezel'){syncDay();focusScore();}});
  g.document.addEventListener('visibilitychange',()=>{if(!g.document.hidden)syncDay();});

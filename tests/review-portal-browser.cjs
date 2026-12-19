@@ -236,8 +236,8 @@ assert.equal(await rule.isDisabled(),true);
 await digit(2);await digit(3);
 await keypad.getByRole('button',{name:'Löschen'}).click();assert.equal(await anna.inputValue(),'2');
 await digit(3);
-await keypad.getByRole('button',{name:'Vorzeichen wechseln'}).click();assert.equal(await anna.inputValue(),'-23');
-await keypad.getByRole('button',{name:'Vorzeichen wechseln'}).click();assert.equal(await anna.inputValue(),'23');
+assert.equal(await keypad.getByRole('button',{name:'Vorzeichen wechseln'}).count(),0);
+await anna.press('-');assert.equal(await anna.inputValue(),'23','hardware keyboard cannot enter a negative score');
 await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
 await digit(3);await digit(1);
 await page.setViewportSize({width:320,height:640});
@@ -441,7 +441,6 @@ assert.deepEqual(await digitRects(),initialDigits,'correcting an earlier round d
 await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 
 assert.deepEqual(await planTable.locator('tbody tr').first().locator('.brezel-cell-name').allTextContents(),['Ben Muster','Anna Beispiel','Clara Beispiel vom langen Eichwald','David Muster','Eva Beispiel','Finn Muster']);
-await captureBrezel('h2o-brezel-spielplan',brezel,portrait);
 await page.setViewportSize({width:320,height:680});
 await page.evaluate(()=>document.documentElement.style.fontSize='200%');
 assert.ok(await page.locator('#brezel-sheet-scroll').evaluate(n=>n.scrollWidth-n.clientWidth<=1),'narrowest display still does not overflow at doubled text size');
@@ -519,10 +518,10 @@ for(let set=1;set<=2;set++){
    assert.equal(await brezel.getByRole('textbox',{name:'Ergebnis für Gast Beispiel',exact:true}).inputValue(),'');
   }
   const names=await planTable.locator('tbody input[aria-label]').evaluateAll(inputs=>inputs.map(input=>input.getAttribute('aria-label')));
-  assert.equal(names[0],'Ergebnis für Finn Muster');
+  assert.equal(names[0],set===1?'Ergebnis für Finn Muster':'Ergebnis für Gast Beispiel');
   for(let i=0;i<names.length;i++){
    await brezel.getByRole('textbox',{name:names[i],exact:true}).click();
-   await digit(i===0?9:set===2&&names[i]==='Ergebnis für Gast Beispiel'?0:1);
+   await digit(names[i]==='Ergebnis für Finn Muster'?9:set===2&&names[i]==='Ergebnis für Gast Beispiel'?0:1);
   }
   if(round===1)await brezel.getByRole('button',{name:'Zu Runde 2'}).click();
  }
@@ -545,7 +544,25 @@ for(let set=1;set<=2;set++){
   await brezel.getByRole('heading',{name:'Satz 2: Welche Summe gewinnt?'}).waitFor();
   assert.equal(await planTable.isVisible(),false,'a new set waits for an explicit rule choice');
   await brezel.getByRole('button',{name:'Kleinste Summe gewinnt',exact:true}).click();
+  assert.equal(await restart.innerText(),'Partie beenden','starting Satz 2 does not offer a misleading new game');
+  const counter=brezel.locator('#brezel-round');
+  assert.equal(await counter.isVisible(),true);
+  assert.equal(await counter.locator('.brezel-current-set').innerText(),'Satz 2 von 2');
+  assert.match(await counter.innerText(),/Runde 1 von 2/);
+  const nextStarter=brezel.getByRole('textbox',{name:'Ergebnis für Gast Beispiel',exact:true});
+  assert.equal(await nextStarter.inputValue(),'');
+  assert.equal(await nextStarter.evaluate(n=>n===document.activeElement),true,'Satz 2 focuses the first score of the new starter');
+  const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')));
+  assert.equal(stored.setIndex,2);assert.equal(stored.active,0);assert.equal(stored.history.at(-1).setIndex,1);
+  const oldOrder=stored.history.at(-1).players.map(p=>p.name);
+  assert.equal(oldOrder[0],'Finn Muster');assert.equal(oldOrder.at(-1),'Gast Beispiel');
+  assert.deepEqual(stored.players.map(p=>p.name),[oldOrder.at(-1),...oldOrder.slice(0,-1)],'every next set rotates last to first without changing the saved set');
+  assert.ok(stored.players.every(p=>p.scores.every(value=>value===null)));
+  const oldViewport=page.viewportSize();await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+  assert.ok(await counter.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Satz and Runde fit at 320px and 200% text');
+  await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(oldViewport);
   await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.setIndex===2);
+  await captureBrezel('h2o-brezel-spielplan',brezel,portrait);
   assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows),[]);
  }
 }
