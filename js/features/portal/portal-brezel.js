@@ -102,11 +102,33 @@
    return {name:player.name,scores:player.scores,sum,place,...(player.missed?.length?{missed:player.missed}: {})};
   });
  }
+ function unfinished(game){
+  return game.started&&(!game.finished||game.setIndex<game.setCount);
+ }
+ function scoreDraft(game,draft){
+  if(game.started&&!game.finished&&Number.isInteger(draft?.playerIndex)&&game.players[draft.playerIndex]&&Number.isInteger(draft.round)&&draft.round>=0&&draft.round<game.rounds&&(draft.before===null||isScore(draft.before)))
+   return {playerIndex:draft.playerIndex,round:draft.round,before:draft.before,missed:draft.before===0&&draft.missed===true};
+  return null;
+ }
  const recordKey=id=>Number.isSafeInteger(id)&&id>0;
  const groupKey=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
  const groupOf=data=>groupKey(data?.id)&&typeof data.name==='string'&&data.name.trim()&&data.name.trim().length<=60
   ?{id:data.id,name:data.name.trim()}:null;
 
+ function restorePaused(data){
+  const found=new Map();
+  if(Array.isArray(data))for(const entry of data){
+   const group=groupOf(entry?.group);
+   if(!group||!groupKey(entry.id)||!validDay(entry.day)||!entry.game)continue;
+   const game=restoreGame(JSON.stringify(entry.game));
+   if(!unfinished(game)||entry.game.finished===true&&!game.finished)continue;
+   const party=groupKey(entry.celebrationParty)?entry.celebrationParty:null;
+   found.set(entry.id,{id:entry.id,group,day:entry.day,game,pendingScore:scoreDraft(game,entry.pendingScore),
+    recordId:recordKey(entry.recordId)?entry.recordId:null,
+    celebrationParty:party,celebrated:party&&Array.isArray(entry.celebrated)?entry.celebrated.slice(0,maxPlayers*maxRounds).filter(id=>typeof id==='string'&&/^\d{1,2}\.\d{1,2}$/.test(id)):[]});
+  }
+  return [...found.values()];
+ }
  function restoreHistory(data){
   const found=new Map();
   if(Array.isArray(data))for(const entry of data){
@@ -245,7 +267,7 @@
   return {...selection,day,...(progress?{progress}:{}),...(liveSet?{liveSet}:{}),...(milestones.length?{milestones}:{}),ranking:overallResults(entries).map(({place,name,wins})=>({place,name,pretzels:wins})),
    bestRounds,...(highest?{highestRound:{points:highest.points,names:highest.names}}:{})};
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={newSetup,restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,berlinDay,dailyEntries,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet};
+ if(typeof module!=='undefined'&&module.exports)module.exports={newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,berlinDay,dailyEntries,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id),root=$('more-brezel');
  if(!root)return;
@@ -256,7 +278,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  const scoreTargets=new WeakMap();let activeInput=null,replaceDigit=true;
  const nodes=(tag,text)=>{const n=g.document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  let game=empty(),archive=[],history=[],recordId=null,legacyCleared=false,group=null;
- let today=berlinDay(),gameDay=null,pastDrafts=[];
+ let today=berlinDay(),gameDay=null,pastDrafts=[],pausedGames=[];
  let shareRevision=0,shareReceipt=null,shareBusy=false,shareError=null,liveShare=false,shareDue=false;
  let pendingScore=null,retryTimer=null,retryAttempts=0,starting=false;
  let celebrationParty=null,celebrated=new Set();
@@ -270,11 +292,10 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   group=groupOf(data?.group);
   if(!game.started&&!group)game.step=0;
   gameDay=validDay(data?.gameDay)?data.gameDay:null;
-  const draft=data?.pendingScore;
-  if(game.started&&!game.finished&&Number.isInteger(draft?.playerIndex)&&game.players[draft.playerIndex]&&Number.isInteger(draft.round)&&draft.round>=0&&draft.round<game.rounds&&(draft.before===null||isScore(draft.before)))
-   pendingScore={playerIndex:draft.playerIndex,round:draft.round,before:draft.before,missed:draft.before===0&&draft.missed===true};
+  pendingScore=scoreDraft(game,data?.pendingScore);
   liveShare=gameDay===today&&game.started&&!!group&&data?.liveShare===true;
   pastDrafts=Array.isArray(data?.pastDrafts)?data.pastDrafts:[];
+  pausedGames=restorePaused(data?.pausedGames);
   celebrationParty=groupKey(data?.celebrationParty)?data.celebrationParty:null;
   if(celebrationParty&&Array.isArray(data?.celebrated))celebrated=new Set(data.celebrated.slice(0,maxPlayers*maxRounds).filter(id=>typeof id==='string'&&/^\d{1,2}\.\d{1,2}$/.test(id)));
 
@@ -305,10 +326,13 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   render();
   return true;
  }
- function save(){
-  try{g.localStorage.setItem(key,JSON.stringify({...game,setupVersion:1,gameDay,pastDrafts,liveShare,pendingScore,history,recordId,legacyCleared,group,shareRevision,shareReceipt,celebrationParty,celebrated:[...celebrated]}));status.textContent='';}
-  catch{status.textContent='Neue Änderungen konnten nicht dauerhaft gespeichert werden.';}
+ function persist(nextGame=game,overrides={}){
+  try{
+   g.localStorage.setItem(key,JSON.stringify({...nextGame,setupVersion:1,gameDay,pastDrafts,pausedGames,liveShare,pendingScore,history,recordId,legacyCleared,group,shareRevision,shareReceipt,celebrationParty,celebrated:[...celebrated],...overrides}));
+   status.textContent='';return true;
+  }catch{status.textContent='Neue Änderungen konnten nicht dauerhaft gespeichert werden.';return false;}
  }
+ function save(){persist();}
  function method(){return scoringLabel(orderFor(game));}
  function progress(){
   const filled=game.players.filter(p=>isScore(p.scores[game.active])).length;
@@ -318,7 +342,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   const note=$('brezel-sheet-note');
   const help=game.players.some(player=>player.missed?.length)?'Feld antippen zum Ändern. * = 0 Punkte, nicht gespielt.':'Feld antippen zum Ändern.';
   if(note.textContent!==help)note.textContent=help;
-  $('brezel-reset').disabled=!history.length&&!archive.length&&!pastDrafts.length&&!game.players.some(p=>p.scores.some(isScore));
+  $('brezel-reset').disabled=!history.length&&!archive.length&&!pastDrafts.length&&!pausedGames.length&&!game.players.some(p=>p.scores.some(isScore));
  }
  function renderRounds(){
   const round=(game.active+1)+' von '+game.rounds;
@@ -604,13 +628,25 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function renderHistory(){
   const view=$('brezel-history'),content=$('brezel-history-content'),entries=dailyEntries(history,today),count=entries.length;
-  $('brezel-history-count').textContent=count?'('+count+')':'';
+  const resumable=pausedGames.filter(entry=>entry.day===today);
+  $('brezel-history-count').textContent=count+resumable.length?'('+(count+resumable.length)+')':'';
   renderShare();
 
-  $('brezel-reset').disabled=!history.length&&!archive.length&&!pastDrafts.length&&!game.players.some(p=>p.scores.some(isScore));
-  if(!view.open)return;
+  $('brezel-reset').disabled=!history.length&&!archive.length&&!pastDrafts.length&&!pausedGames.length&&!game.players.some(p=>p.scores.some(isScore));
   content.replaceChildren();
-  if(!count){content.append(nodes('p','Heute noch keine abgeschlossenen Sätze.'));return;}
+  if(!view.open)return;
+  for(const entry of [...resumable].reverse()){
+   const saved=entry.game,card=nodes('section'),title=nodes('h4',entry.group.name+' · Partie unterbrochen'),detail=nodes('p'),
+    resume=nodes('button','Partie fortsetzen');
+   card.className='brezel-paused-party';resume.type='button';
+   detail.textContent='Satz '+saved.setIndex+' von '+saved.setCount+(saved.finished?' abgeschlossen':' · Runde '+(saved.active+1)+' von '+saved.rounds);
+   resume.disabled=unfinished(game);
+   resume.addEventListener('click',()=>resumeGame(entry.id));
+   card.append(title,detail,resume);
+   if(resume.disabled)card.append(nodes('p','Unterbrich zuerst die laufende Partie.'));
+   content.append(card);
+  }
+  if(!count){if(!resumable.length)content.append(nodes('p','Heute noch keine abgeschlossenen Sätze.'));return;}
   for(const entry of [...entries].reverse()){
    const detail=nodes('details'),caption=nodes('summary'),resultsOfGame=ranking(entry);
    const winners=resultsOfGame.filter(result=>result.place===1);
@@ -706,7 +742,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    g.localStorage.setItem(key,JSON.stringify({...clean,history:[],recordId:null,legacyCleared:true,group:cleanGroup}));
    g.localStorage.removeItem(legacyKey);
   }catch{status.textContent='Der Reset konnte nicht vollständig gespeichert werden.';return;}
-  game=clean;gameDay=null;liveShare=false;shareDue=false;pendingScore=null;clearTimeout(retryTimer);pastDrafts=[];history=[];recordId=null;legacyCleared=true;archive=[];group=cleanGroup;celebrationParty=null;celebrated.clear();shareRevision=0;shareReceipt=null;shareError=null;nameInput.value='';
+  game=clean;gameDay=null;liveShare=false;shareDue=false;pendingScore=null;clearTimeout(retryTimer);pastDrafts=[];pausedGames=[];history=[];recordId=null;legacyCleared=true;archive=[];group=cleanGroup;celebrationParty=null;celebrated.clear();shareRevision=0;shareReceipt=null;shareError=null;nameInput.value='';
   $('brezel-history').open=false;render();status.textContent='Ergebnisse gelöscht. Spielernamen behalten.';
   $('brezel-setup-title').focus();
  });
@@ -833,13 +869,42 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  });
  function restartGame(confirmed=false){
   if(starting||syncDay()||(!confirmed&&!game.started))return;
-  const ending=game.started&&(!game.finished||game.setIndex<game.setCount);
-  if(!confirmed&&(ending||!game.finished&&game.players.some(p=>p.scores.some(isScore)))&&!g.confirm('Die laufende Partie beenden? Abgeschlossene Sätze und Spielernamen bleiben gespeichert.'))return;
-  if(ending&&liveShare&&shareBusy){status.textContent='Die Übertragung läuft noch. Bitte kurz warten.';return;}
-  if(ending&&liveShare){shareRevision++;shareToHouse(true,true);}
-  recordId=null;celebrationParty=null;celebrated.clear();liveShare=false;shareDue=false;pendingScore=null;clearTimeout(retryTimer);
-  game=newSetup(game.players,game.order,game.started);gameDay=null;
-  setupStep(0);
+  const ending=unfinished(game),pause=ending&&!!group&&gameDay===today;
+  if(!confirmed&&ending&&!g.confirm(pause?'Partie unterbrechen? Du kannst sie heute im Spielverlauf auf diesem Gerät fortsetzen.':'Die laufende Partie beenden? Abgeschlossene Sätze und Spielernamen bleiben gespeichert.'))return;
+  if(ending&&shareBusy){status.textContent='Die Übertragung läuft noch. Bitte kurz warten.';return;}
+  const next=newSetup(game.players,game.order,game.started);
+  const saved=pause?[...pausedGames,{id:g.crypto.randomUUID(),group,day:gameDay,game,pendingScore,recordId,celebrationParty,celebrated:[...celebrated]}]:pausedGames;
+  const revision=shareRevision+(ending&&liveShare?1:0);
+  if(!persist(next,{gameDay:null,pausedGames:saved,liveShare:false,pendingScore:null,recordId:null,celebrationParty:null,celebrated:[],shareRevision:revision,shareReceipt:null}))return;
+  shareRevision=revision;
+  if(ending&&liveShare)shareToHouse(true,true);
+  recordId=null;celebrationParty=null;celebrated.clear();liveShare=false;shareDue=false;pendingScore=null;clearTimeout(retryTimer);shareReceipt=null;shareError=null;
+  pausedGames=saved;game=next;gameDay=null;
+  if(pause&&!confirmed)$('brezel-history').open=true;
+  render();
+  if(pause&&!confirmed){
+   const resume=$('brezel-history-content').querySelector('.brezel-paused-party button');
+   resume?.focus();
+  }else $('brezel-setup-title').focus();
+ }
+ function resumeGame(id){
+  if(starting||syncDay()||unfinished(game))return;
+  if(shareBusy){status.textContent='Die Übertragung läuft noch. Bitte kurz warten.';return;}
+  const entry=pausedGames.find(entry=>entry.id===id&&entry.day===today);
+  if(!entry)return;
+  const remaining=pausedGames.filter(entry=>entry.id!==id),revision=shareRevision+1;
+  const archived=history.find(result=>result.id===entry.recordId&&result.groupId===entry.group.id&&result.day===entry.day&&result.setIndex===entry.game.setIndex);
+  if(!persist(entry.game,{gameDay:entry.day,pausedGames:remaining,liveShare:true,pendingScore:entry.pendingScore,recordId:archived?.id??null,group:entry.group,
+   shareRevision:revision,shareReceipt:null,celebrationParty:entry.celebrationParty,celebrated:entry.celebrated}))return;
+  game=entry.game;gameDay=entry.day;pausedGames=remaining;liveShare=true;pendingScore=entry.pendingScore;recordId=archived?.id??null;group=entry.group;
+  shareRevision=revision;shareReceipt=null;shareError=null;celebrationParty=entry.celebrationParty;celebrated=new Set(entry.celebrated);
+  $('brezel-history').open=false;render();$('deckel-main')?.scrollTo({top:0,behavior:'instant'});
+  if(game.finished)$('brezel-ranking-title').focus();
+  else{
+   const draft=pendingScore?.round===game.active?scoreInputs()[pendingScore.playerIndex]:null;
+   if(draft)focusScoreInput(draft);else focusScore();
+  }
+  queueShare();
  }
  $('brezel-new-game').addEventListener('click',()=>restartGame(false));
  nextSetActions.addEventListener('click',event=>{

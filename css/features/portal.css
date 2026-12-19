@@ -1657,6 +1657,13 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   color: #1d4158; font-variant-numeric: tabular-nums; text-align: end;
 }
 #more-brezel #brezel-history-content > .brezel-party-tile { margin-bottom: .6rem; }
+#more-brezel .brezel-paused-party {
+  margin-bottom: .6rem; padding: .65rem .75rem; border: 1px solid #b1c9da;
+  border-radius: .75rem; background: #edf5fb; color: #233039; overflow-wrap: anywhere;
+}
+#more-brezel .brezel-paused-party :is(h4,p) { margin: 0 0 .4rem; }
+#more-brezel .brezel-paused-party button { min-height: 44px; margin: 0; }
+#more-brezel .brezel-paused-party button + p { margin: .4rem 0 0; }
 #more-brezel .brezel-party-heading { font-weight: 750; color: #284354; }
 #more-brezel .brezel-party-winner {
   display: flex; flex-wrap: wrap; justify-content: space-between;

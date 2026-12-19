@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {newSetup,restoreGame,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
+const {newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Neue Partien starten mit zehn Sätzen und zehn Runden; laufende Partien bleiben unverändert',()=>{
@@ -174,4 +174,17 @@ test('300er, 6er und beste Satzsummen verwenden nur die passende Wertung und Tag
   {order:'lowest',hits:[{name:'Anna',count:4},{name:'Ben',count:2}],bestSet:{points:12,holders:[{name:'Anna',rounds:2}]}}
  ]);
  assert.equal(houseSummary(history,group,day,progress,snapshot,live).milestones[1].hits[0].count,3);
+});
+test('Unterbrochene Partie behält ihre Gruppe, Reihenfolge, Wertung und Entwurf; fertige Partien bleiben geschlossen',()=>{
+ const group={id:'12345678-9999-4555-8999-123456789012',name:'Tisch 1'};
+ const paused={id:'02345678-9999-4555-8999-123456789012',group,day:'2026-12-19',game:make({setCount:3,setIndex:2,active:1,finished:false,setOrders:[null,'lowest',null]}),pendingScore:{playerIndex:1,round:1,before:7}};
+ const between={...paused,id:'22345678-9999-4555-8999-123456789012',recordId:12,pendingScore:null,game:make({setCount:3,setIndex:2,finished:true})};
+ const ended={...paused,id:'32345678-9999-4555-8999-123456789012',game:make({setCount:3,setIndex:3,finished:true})};
+ const saved=restorePaused(JSON.parse(JSON.stringify([paused,between,ended,{...paused,id:'invalid'}])));
+ assert.equal(saved.length,2);
+ assert.deepEqual(saved[0].game,paused.game);
+ assert.deepEqual(saved[0].group,group);
+ assert.deepEqual(saved[0].pendingScore,{playerIndex:1,round:1,before:7,missed:false});
+ assert.equal(saved[1].game.finished,true);
+ assert.equal(saved[1].recordId,12);
 });

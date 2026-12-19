@@ -485,11 +485,14 @@ await setupAdvance.click();
 assert.equal(await brezel.getByRole('textbox',{name:'Name von Spieler 1'}).inputValue(),'Finn Muster');
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/Satz 1: Höchste Gesamtsumme gewinnt/);
-await stubBrezel();
-await page.evaluate(()=>{
- const original=H2OPortal.api;window.setTransfers=[];
- H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true});};
-});
+async function stubSetTransfers(){
+ await stubBrezel();
+ await page.evaluate(()=>{
+  const original=H2OPortal.api;window.setTransfers=[];
+  H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true});};
+ });
+}
+await stubSetTransfers();
 await startBrezel();
 assert.equal(await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).isVisible(),false,'the start activates the dashboard without a second click');
 assert.equal(await brezel.locator('#brezel-set-progress').innerText(),'Satz 1 von 2');
@@ -541,6 +544,21 @@ for(let set=1;set<=2;set++){
 
 
  if(set===1){
+  page.once('dialog',dialog=>dialog.accept());await restart.click();
+  const paused=history.locator('.brezel-paused-party');
+  const resume=paused.getByRole('button',{name:'Partie fortsetzen',exact:true});
+  await resume.waitFor();
+  await page.waitForFunction(()=>setTransfers.at(-1)?.progress?.cancelled===true);
+  assert.match(await paused.innerText(),/Satz 1 von 2 abgeschlossen/);
+  await captureBrezel('h2o-brezel-fortsetzen',history,portrait);
+  await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
+  await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+  await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
+  await history.locator('summary').first().click();
+  await stubSetTransfers();
+  await resume.click();
+  await page.waitForFunction(()=>setTransfers.at(-1)?.progress?.setsRemaining===1&&!setTransfers.at(-1)?.progress?.cancelled);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).pausedGames.length),0,'resume consumes the paused state');
   await brezel.getByRole('heading',{name:'Satz 2: Welche Summe gewinnt?'}).waitFor();
   assert.equal(await planTable.isVisible(),false,'a new set waits for an explicit rule choice');
   await brezel.getByRole('button',{name:'Kleinste Summe gewinnt',exact:true}).click();
@@ -564,9 +582,22 @@ for(let set=1;set<=2;set++){
   await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.setIndex===2);
   await captureBrezel('h2o-brezel-spielplan',brezel,portrait);
   assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows),[]);
+  await digit(4);assert.equal(await nextStarter.inputValue(),'4');
+  page.once('dialog',dialog=>dialog.accept());await restart.click();
+  await resume.waitFor();
+  await page.waitForFunction(()=>setTransfers.at(-1)?.progress?.cancelled===true);
+  assert.match(await paused.innerText(),/Satz 2 von 2 · Runde 1 von 2/);
+  await resume.click();
+  await page.waitForFunction(()=>setTransfers.at(-1)?.liveSet?.setIndex===2);
+  assert.equal(await nextStarter.inputValue(),'4','an unfinished input is kept locally');
+  assert.equal(await nextStarter.evaluate(n=>n===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows),[],'resume does not publish an unconfirmed score');
+
  }
 }
 
+await history.locator('summary').first().click();
+assert.equal(await history.getByRole('button',{name:'Partie fortsetzen'}).count(),0,'a completed game has no resume action');
 await brezel.getByRole('button',{name:'Zurück zu Mehr'}).click();
 assert.equal(await page.locator('body > .deckel-header').isVisible(),true,'the portal header is restored when leaving the game');
 assert.equal(await nav.isVisible(),true);
