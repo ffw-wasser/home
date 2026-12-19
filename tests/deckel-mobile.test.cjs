@@ -148,6 +148,7 @@ test('Mehr-Kacheln öffnen eigene Rubriken und Rückkehr hält Mehr im Menü aus
  }
 });
 
+function storedLayout(main,more=[]){return new Map([['h2o_portal_layout_v1',JSON.stringify({main,more})]]);}
 function layoutFixture(storage=new Map()){
  const dom=nodes(),main=dom['deckel-main'],nav=dom['deckel-nav'],grid=dom['portal-more-grid'];
  nav.id='deckel-nav';grid.id='portal-more-grid';
@@ -157,41 +158,19 @@ function layoutFixture(storage=new Map()){
  const timers=new Map();let timerId=0,under=null;const ctx=vm.createContext({H2OPortal:{hasAccess:()=>true,isFitnessTrainer:()=>false},history:{state:{},replaceState(s){this.state=s;},pushState(s){this.state=s;}},innerWidth:390,innerHeight:844,localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},setTimeout:(fn,delay)=>{const id=++timerId;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],createElement:tag=>new Node(tag),addEventListener(){},elementFromPoint:()=>under}});
  vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);ctx.DeckelMobile.show(true);return{ctx,dom,storage,timers,setUnder:node=>under=node};
 }
-test('Portal-Kacheln lassen sich verschieben, sortieren, kompakt anzeigen und zurücksetzen',()=>{
- const f=layoutFixture(),{dom,storage}=f;dom['portal-layout-open'].click();assert.equal(dom['portal-layout-dialog'].open,true);
- dom['portal-layout-item'].value='more-water';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
- let navTiles=dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(navTiles,['portal-section','account','more-water']);
- dom['portal-layout-item'].value='account';dom['portal-layout-item'].change();dom['portal-layout-earlier'].click();
- navTiles=dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(navTiles,['account','portal-section','more-water']);
- dom['portal-layout-item'].value='more-water';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
- assert.ok(!dom['deckel-nav'].querySelectorAll('[data-portal-tile]').some(tile=>tile.dataset.portalTile==='more-water'));
- assert.ok(dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').some(tile=>tile.dataset.portalTile==='more-water'));
- assert.ok(JSON.parse(storage.get('h2o_portal_layout_v1')).more.includes('more-water'));
- dom['portal-layout-item'].value='account';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
- assert.equal(dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='account').dataset.portalCompact,'true','kompakte Menükacheln bleiben auch unter Mehr kompakt');
- dom['portal-layout-reset'].click();
- assert.deepEqual(dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile),['portal-section','account'],'die Menüverwaltung stellt die Standardnavigation wieder her');
- assert.ok(JSON.parse(storage.get('h2o_portal_layout_v1')).more.includes('more-water'));
- const restored=layoutFixture(storage),restoredNav=restored.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(restoredNav,['portal-section','account']);
- assert.equal(restored.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').at(-1).dataset.portalTile,'more-brezel');
- assert.equal(restored.dom['deckel-nav'].querySelector('[data-portal-pinned="more"]')!==null,true,'Mehr bleibt als Rückweg angeheftet');
+test('Gespeicherte persönliche Kachelanordnung bleibt erhalten; Editor ist entfernt',()=>{
+ const stored={main:['account','portal-section','more-water'],more:['more-training','portal-evidence']};
+ const storage=new Map([['h2o_portal_layout_v1',JSON.stringify(stored)]]);
+ const {dom}=layoutFixture(storage);
+ assert.deepEqual(dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile),stored.main);
+ assert.deepEqual(dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').slice(0,2).map(tile=>tile.dataset.portalTile),stored.more);
+ assert.equal(JSON.parse(storage.get('h2o_portal_layout_v1')).main[0],'account');
+ assert.equal(dom['portal-layout-open'],undefined);
+ assert.equal(dom['portal-layout-dialog'],undefined);
+ assert.equal(dom['deckel-nav'].contextmenu,undefined);
+ assert.equal(dom['deckel-main'].contextmenu,undefined);
 });
-test('Langes Drücken verschiebt Kacheln ohne Scrollen und Wischnavigation',()=>{
- const f=layoutFixture(),water=f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='more-water'),account=f.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='account');
- const start={target:water,button:0,pointerId:1,pointerType:'touch',clientX:20,clientY:20,timeStamp:0,isPrimary:true};f.setUnder(water);f.dom['deckel-main'].dispatch('pointerdown',start);
- assert.equal([...f.timers.values()].filter(timer=>timer.delay===520).length,1,'der verschachtelte Mehr-Bereich registriert den Druck nur einmal');
- const hold=[...f.timers.values()].find(timer=>timer.delay===520);assert.ok(hold,'langer Druck wird erkannt');hold.fn();
- let prevented=false;f.dom['deckel-main'].dispatch('touchmove',{preventDefault(){prevented=true;}});assert.equal(prevented,true,'Touch-Scroll wird während eines aktiven Ziehens verhindert');
- f.setUnder(account);f.dom['deckel-main'].dispatch('pointermove',{...start,target:account,clientX:80,clientY:20,timeStamp:600});
- f.dom['deckel-main'].dispatch('pointerup',{...start,target:account,clientX:80,clientY:20,timeStamp:610});
- assert.equal(f.dom['portal-menu-title'].textContent,'Termine','langer Druck löst keine Wischnavigation aus');
- const navIds=f.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
- assert.deepEqual(navIds,['portal-section','account','more-water']);
- assert.ok(JSON.parse(f.storage.get('h2o_portal_layout_v1')).main.includes('more-water'));
-});
+
 
 test('Cash öffnet ein eigenes Fenster; Schließen sendet keine Zahlung',async()=>{const f=await fixture();f.dom['phone-cash-open'].onclick();assert.equal(f.dom['phone-cash-dialog'].open,true);assert.equal(f.dom['phone-amount'].focused,true);f.dom['phone-amount'].value='10,00';f.dom['phone-cash-close'].onclick();assert.equal(f.dom['phone-cash-dialog'].open,false);assert.equal(f.requests.length,0);assert.equal(f.dom['phone-amount'].value,'10,00');});
 test('Cash erklärt vorgemerkte Getränke und schließt erst nach bestätigter Einzahlung',async()=>{const f=await fixture();f.dom['phone-beer'].onclick();f.dom['phone-cash-open'].onclick();assert.match(f.dom['phone-cash-state'].textContent,/Getränke speichern/);assert.equal(f.dom['phone-cash-submit'].disabled,true);f.dom['phone-cash-close'].onclick();f.dom['phone-minus-beer'].onclick();f.dom['phone-cash-open'].onclick();f.dom['phone-amount'].value='10,00';f.dom['phone-cash-confirm'].checked=true;await f.dom['phone-cash-form'].onsubmit({preventDefault(){}});assert.equal(f.dom['phone-cash-dialog'].open,false);assert.equal(f.requests.filter(r=>r.url.endsWith('/commands/submit')).length,1);});
@@ -208,25 +187,19 @@ test('Kopfbereich zeigt die gewählte Rubrik bei Menüwechsel, Unterseite und Ak
 
 test('Ausbildungsunterseiten markieren den Menüeintrag passend zur Kachelanordnung',()=>{
  const pages=['more-training','training-radio','radio-device','radio-status','radio-examples','radio-videos','training-breathing','breathing-basics','breathing-emergency','training-competition','competition-bronze','competition-silver','competition-gold'];
- const {ctx,dom}=layoutFixture();
- const verify=target=>{
+ const verify=(target,{ctx,dom})=>{
   for(const page of pages){
    ctx.DeckelMobile.jump(page);
    const active=dom['deckel-nav'].querySelectorAll('[data-deckel-target]').filter(tile=>tile.attributes['aria-current']==='page');
    assert.deepEqual(active.map(tile=>tile.dataset.deckelTarget),[target],page);
   }
  };
- verify('deckel-more');
- dom['portal-layout-item'].value='more-training';dom['portal-layout-item'].change();
- dom['portal-layout-transfer'].click();
- verify('more-training');
+ verify('deckel-more',layoutFixture());
+ verify('more-training',layoutFixture(storedLayout(['portal-section','account','more-training'])));
 });
 
 test('Wischen folgt verschobenen Hauptkacheln auch nach erneutem Laden',()=>{
- const f=layoutFixture(),{dom,storage}=f;
- const select=id=>{dom['portal-layout-item'].value=id;dom['portal-layout-item'].change();};
- select('more-training');dom['portal-layout-transfer'].click();
- select('more-water');dom['portal-layout-transfer'].click();dom['portal-layout-earlier'].click();
+ const storage=storedLayout(['portal-section','account','more-water','more-training']),f=layoutFixture(storage);
  const check=f=>{
   const main=f.dom['deckel-main'],base={pointerId:1,pointerType:'touch',isPrimary:true,clientX:250,clientY:200,timeStamp:0,target:{closest:()=>null}};
   for(const id of ['account','more-water','more-training','deckel-more']){
@@ -241,20 +214,7 @@ test('Wischen folgt verschobenen Hauptkacheln auch nach erneutem Laden',()=>{
  check(f);const restored=layoutFixture(storage);check(restored);
  assert.deepEqual(restored.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile),['portal-section','account','more-water','more-training']);
 });
-test('Einfügemarkierungen verschwinden nach Ablegen, Abbruch und Ablegen außerhalb',()=>{
- for(const finish of ['drop','cancel','outside']){
-  const f=layoutFixture(),main=f.dom['deckel-main'],nav=f.dom['deckel-nav'];
-  const water=f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='more-water'),account=nav.querySelectorAll('[data-portal-tile]')[1];
-  const start={target:water,button:0,pointerId:1,pointerType:'touch',clientX:20,clientY:20,timeStamp:0,isPrimary:true};
-  f.setUnder(water);main.dispatch('pointerdown',start);[...f.timers.values()].find(timer=>timer.delay===520).fn();
-  f.setUnder(account);const end={...start,clientX:80,timeStamp:600};main.dispatch('pointermove',end);
-  assert.equal(account.classList['portal-drop-after'],true);
-  if(finish==='outside')f.setUnder(null);
-  main.dispatch(finish==='cancel'?'pointercancel':'pointerup',end);
-  for(const surface of [main,nav])assert.equal(surface.querySelectorAll('.portal-drop-before,.portal-drop-after').length,0);
-  assert.ok(!water.classList['portal-tile-dragging']);
- }
-});
+
 
 test('Hauptnavigation hat höchstens vier freie Kacheln plus Mehr, auch mit altem Speicherstand',()=>{
  const storage=new Map([['h2o_portal_layout_v1',JSON.stringify({main:['portal-section','account','more-water','more-help','portal-evidence','more-training'],more:[]})]]);
@@ -264,34 +224,25 @@ test('Hauptnavigation hat höchstens vier freie Kacheln plus Mehr, auch mit alte
  assert.equal(dom['deckel-nav'].children.length,5);
  const saved=JSON.parse(storage.get('h2o_portal_layout_v1'));
  assert.ok(saved.more.includes('portal-evidence'));assert.ok(saved.more.includes('more-training'));
- dom['portal-layout-item'].value='portal-evidence';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
- assert.deepEqual(navIds(),['portal-section','account','more-water','portal-evidence']);
- assert.ok(JSON.parse(storage.get('h2o_portal_layout_v1')).more.includes('more-help'));
  const all=[...navIds(),...dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile)];
  assert.equal(all.length,15);assert.equal(new Set(all).size,15);
 });
 
-test('Rückweg zu Mehr folgt der Kachelposition sofort und nach Wiederherstellung',()=>{
- const f=layoutFixture(),{dom}=f,back=new Node('button');back.classList.add('portal-more-back');dom['portal-page-more-security'].append(back);
- f.ctx.DeckelMobile.jump('more-security');assert.equal(back.hidden,false);
- dom['portal-layout-item'].value='more-security';dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();
- assert.equal(back.hidden,true,'Hauptnavigation braucht keinen Rückweg zu Mehr');
- assert.equal(dom['portal-page-more-security'].hidden,false);assert.equal(dom['deckel-nav'].hidden,false);
- const restored=layoutFixture(f.storage),savedBack=new Node('button');savedBack.classList.add('portal-more-back');restored.dom['portal-page-more-security'].append(savedBack);
- restored.ctx.DeckelMobile.jump('more-security');assert.equal(savedBack.hidden,true,'gespeicherte Position gilt beim nächsten Öffnen');
- dom['portal-layout-transfer'].click();assert.equal(back.hidden,false,'zurück in Mehr wird der Rückweg wieder eingeblendet');
- dom['portal-layout-transfer'].click();assert.equal(back.hidden,true);
- dom['portal-layout-reset'].click();assert.equal(back.hidden,false,'Standardanordnung stellt den Rückweg wieder her');
+test('Rückweg zu Mehr folgt der gespeicherten Kachelposition',()=>{
+ for(const pinned of [false,true]){
+  const storage=pinned?storedLayout(['portal-section','account','more-security']):undefined;
+  const {ctx,dom}=layoutFixture(storage),back=new Node('button');
+  back.classList.add('portal-more-back');dom['portal-page-more-security'].append(back);
+  ctx.DeckelMobile.jump('more-security');assert.equal(back.hidden,pinned);
+  assert.equal(dom['portal-page-more-security'].hidden,false);
+ }
 });
 
 test('Ursprüngliche Hauptkacheln erhalten unter Mehr ebenfalls einen Rückweg',()=>{
- const f=layoutFixture(),{dom}=f;
- for(const [id,page] of [['portal-section','terms'],['portal-evidence','evidence'],['account','deckel'],['more-training','more-training']]){
+ const {ctx,dom}=layoutFixture(storedLayout(['account','more-training'],['portal-section','portal-evidence']));
+ for(const [id,page,inMain] of [['portal-section','terms',false],['portal-evidence','evidence',false],['account','deckel',true],['more-training','more-training',true]]){
   const back=new Node('button');back.classList.add('portal-more-back');dom['portal-page-'+page].append(back);
-  const inMain=['portal-section','account'].includes(id);
-  f.ctx.DeckelMobile.jump(id);assert.equal(back.hidden,inMain);
-  dom['portal-layout-item'].value=id;dom['portal-layout-item'].change();dom['portal-layout-transfer'].click();assert.equal(back.hidden,!inMain,id);
-  dom['portal-layout-transfer'].click();assert.equal(back.hidden,inMain,id);
+  ctx.DeckelMobile.jump(id);assert.equal(back.hidden,inMain,id);
  }
 });
 
@@ -316,6 +267,5 @@ test('Standardmenü wird auf den Alltag gekürzt und persönliche Reihenfolgen b
  const saved=new Map([[key,JSON.stringify(custom)]]),personal=layoutFixture(saved);
  assert.deepEqual(order(personal,'deckel-nav'),custom.main);
  assert.deepEqual(order(personal,'portal-more-grid'),[...custom.more,'more-brezel']);
- personal.dom['portal-layout-reset'].click();
- assert.deepEqual(order(personal,'portal-more-grid'),expected);
+ assert.deepEqual(JSON.parse(saved.get(key)),custom);
 });

@@ -66,10 +66,8 @@ const root=path.resolve(__dirname,'..');
    if(width===390&&process.env.QA_OUTPUT){fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await page.screenshot({path:path.join(process.env.QA_OUTPUT,'jahresplan-pdf-handy.png')});}
    const firstUrl=await pdfDialog.locator('a').first().getAttribute('href');await pdfDialog.getByRole('button',{name:'Schließen',exact:true}).click();
    assert.equal(await page.locator('#more-year-plan').isVisible(),true,'close returns to the selected year');assert.equal(await page.evaluate(url=>testPdfBlobs.has(url),firstUrl),false,'closing releases personal PDF');
-   // Escape uses the same return route; a pinned tile returns to the actual source page.
+   // Escape returns to the selected year as well.
    await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await tile.click();await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();await page.keyboard.press('Escape');await page.locator('#more-year-plan').waitFor();await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
-   await page.locator('#portal-layout-open').click();await page.locator('#portal-layout-item').selectOption('more-year-plan');await page.locator('#portal-layout-transfer').click();await page.locator('#portal-layout-close').click();
-   await page.evaluate(()=>DeckelMobile.jump('portal-section'));await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await tile.click();assert.equal(await back.isVisible(),false);await page.locator('#year-plan-print').click();await pdfDialog.locator('canvas').waitFor();await pdfDialog.getByRole('button',{name:'Schließen',exact:true}).click();assert.equal(await page.locator('#more-year-plan').isVisible(),true,'pinned annual plan returns to its year controls');await page.evaluate(()=>DeckelMobile.jump('portal-section'));
    assert.equal(pdfLibraryRequests,width===390?2:1,'subsequent PDF previews reuse the loaded library');
    // Leaving during a delayed response must not reopen a personal PDF.
    yearMode='wait';const before=yearCalls;await tile.click();await page.waitForTimeout(50);assert.equal(yearCalls,before+1);await page.evaluate(()=>DeckelMobile.jump('deckel-more'));yearMode='success';releaseYear();await page.waitForTimeout(50);assert.equal(await pdfDialog.isVisible(),false);

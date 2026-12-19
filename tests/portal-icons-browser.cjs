@@ -11,7 +11,7 @@ const root=path.resolve(__dirname,'..');
    await page.waitForFunction(()=>globalThis.DeckelMobile);
    await page.evaluate(()=>{document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);DeckelMobile.jump('deckel-more');document.querySelector('[data-portal-tile="more-breathing"]').hidden=false;});
    const version=page.locator('#deckel-more .portal-more-toolbar #deckel-version');assert.equal(await version.textContent(),'Version '+JSON.parse(fs.readFileSync(path.join(root,'app-release.json'),'utf8')).version);assert.equal(await version.isVisible(),true);
-   const versionBox=await version.boundingBox(),arrangeBox=await page.locator('#portal-layout-open').boundingBox();assert.ok(versionBox.x>=arrangeBox.x+arrangeBox.width,'version sits beside Anordnen');assert.ok(versionBox.y<arrangeBox.y+arrangeBox.height,'same toolbar row');
+   assert.equal(await page.locator('#portal-layout-open,#portal-layout-dialog').count(),0);
    for(const scale of [100,200]){await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await page.locator('.portal-more-toolbar').evaluate(n=>n.scrollWidth>n.clientWidth+1),false,'toolbar fits '+width+'/'+scale);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
    await page.evaluate(()=>document.documentElement.style.fontSize='');
    assert.deepEqual(await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel'],'fire brigade topics precede leisure and account');
@@ -31,12 +31,16 @@ const root=path.resolve(__dirname,'..');
    const compactLabels=await page.locator('#deckel-nav button:not([hidden])>strong').evaluateAll(ns=>ns.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,line:parseFloat(getComputedStyle(n).lineHeight),scroll:n.scrollWidth,width:n.clientWidth})));assert.ok(compactLabels.every(n=>n.height<=2*n.line+1&&n.scroll<=n.width+1),'default labels remain readable: '+JSON.stringify(compactLabels));
    const headings=await page.locator('#portal-more-grid [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const i=tile.querySelector('.portal-more-icon,.portal-nav-symbol'),h=tile.querySelector('strong'),d=tile.querySelector('.portal-tile-description'),a=i.getBoundingClientRect(),b=h.getBoundingClientRect(),c=d.getBoundingClientRect();return {id:tile.dataset.portalTile,iconRight:a.right,titleLeft:b.left,iconTop:a.top,iconBottom:a.bottom,titleTop:b.top,titleBottom:b.bottom,contentBottom:Math.max(a.bottom,b.bottom),descriptionTop:c.top,descriptionLeft:c.left,iconLeft:a.left,background:getComputedStyle(i).backgroundColor};}));
    for(const h of headings){assert.ok(h.titleLeft>=h.iconRight+6&&Math.abs((h.titleTop+h.titleBottom)/2-(h.iconTop+h.iconBottom)/2)<=1,'icon is centered beside the complete heading: '+JSON.stringify(h));assert.ok(h.descriptionTop>=h.contentBottom+4&&Math.abs(h.descriptionLeft-h.iconLeft)<1,'description starts below the heading at the left edge: '+JSON.stringify(h));assert.equal(h.background,'rgba(0, 0, 0, 0)','no separate icon badge');}
-   assert.equal(await page.locator('[data-portal-tile] .portal-icon-art').count(),15,'every movable tile has a shared illustrated symbol');assert.equal(await page.locator('[data-portal-pinned=more] .portal-icon-art').count(),1);
-   const originalLabels=await page.locator('[data-portal-tile]').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.portalTile,n.querySelector('strong').innerHTML])));
-   // Reproduce the original drag-and-drop of the hydrant tile into the bottom menu.
-   const from=await page.locator('[data-portal-tile="more-hydrants"]').boundingBox(),nav=await page.locator('#deckel-nav').boundingBox();
+   assert.equal(await page.locator('[data-portal-tile] .portal-icon-art').count(),15,'each tile has a shared illustrated symbol');assert.equal(await page.locator('[data-portal-pinned=more] .portal-icon-art').count(),1);
+   // Holding or right-clicking a tile no longer starts arranging.
+   const hydrants=page.locator('[data-portal-tile="more-hydrants"]');
+   await hydrants.scrollIntoViewIfNeeded();
+   const from=await hydrants.boundingBox(),nav=await page.locator('#deckel-nav').boundingBox();
    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.waitForTimeout(600);await page.mouse.move(nav.x+nav.width*.42,nav.y+nav.height/2,{steps:8});await page.mouse.up();
-   await page.waitForFunction(()=>document.querySelector('#deckel-nav [data-portal-tile="more-hydrants"]'));
+   await hydrants.dispatchEvent('contextmenu');
+   assert.equal(await page.locator('#deckel-nav [data-portal-tile="more-hydrants"],.portal-tile-dragging,dialog[open]').count(),0);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('h2o_portal_layout_v1')),null);
+   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
    const verify=async(group,size,artSize)=>{
     const metrics=await page.locator(group+' [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const icon=tile.querySelector('.portal-nav-symbol,.portal-more-icon'),art=icon?.querySelector('svg,img,.portal-icon-art'),r=icon?.getBoundingClientRect(),a=art?.getBoundingClientRect();return {id:tile.dataset.portalTile,w:r?.width,h:r?.height,top:r.top-tile.getBoundingClientRect().top,font:getComputedStyle(icon).fontSize,art:a?{w:a.width,h:a.height}:null,center:Math.abs(r.left+r.width/2-(a?a.left+a.width/2:r.left+r.width/2)),overflow:tile.scrollWidth>tile.clientWidth+1};}));
     if(metrics.length)for(const m of metrics)assert.ok(Math.abs(m.top-metrics[0].top)<1,'icons share a top alignment: '+JSON.stringify(metrics));
@@ -44,23 +48,6 @@ const root=path.resolve(__dirname,'..');
    };
    await verify('#deckel-nav',26,24);await verify('#portal-more-grid',32,30);
    if(width===390&&process.env.PORTAL_ICON_SCREENSHOT)await page.screenshot({path:process.env.PORTAL_ICON_SCREENSHOT});
-   // Every movable tile must use the same container rules in both directions.
-   await page.locator('#portal-response-count').evaluate(node=>{node.hidden=false;node.textContent='2';});
-   await page.locator('#portal-layout-open').click();
-   const ids=await page.locator('#portal-layout-item option').evaluateAll(items=>items.map(item=>item.value));
-   for(const id of ids){
-    await page.locator('#portal-layout-item').selectOption(id);
-    const wasMain=await page.locator('#deckel-nav [data-portal-tile="'+id+'"]').count();
-    await page.locator('#portal-layout-transfer').click();
-    const target=wasMain?'#portal-more-grid':'#deckel-nav';assert.equal(await page.locator(target+' [data-portal-tile="'+id+'"]').count(),1);
-    if(id==='portal-section'){assert.equal(await page.locator('#portal-response-count').isVisible(),true);assert.match(await page.locator('[data-portal-tile="portal-section"]').getAttribute('aria-label'),/2 Rückmeldungen/);const fits=await page.locator('#portal-response-count').evaluate(b=>{const badge=b.getBoundingClientRect(),tile=b.parentElement.getBoundingClientRect();return badge.left>=tile.left&&badge.right<=tile.right&&badge.top>=tile.top&&badge.bottom<=tile.bottom;});assert.equal(fits,true,'response badge stays within the moved tile');}
-    await verify('#deckel-nav',26,24);await verify('#portal-more-grid',32,30);
-    const labelMetrics=await page.locator('#deckel-nav button:not([hidden])>strong').evaluateAll(ns=>ns.map(n=>({text:n.textContent,h:n.getBoundingClientRect().height,line:parseFloat(getComputedStyle(n).lineHeight),width:n.clientWidth,scroll:n.scrollWidth})));assert.ok(labelMetrics.every(n=>n.h<=2*n.line+1&&n.scroll<=n.width+1),'every moved tile has a readable name: '+JSON.stringify(labelMetrics));
-    if(target==='#portal-more-grid')assert.equal(await page.locator(target+' [data-portal-tile="'+id+'"] strong').innerHTML(),id==='more-training'?'Ausbildung':originalLabels[id],'More restores the complete original title and word breaks');
-    if(target==='#deckel-nav'&&['more-year-plan','more-breathing','more-hydrants','more-water','more-bundesliga','more-brezel','more-security'].includes(id))assert.ok(await page.locator(target+' [data-portal-tile="'+id+'"]').getAttribute('aria-label'),'short names keep their complete accessible title');
-    await page.locator('#portal-layout-transfer').click();
-   }
-   await page.locator('#portal-layout-close').click();
    // The flat active tile stays within the redesigned band without covering scrollable content.
    for(const target of ['portal-section','portal-evidence','account','more-training','deckel-more']){
     await page.evaluate(id=>DeckelMobile.jump(id),target);
@@ -73,9 +60,17 @@ const root=path.resolve(__dirname,'..');
     assert.ok(geometry.left>=0&&geometry.right<=geometry.width,'active tile stays inside the screen');
    }
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const savedLayout={main:['portal-section','account','more-hydrants'],more:['more-bundesliga','portal-evidence']};
+   await page.evaluate(layout=>localStorage.setItem('h2o_portal_layout_v1',JSON.stringify(layout)),savedLayout);
+   await page.reload();await page.locator('#h2oStartup').waitFor({state:'hidden'});
+   await page.evaluate(()=>{document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);DeckelMobile.jump('deckel-more');});
+   assert.deepEqual(await page.locator('#deckel-nav [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),savedLayout.main);
+   assert.deepEqual(await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.slice(0,2).map(n=>n.dataset.portalTile)),savedLayout.more);
+   assert.equal(await page.locator('#deckel-nav [data-portal-tile="more-hydrants"]').getAttribute('aria-label'),'Hydrantenplan Wasser öffnen');
+   await verify('#deckel-nav',26,24);await verify('#portal-more-grid',32,30);
    await page.close();
   }
-  console.log('Portal icon sizing passed at 320/390/768px, including drag and every tile transfer.');
+  console.log('Portal icon sizing passed at 320/390/768px, without arrangement gestures.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
