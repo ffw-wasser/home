@@ -325,7 +325,7 @@
   },
   "h2o-brezel-reset": {
     "width": 348,
-    "height": 538
+    "height": 508
   },
   "geraetehaus-brezel": {
     "width": 1326,
@@ -358,5 +358,13 @@
   "geraetehaus-theater-preisliste": {
     "width": 1024,
     "height": 900
+  },
+  "h2o-brezel-fortsetzen": {
+    "width": 324,
+    "height": 414
+  },
+  "h2o-brezel-naechster-satz": {
+    "width": 296,
+    "height": 264
   }
 }
