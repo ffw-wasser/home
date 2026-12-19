@@ -362,5 +362,9 @@
   "h2o-brezel-fortsetzen": {
     "width": 324,
     "height": 414
+  },
+  "h2o-brezel-naechster-satz": {
+    "width": 296,
+    "height": 264
   }
 }

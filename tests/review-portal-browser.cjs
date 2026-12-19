@@ -544,6 +544,17 @@ for(let set=1;set<=2;set++){
 
 
  if(set===1){
+  const next=brezel.locator('#brezel-next-set-actions');
+  const nextTitle=next.getByRole('heading',{name:'Satz 2 starten',exact:true});
+  assert.equal(await nextTitle.evaluate(n=>n===document.activeElement),true,'after evaluation the next set is immediately announced');
+  assert.match(await next.innerText(),/Satz 1 von 2 abgeschlossen/);
+  assert.ok((await next.boundingBox()).y<(await brezel.locator('#brezel-ranking-title').boundingBox()).y,'next set comes before ranking');
+  assert.deepEqual(await next.getByRole('button').allTextContents(),['Höchste Summe gewinnt','Niedrigste Summe gewinnt']);
+  await captureBrezel('h2o-brezel-naechster-satz',next,portrait);
+  const oldSize=page.viewportSize();
+  await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+  assert.ok(await next.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&[...n.querySelectorAll('button')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=44)),'next set choices stay readable at 320px with doubled text');
+  await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(oldSize);
   page.once('dialog',dialog=>dialog.accept());await restart.click();
   const paused=history.locator('.brezel-paused-party');
   const resume=paused.getByRole('button',{name:'Partie fortsetzen',exact:true});
@@ -559,9 +570,10 @@ for(let set=1;set<=2;set++){
   await resume.click();
   await page.waitForFunction(()=>setTransfers.at(-1)?.progress?.setsRemaining===1&&!setTransfers.at(-1)?.progress?.cancelled);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).pausedGames.length),0,'resume consumes the paused state');
-  await brezel.getByRole('heading',{name:'Satz 2: Welche Summe gewinnt?'}).waitFor();
+  await nextTitle.waitFor();
+  assert.equal(await nextTitle.evaluate(n=>n===document.activeElement),true,'resuming between sets returns to the choice');
   assert.equal(await planTable.isVisible(),false,'a new set waits for an explicit rule choice');
-  await brezel.getByRole('button',{name:'Kleinste Summe gewinnt',exact:true}).click();
+  await brezel.getByRole('button',{name:'Niedrigste Summe gewinnt',exact:true}).click();
   assert.equal(await restart.innerText(),'Partie beenden','starting Satz 2 does not offer a misleading new game');
   const counter=brezel.locator('#brezel-round');
   assert.equal(await counter.isVisible(),true);

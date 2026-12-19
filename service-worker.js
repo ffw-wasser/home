@@ -293,6 +293,7 @@ const PUBLIC_FILES=[
   "./assets/help/guide/h2o-brezel-ergebnis.jpg",
   "./assets/help/guide/h2o-brezel-reset.jpg",
   "./assets/help/guide/h2o-brezel-fortsetzen.jpg",
+  "./assets/help/guide/h2o-brezel-naechster-satz.jpg",
   "./assets/help/guide/h2o-brezel-einrichtung.jpg",
   "./assets/help/guide/h2o-brezel-spielplan.jpg",
   "./assets/help/guide/h2o-kontakte.jpg",

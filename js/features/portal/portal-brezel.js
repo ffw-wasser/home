@@ -510,7 +510,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    game.finished=true;
    recordId=recordResult(history,game,recordId,group?.id,gameDay);
    clearFinalSheet(game,lastArchivedSet(history,game,recordId));
-   shareRevision++;shareError=null;save();render();$('brezel-ranking-title').focus();queueShare();
+   shareRevision++;shareError=null;save();render();focusSetResult();queueShare();
   }else if(changed)queueShare();
  }
  function enterDigit(key){
@@ -600,6 +600,10 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    }
   });
   return input;
+ }
+ function focusSetResult(){
+  $('deckel-main')?.scrollTo({top:0,behavior:'instant'});
+  $(nextSetActions.hidden?'brezel-ranking-title':'brezel-next-set-title').focus({preventScroll:true});
  }
  function renderRanking(){
   const list=$('brezel-ranking');list.replaceChildren();
@@ -769,7 +773,9 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   const hasNext=game.setIndex<game.setCount;
   $('brezel-new-game').hidden=!started;
   nextSetActions.hidden=!game.finished||!hasNext;
-  $('brezel-next-set-title').textContent=hasNext?'Satz '+(game.setIndex+1)+': Welche Summe gewinnt?':'';
+  $('brezel-next-set-title').textContent=hasNext?'Satz '+(game.setIndex+1)+' starten':'';
+  $('brezel-next-set-completed').textContent=hasNext?'Satz '+game.setIndex+' von '+game.setCount+' abgeschlossen':'';
+
   for(const button of nextSetChoices)button.disabled=nextSetActions.hidden;
   $('brezel-set-progress').textContent=game.setCount>1?'Satz '+game.setIndex+' von '+game.setCount:'Brezel-Spielzettel';
   $('brezel-new-game').textContent=game.finished&&!hasNext?'Neu einrichten':'Partie beenden';
@@ -899,7 +905,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   game=entry.game;gameDay=entry.day;pausedGames=remaining;liveShare=true;pendingScore=entry.pendingScore;recordId=archived?.id??null;group=entry.group;
   shareRevision=revision;shareReceipt=null;shareError=null;celebrationParty=entry.celebrationParty;celebrated=new Set(entry.celebrated);
   $('brezel-history').open=false;render();$('deckel-main')?.scrollTo({top:0,behavior:'instant'});
-  if(game.finished)$('brezel-ranking-title').focus();
+  if(game.finished)focusSetResult();
   else{
    const draft=pendingScore?.round===game.active?scoreInputs()[pendingScore.playerIndex]:null;
    if(draft)focusScoreInput(draft);else focusScore();
