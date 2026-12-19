@@ -52,18 +52,16 @@ await page.setViewportSize({width:390,height:844});await page.evaluate(()=>docum
 await firstTrigger.click();await firstGroup.getByRole('button',{name:'Dabei',exact:true}).click();await page.waitForFunction(()=>document.getElementById('portal-status').textContent.includes('Rückmeldung gespeichert'));
 await page.evaluate(()=>DeckelMobile.jump('portal-evidence'));assert.equal(await page.locator('#g26-consent-check').isChecked(),false);await page.locator('#g26-consent-check').check();await page.locator('#g26-consent-save').click();await page.getByRole('button',{name:'G26.3 aktualisieren',exact:true}).waitFor();await page.getByRole('button',{name:'FFI aktualisieren',exact:true}).click();await page.locator('#self-evidence-checkedOn').fill(new Date().toISOString().slice(0,10));await page.locator('#self-evidence-responsibility').check();await page.getByRole('button',{name:'Eigenangabe speichern',exact:true}).click();await page.waitForFunction(()=>document.getElementById('portal-evidence-status').textContent.includes('Eigenangabe gespeichert'));
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+const leisureGroup=page.locator('#more-group-leisure');
+assert.equal(await leisureGroup.evaluate(n=>n.open),false,'leisure is collapsed when first opening More');
+await leisureGroup.locator('summary').click();
 const leisure=page.locator('#portal-more-grid [data-portal-tile="more-bundesliga"],#portal-more-grid [data-portal-tile="more-brezel"]');
 async function assertLeisurePair(){
  const boxes=await leisure.evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {x:box.x,top:box.top,width:box.width};}));
  assert.equal(boxes.length,2);
  assert.ok(boxes[0].width>0&&boxes[1].width>0&&boxes[0].x<boxes[1].x);
  assert.equal(boxes[0].top,boxes[1].top,'Bundesliga and Brezelwürfeln share one row');
- const blank=await leisure.first().evaluate(bundesliga=>{
-  const grid=bundesliga.parentElement,items=[...grid.querySelectorAll('[data-portal-tile]')].filter(n=>n.getBoundingClientRect().width>0);
-  const index=items.indexOf(bundesliga),previous=items[index-1],px=previous.getBoundingClientRect(),width=grid.getBoundingClientRect().width;
-  return index%2===1&&px.width<width-1;
- });
- assert.equal(blank,false,'an orphan tile fills its row instead of leaving a gap');
+
 }
 await assertLeisurePair();
 const brezelTitle=page.locator('#portal-more-grid [data-portal-tile="more-brezel"] strong > span');
@@ -93,6 +91,7 @@ assert.ok(titleRows[1]>titleRows[0],'the tile label uses two distinct lines');
 await page.locator('#portal-more-breathing-tile').evaluate(n=>n.hidden=true);
 await assertLeisurePair();
 await page.locator('#portal-more-breathing-tile').evaluate(n=>n.hidden=false);
+if(!await leisureGroup.evaluate(group=>group.open))await leisureGroup.locator('summary').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 const brezel=page.locator('#more-brezel'),nav=page.locator('#deckel-nav');
 const portrait={width:390,height:844},landscape={width:844,height:390};
@@ -289,6 +288,7 @@ assert.equal(await rule.inputValue(),'lowest','even an emitted late event cannot
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
 await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+if(!await leisureGroup.evaluate(group=>group.open))await leisureGroup.locator('summary').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 assert.deepEqual(await summary(),['1.Ben Muster31 Punkte','2.Anna Beispiel43 Punkte']);
 const finishedGame=await page.evaluate(()=>localStorage.getItem('h2o-brezel-game-v2'));
@@ -367,6 +367,7 @@ const twoGames=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brez
 await page.evaluate(({saved,twoGames})=>{const state=JSON.parse(saved);state.history=[...twoGames,{...twoGames[0],id:99,day:'2025-01-01',players:[{name:'Ergebnis von gestern',scores:[1,2]}]},{...twoGames[0],id:100,day:undefined,players:[{name:'Ohne Datum',scores:[1,2]}]}];localStorage.setItem('h2o-brezel-game-v2',JSON.stringify(state));},{saved:finishedGame,twoGames});
 await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+if(!await leisureGroup.evaluate(group=>group.open))await leisureGroup.locator('summary').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 await restart.click();
 assert.equal(await brezel.getByRole('heading',{name:'Spielgruppe'}).isVisible(),true);
@@ -475,6 +476,7 @@ assert.deepEqual(cleaned.game.players.map(p=>p.name),['Finn Muster','Ben Muster'
 assert.ok(cleaned.game.players.every(p=>p.scores.every(n=>n===null)));
 await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
+if(!await leisureGroup.evaluate(group=>group.open))await leisureGroup.locator('summary').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
 await history.locator('summary').first().click();
 await history.getByText('Heute noch keine abgeschlossenen Sätze.').waitFor();
@@ -564,7 +566,8 @@ for(let set=1;set<=2;set++){
   await captureBrezel('h2o-brezel-fortsetzen',history,portrait);
   await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
   await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
-  await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
+  if(!await leisureGroup.evaluate(group=>group.open))await leisureGroup.locator('summary').click();
+await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
   await history.locator('summary').first().click();
   await stubSetTransfers();
   await resume.click();

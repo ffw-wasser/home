@@ -14,7 +14,14 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await page.locator('#portal-layout-open,#portal-layout-dialog').count(),0);
    for(const scale of [100,200]){await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await page.locator('.portal-more-toolbar').evaluate(n=>n.scrollWidth>n.clientWidth+1),false,'toolbar fits '+width+'/'+scale);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
    await page.evaluate(()=>document.documentElement.style.fontSize='');
-   assert.deepEqual(await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel'],'fire brigade topics precede leisure and account');
+   const more=page.locator('#portal-more-grid');
+   const groups=more.locator('.portal-more-group');
+   assert.deepEqual(await more.locator(':scope > [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-evidence','more-year-plan','more-breathing','more-contacts','theater-phone-section']);
+   const groupIds=['knowledge','operations','leisure'];
+   const groupTiles=[['more-training','more-regulations'],['more-hydrants','more-water'],['more-bundesliga','more-brezel']];
+   for(const [i,id] of groupIds.entries())assert.deepEqual(await page.locator('#more-group-'+id+'-tiles [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),groupTiles[i]);
+   assert.deepEqual(await more.locator('#portal-more-links [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['more-help','more-security']);
+   assert.equal(await groups.locator('[data-portal-tile]:visible').count(),0,'categories start collapsed');
    assert.deepEqual(await page.locator('#deckel-nav [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),['portal-section','account']);
    assert.equal(await page.locator('[data-portal-tile="portal-points"]').count(),0);
    for(const retired of ['portal-points','portal-challenge'])assert.equal(await page.evaluate(id=>DeckelMobile.jump(id),retired),false);
@@ -29,7 +36,16 @@ const root=path.resolve(__dirname,'..');
    assert.deepEqual(buttons.map(button=>button.label),['Termine','Deckel','Mehr']);
    assert.ok(buttons.every(button=>button.width>=70&&button.height>=52&&Math.abs(button.width-buttons[0].width)<1),'three evenly sized daily shortcuts');
    const compactLabels=await page.locator('#deckel-nav button:not([hidden])>strong').evaluateAll(ns=>ns.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,line:parseFloat(getComputedStyle(n).lineHeight),scroll:n.scrollWidth,width:n.clientWidth})));assert.ok(compactLabels.every(n=>n.height<=2*n.line+1&&n.scroll<=n.width+1),'default labels remain readable: '+JSON.stringify(compactLabels));
-   const headings=await page.locator('#portal-more-grid [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const i=tile.querySelector('.portal-more-icon,.portal-nav-symbol'),h=tile.querySelector('strong'),d=tile.querySelector('.portal-tile-description'),a=i.getBoundingClientRect(),b=h.getBoundingClientRect(),c=d.getBoundingClientRect();return {id:tile.dataset.portalTile,iconRight:a.right,titleLeft:b.left,iconTop:a.top,iconBottom:a.bottom,titleTop:b.top,titleBottom:b.bottom,contentBottom:Math.max(a.bottom,b.bottom),descriptionTop:c.top,descriptionLeft:c.left,iconLeft:a.left,background:getComputedStyle(i).backgroundColor};}));
+   assert.equal(await page.locator('#theater-phone-open').isVisible(),true,'theater stays directly reachable');
+   assert.equal(await page.locator('[data-portal-tile="more-year-plan"]').isVisible(),true,'year stays directly reachable');
+   assert.equal(await page.locator('[data-portal-tile="portal-evidence"]').isVisible(),true,'status stays directly reachable');
+   for(const summary of await groups.locator('summary:visible').all())await summary.click();
+   for(const scale of [100,200]){
+    await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+    assert.ok(await groups.locator('summary:visible').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)),'category headings fit large text');
+   }
+   await page.evaluate(()=>document.documentElement.style.fontSize='');
+   const headings=await page.locator('#portal-more-grid button.portal-more-tile:not(#portal-more-links button):visible').evaluateAll(tiles=>tiles.map(tile=>{const i=tile.querySelector('.portal-more-icon,.portal-nav-symbol'),h=tile.querySelector('strong'),d=tile.querySelector('.portal-tile-description'),a=i.getBoundingClientRect(),b=h.getBoundingClientRect(),c=d.getBoundingClientRect();return {id:tile.dataset.portalTile,iconRight:a.right,titleLeft:b.left,iconTop:a.top,iconBottom:a.bottom,titleTop:b.top,titleBottom:b.bottom,contentBottom:Math.max(a.bottom,b.bottom),descriptionTop:c.top,descriptionLeft:c.left,iconLeft:a.left,background:getComputedStyle(i).backgroundColor};}));
    for(const h of headings){assert.ok(h.titleLeft>=h.iconRight+6&&Math.abs((h.titleTop+h.titleBottom)/2-(h.iconTop+h.iconBottom)/2)<=1,'icon is centered beside the complete heading: '+JSON.stringify(h));assert.ok(h.descriptionTop>=h.contentBottom+4&&Math.abs(h.descriptionLeft-h.iconLeft)<1,'description starts below the heading at the left edge: '+JSON.stringify(h));assert.equal(h.background,'rgba(0, 0, 0, 0)','no separate icon badge');}
    assert.equal(await page.locator('[data-portal-tile] .portal-icon-art').count(),15,'each tile has a shared illustrated symbol');assert.equal(await page.locator('[data-portal-pinned=more] .portal-icon-art').count(),1);
    // Hold and drag the tile into the rail without opening a separate editor.
@@ -57,7 +73,7 @@ const root=path.resolve(__dirname,'..');
    assert.ok(!dragLayout.more.includes('more-hydrants'));
    await page.evaluate(()=>DeckelMobile.jump('deckel-more'));
    const verify=async(group,size,artSize)=>{
-    const metrics=await page.locator(group+' [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const icon=tile.querySelector('.portal-nav-symbol,.portal-more-icon'),art=icon?.querySelector('svg,img,.portal-icon-art'),r=icon?.getBoundingClientRect(),a=art?.getBoundingClientRect();return {id:tile.dataset.portalTile,w:r?.width,h:r?.height,top:r.top-tile.getBoundingClientRect().top,font:getComputedStyle(icon).fontSize,art:a?{w:a.width,h:a.height}:null,center:Math.abs(r.left+r.width/2-(a?a.left+a.width/2:r.left+r.width/2)),overflow:tile.scrollWidth>tile.clientWidth+1};}));
+    const metrics=await page.locator(group+' [data-portal-tile]:not(#portal-more-links button):visible').evaluateAll(tiles=>tiles.map(tile=>{const icon=tile.querySelector('.portal-nav-symbol,.portal-more-icon'),art=icon?.querySelector('svg,img,.portal-icon-art'),r=icon?.getBoundingClientRect(),a=art?.getBoundingClientRect();return {id:tile.dataset.portalTile,w:r?.width,h:r?.height,top:r.top-tile.getBoundingClientRect().top,font:getComputedStyle(icon).fontSize,art:a?{w:a.width,h:a.height}:null,center:Math.abs(r.left+r.width/2-(a?a.left+a.width/2:r.left+r.width/2)),overflow:tile.scrollWidth>tile.clientWidth+1};}));
     if(metrics.length)for(const m of metrics)assert.ok(Math.abs(m.top-metrics[0].top)<1,'icons share a top alignment: '+JSON.stringify(metrics));
     for(const m of metrics){assert.equal(m.w,size,JSON.stringify(m));assert.equal(m.h,size,JSON.stringify(m));assert.equal(m.overflow,false,JSON.stringify(m));if(m.art){assert.equal(m.art.w,artSize,JSON.stringify(m));assert.equal(m.art.h,artSize,JSON.stringify(m));assert.ok(m.center<1,JSON.stringify(m));}}
    };
@@ -79,12 +95,33 @@ const root=path.resolve(__dirname,'..');
    await page.reload();await page.locator('#h2oStartup').waitFor({state:'hidden'});
    await page.evaluate(()=>{document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);DeckelMobile.jump('deckel-more');});
    assert.deepEqual(await page.locator('#deckel-nav [data-portal-tile]').evaluateAll(ns=>ns.map(n=>n.dataset.portalTile)),savedLayout.main);
-   assert.deepEqual(await page.locator('#portal-more-grid [data-portal-tile]').evaluateAll(ns=>ns.slice(0,2).map(n=>n.dataset.portalTile)),savedLayout.more.slice(0,2));
+   assert.equal(await page.locator('#more-group-leisure-tiles [data-portal-tile]').first().getAttribute('data-portal-tile'),'more-bundesliga');
+   assert.equal(await more.locator(':scope > [data-portal-tile]').first().getAttribute('data-portal-tile'),'portal-evidence');
    assert.equal(await page.locator('#deckel-nav [data-portal-tile="more-hydrants"]').getAttribute('aria-label'),'Hydrantenplan Wasser öffnen');
    await verify('#deckel-nav',26,24);await verify('#portal-more-grid',32,30);
+   if(width===390){
+    const ops=page.locator('#more-group-operations > summary'),leisure=page.locator('#more-group-leisure > summary');
+    const moveByMouse=async(from,to)=>{
+     await to.scrollIntoViewIfNeeded();
+     const src=await from.boundingBox(),dst=await to.boundingBox();
+     await page.mouse.move(src.x+src.width/2,src.y+src.height/2);await page.mouse.down();await page.locator('.portal-tile-dragging').waitFor();
+     await page.mouse.move(dst.x+dst.width/2,dst.y+dst.height/2,{steps:8});await page.mouse.up();
+    };
+    await moveByMouse(hydrants,leisure);
+    assert.equal(await page.locator('#deckel-nav [data-portal-tile="more-hydrants"]').count(),1,'drop outside the assigned category is rejected');
+    await moveByMouse(hydrants,ops);
+    assert.equal(await page.locator('#more-group-operations-tiles [data-portal-tile="more-hydrants"]').count(),1,'drop on assigned category unpins');
+   }
+   await page.evaluate(()=>{H2OPortal.isFitnessTrainer=()=>true;H2OPortal.audiencePending=()=>true;DeckelMobile.sync();});
+   assert.equal(await page.locator('#more-group-knowledge').isVisible(),false);
+   assert.equal(await page.locator('#more-group-operations').isVisible(),false);
+   assert.equal(await page.locator('#theater-phone-open').isVisible(),false);
+   await page.locator('#more-group-leisure summary').click();
+   assert.equal(await page.locator('[data-portal-tile="more-bundesliga"]').isVisible(),true);
+   assert.equal(await page.locator('[data-portal-tile="more-brezel"]').isVisible(),false);
    await page.close();
   }
-  console.log('Portal icon sizing passed at 320/390/768px, with drag-to-reorder and no arrangement button.');
+  console.log('Portal icon sizing passed at 320/390/768px, with category placement, touch drag and no arrangement button.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

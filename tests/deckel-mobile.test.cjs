@@ -152,6 +152,8 @@ function storedLayout(main,more=[]){return new Map([['h2o_portal_layout_v1',JSON
 function layoutFixture(storage=new Map()){
  const dom=nodes(),main=dom['deckel-main'],nav=dom['deckel-nav'],grid=dom['portal-more-grid'];
  nav.id='deckel-nav';grid.id='portal-more-grid';
+ // Legacy-layout unit fixture: grouped menu placement is checked in Chromium.
+ for(const id of ['portal-more-groups','portal-more-links','more-group-knowledge-tiles','more-group-operations-tiles','more-group-leisure-tiles'])delete dom[id];
  const mainIds=['portal-section','portal-evidence','account','more-training'],moreIds=['more-year-plan','more-hydrants','more-regulations','more-water','theater-phone-section','more-security','more-breathing','more-bundesliga','more-contacts','more-help','more-brezel'];
  for(const [ids,parent] of [[mainIds,nav],[moreIds,grid]])for(const id of ids){const tile=new Node('button');tile.dataset.portalTile=id;tile.dataset.portalTitle=id;tile.dataset.deckelTarget=mainIds.includes(id)?id:'';if(moreIds.includes(id)&&id!=='theater-phone-section')tile.dataset.moreTarget=id;parent.append(tile);}
  const pinned=new Node('button');pinned.dataset.portalPinned='more';pinned.dataset.deckelTarget='deckel-more';nav.append(pinned);main.append(grid);

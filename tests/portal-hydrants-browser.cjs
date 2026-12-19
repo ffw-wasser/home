@@ -23,7 +23,7 @@ const root=path.resolve(__dirname,'..');
     return route.abort();
    });
    await page.goto('https://ffw-wasser.github.io/home/deckel.html');await page.locator('#h2oStartup').waitFor({state:'hidden'});await page.waitForFunction(()=>!document.querySelector('#portal-section').hidden);
-   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await page.locator('[data-more-target="more-hydrants"]').click();
+   await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await page.locator('#more-group-operations > summary').click();await page.locator('[data-more-target="more-hydrants"]').click();
    await page.waitForFunction(()=>!document.querySelector('#hydrants-open').hidden);
    assert.match(await page.locator('#hydrants-open').getAttribute('href'),/^blob:/);
    await page.waitForFunction(()=>document.querySelector('#hydrants-map canvas'));

@@ -30,6 +30,7 @@ material.library['radio-examples']='<section id="radio-examples"><h2>Funkbeispie
  await page.getByText('Die Ausbildungsunterlagen sind gerade nicht erreichbar. Bitte öffne „Ausbildung“ erneut.').waitFor();
  assert.equal(await page.evaluate(()=>trainingAttempts),2);
  await page.locator('#deckel-nav').getByRole('button',{name:'Mehr'}).click();
+ if(!await page.locator('#more-group-knowledge').evaluate(group=>group.open))await page.locator('#more-group-knowledge > summary').click();
  await page.locator('#portal-more-grid').getByRole('button',{name:/Ausbildung/}).click();
  await page.locator('.radio-original').waitFor({state:'attached'});
  assert.equal(await page.evaluate(()=>trainingAttempts),4);
