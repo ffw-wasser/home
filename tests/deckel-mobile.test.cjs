@@ -167,10 +167,39 @@ test('Gespeicherte persönliche Kachelanordnung bleibt erhalten; Editor ist entf
  assert.equal(JSON.parse(storage.get('h2o_portal_layout_v1')).main[0],'account');
  assert.equal(dom['portal-layout-open'],undefined);
  assert.equal(dom['portal-layout-dialog'],undefined);
- assert.equal(dom['deckel-nav'].contextmenu,undefined);
- assert.equal(dom['deckel-main'].contextmenu,undefined);
+ let prevented=false;dom['deckel-main'].dispatch('contextmenu',{target:dom['portal-more-grid'].querySelector('[data-portal-tile]'),preventDefault(){prevented=true;}});
+ assert.equal(prevented,true,'a context menu cannot bring back the editor');
 });
 
+
+test('Langes Drücken verschiebt Kacheln ohne Scrollen und Wischnavigation',()=>{
+ const f=layoutFixture(),water=f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='more-water'),account=f.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='account');
+ const start={target:water,button:0,pointerId:1,pointerType:'touch',clientX:20,clientY:20,timeStamp:0,isPrimary:true};f.setUnder(water);f.dom['deckel-main'].dispatch('pointerdown',start);
+ assert.equal([...f.timers.values()].filter(timer=>timer.delay===520).length,1,'der verschachtelte Mehr-Bereich registriert den Druck nur einmal');
+ const hold=[...f.timers.values()].find(timer=>timer.delay===520);assert.ok(hold,'langer Druck wird erkannt');hold.fn();
+ let prevented=false;f.dom['deckel-main'].dispatch('touchmove',{preventDefault(){prevented=true;}});assert.equal(prevented,true,'Touch-Scroll wird während eines aktiven Ziehens verhindert');
+ f.setUnder(account);f.dom['deckel-main'].dispatch('pointermove',{...start,target:account,clientX:80,clientY:20,timeStamp:600});
+ f.dom['deckel-main'].dispatch('pointerup',{...start,target:account,clientX:80,clientY:20,timeStamp:610});
+ assert.equal(f.dom['portal-menu-title'].textContent,'Termine','langer Druck löst keine Wischnavigation aus');
+ const navIds=f.dom['deckel-nav'].querySelectorAll('[data-portal-tile]').map(tile=>tile.dataset.portalTile);
+ assert.deepEqual(navIds,['portal-section','account','more-water']);
+ assert.ok(JSON.parse(f.storage.get('h2o_portal_layout_v1')).main.includes('more-water'));
+});
+test('Einfügemarkierungen verschwinden nach Ablegen, Abbruch und Ablegen außerhalb',()=>{
+ for(const finish of ['drop','cancel','outside']){
+  const f=layoutFixture(),main=f.dom['deckel-main'],nav=f.dom['deckel-nav'];
+  const water=f.dom['portal-more-grid'].querySelectorAll('[data-portal-tile]').find(tile=>tile.dataset.portalTile==='more-water'),account=nav.querySelectorAll('[data-portal-tile]')[1];
+  const start={target:water,button:0,pointerId:1,pointerType:'touch',clientX:20,clientY:20,timeStamp:0,isPrimary:true};
+  f.setUnder(water);main.dispatch('pointerdown',start);[...f.timers.values()].find(timer=>timer.delay===520).fn();
+  f.setUnder(account);const end={...start,clientX:80,timeStamp:600};main.dispatch('pointermove',end);
+  assert.equal(account.classList['portal-drop-after'],true);
+  if(finish==='outside')f.setUnder(null);
+  main.dispatch(finish==='cancel'?'pointercancel':'pointerup',end);
+  if(finish!=='drop')assert.equal(f.storage.has('h2o_portal_layout_v1'),false);
+  for(const surface of [main,nav])assert.equal(surface.querySelectorAll('.portal-drop-before,.portal-drop-after').length,0);
+  assert.ok(!water.classList['portal-tile-dragging']);
+ }
+});
 
 test('Cash öffnet ein eigenes Fenster; Schließen sendet keine Zahlung',async()=>{const f=await fixture();f.dom['phone-cash-open'].onclick();assert.equal(f.dom['phone-cash-dialog'].open,true);assert.equal(f.dom['phone-amount'].focused,true);f.dom['phone-amount'].value='10,00';f.dom['phone-cash-close'].onclick();assert.equal(f.dom['phone-cash-dialog'].open,false);assert.equal(f.requests.length,0);assert.equal(f.dom['phone-amount'].value,'10,00');});
 test('Cash erklärt vorgemerkte Getränke und schließt erst nach bestätigter Einzahlung',async()=>{const f=await fixture();f.dom['phone-beer'].onclick();f.dom['phone-cash-open'].onclick();assert.match(f.dom['phone-cash-state'].textContent,/Getränke speichern/);assert.equal(f.dom['phone-cash-submit'].disabled,true);f.dom['phone-cash-close'].onclick();f.dom['phone-minus-beer'].onclick();f.dom['phone-cash-open'].onclick();f.dom['phone-amount'].value='10,00';f.dom['phone-cash-confirm'].checked=true;await f.dom['phone-cash-form'].onsubmit({preventDefault(){}});assert.equal(f.dom['phone-cash-dialog'].open,false);assert.equal(f.requests.filter(r=>r.url.endsWith('/commands/submit')).length,1);});

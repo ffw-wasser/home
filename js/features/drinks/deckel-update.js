@@ -41,7 +41,7 @@
   const main=$('deckel-main'),hint=$('deckel-pull-refresh');if(!main||!hint)return;
   let pull=null,suppressClickUntil=0;
   const atTop=()=>main.scrollTop<=1&&(g.scrollY||0)<=1;
-  const blocked=()=>document.hidden||refreshing||g.DeckelReload?.isLoading?.()||g.DeckelMobile?.isResources?.()||!document.body.classList.contains('h2o-portal')||document.querySelector('dialog[open]')||Math.abs((g.visualViewport?.scale||1)-1)>.05;
+  const blocked=()=>document.hidden||refreshing||g.DeckelReload?.isLoading?.()||g.DeckelMobile?.isResources?.()||!document.body.classList.contains('h2o-portal')||document.body.classList.contains('portal-drag-active')||document.querySelector('dialog[open]')||Math.abs((g.visualViewport?.scale||1)-1)>.05;
   function cancel(){pull=null;if(!refreshing)hint.hidden=true;}
   main.addEventListener('touchstart',event=>{
    cancel();if(event.touches.length!==1||!atTop()||blocked())return;

@@ -296,6 +296,14 @@ body.h2o-portal .gf-breathing-person{background:var(--surface);box-shadow:var(--
 .portal-more-toolbar{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 12px;margin-bottom:14px}
 .portal-more-toolbar .version-note{margin:0;font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
 .portal-more-empty{padding:16px;border:1px dashed var(--line);border-radius:14px;background:var(--card);color:var(--muted);line-height:1.5}
+[data-portal-tile]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.portal-tile-dragging{opacity:.52;z-index:5;outline:3px solid #ed812e!important;transform:none!important;touch-action:none!important}
+.portal-drop-before,.portal-drop-after{position:relative}
+.portal-drag-active .deckel-nav .portal-drop-before::before,.portal-drag-active .deckel-nav .portal-drop-after::after{content:"";position:absolute;z-index:6;top:5px;bottom:5px;width:4px;border-radius:4px;background:#ed812e;pointer-events:none}
+.portal-drag-active .deckel-nav .portal-drop-before::before{left:-2px}.portal-drag-active .deckel-nav .portal-drop-after::after{right:-2px}
+.portal-drag-active .portal-more-grid .portal-drop-before::before,.portal-drag-active .portal-more-grid .portal-drop-after::after{content:"";position:absolute;z-index:6;left:8px;right:8px;height:4px;border-radius:4px;background:#ed812e;pointer-events:none}
+.portal-drag-active .portal-more-grid .portal-drop-before::before{top:-2px}.portal-drag-active .portal-more-grid .portal-drop-after::after{bottom:-2px}
+body.portal-drag-active{overscroll-behavior:none}
 .deckel-nav .portal-tile-description{display:none!important}
 
 

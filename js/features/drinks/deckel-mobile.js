@@ -53,7 +53,7 @@
  function init(){if(g.H2OFeatures?.rewards===false)document.querySelectorAll('[data-portal-tile="portal-points"]').forEach(n=>n.remove());const nav=$('deckel-nav');if(!nav)return;const main=$('deckel-main'),grid=$('portal-more-grid'),tileHeadings=new Map();
   if(g.history&&'scrollRestoration' in g.history)g.history.scrollRestoration='manual';
   function getTiles(){return [...(main?.querySelectorAll('[data-portal-tile]')||[]),...(nav.querySelectorAll('[data-portal-tile]')||[]),...(grid?.querySelectorAll('[data-portal-tile]')||[])].filter((item,index,list)=>list.indexOf(item)===index);}
-  // Retain saved orders and their legacy migrations; the menu no longer edits them.
+  // Keep the order local to this device, including orders saved by older releases.
   function saveLayout(){try{const storage=typeof safeStorage!=='undefined'?safeStorage:g.localStorage;storage?.setItem(layoutKey,JSON.stringify(layout));}catch{}}
   function loadLayout(){try{
    const storage=typeof safeStorage!=='undefined'?safeStorage:g.localStorage,stored=JSON.parse(storage?.getItem(layoutKey)||'null');
@@ -80,13 +80,77 @@
   nav.addEventListener('click',event=>{const button=event.target?.closest?.('[data-deckel-target]');if(button&&nav.contains(button))jump(button.dataset.deckelTarget);});
   main?.addEventListener('click',event=>{const button=event.target?.closest?.('[data-more-target]');if(button&&main.contains(button))jump(button.dataset.moreTarget);});
   $('portal-offline-open')?.addEventListener('click',()=>show(true,{resources:true}));$('portal-resource-close')?.addEventListener('click',()=>show(false));
+  let dragState=null,longPress=null,blockDragClick=false;
+  function clearDropPreview(){for(const surface of [main,nav])surface?.querySelectorAll('.portal-drop-before,.portal-drop-after').forEach(item=>item.classList.remove('portal-drop-before','portal-drop-after'));}
+  function dropPreview(event){
+   if(!dragState)return;
+   clearDropPreview();
+   const under=document.elementFromPoint?.(event.clientX,event.clientY),container=under?.closest?.('#deckel-nav, #portal-more-grid');
+   const over=under?.closest?.('[data-portal-tile]');
+   if(!container||container===nav&&under?.closest?.('[data-portal-pinned]')||over===dragState.tile){dragState.targetGroup='';dragState.beforeId='';return;}
+   const box=over?.getBoundingClientRect(),toRail=container===nav;
+   dragState.targetGroup=toRail?'main':'more';
+   dragState.beforeId=over?.dataset.portalTile||'';
+   dragState.after=Boolean(box&&(toRail?event.clientX-box.left>box.width/2:event.clientY-box.top>box.height/2));
+   over?.classList?.add(dragState.after?'portal-drop-after':'portal-drop-before');
+  }
+  function finishDrag(cancel=false){
+   clearDropPreview();
+   if(!dragState)return;
+   const state=dragState,id=state.tile.dataset.portalTile;
+   dragState=null;document.body?.classList?.remove('portal-drag-active');state.tile.classList?.remove('portal-tile-dragging');
+   if(cancel||!state.targetGroup||!visible||resources||guestBlocked(id))return;
+   const inRail=layout.main.includes(id),from=inRail?layout.main:layout.more,to=layout[state.targetGroup],oldIndex=from.indexOf(id);
+   if(oldIndex<0)return;
+   if(to===layout.main&&!inRail&&to.length>=maxMainTiles)layout.more.unshift(to.pop());
+   from.splice(from.indexOf(id),1);
+   const targetIndex=to.indexOf(state.beforeId);
+   to.splice(targetIndex<0?to.length:targetIndex+Number(state.after),0,id);
+   applyLayout();saveLayout();
+  }
+  function cancelPress(){if(longPress)clearTimeout(longPress.timer);longPress=null;}
+  const pressStart=event=>{
+   if(event.isPrimary===false||event.button>0||dragState)return;
+   cancelPress();blockDragClick=false;
+   const tile=event.target?.closest?.('[data-portal-tile]');
+   if(!tile||!visible||resources||guestBlocked(tile.dataset.portalTile))return;
+   longPress={id:event.pointerId,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
+    longPress=null;
+    if(!visible||resources||tile.hidden||guestBlocked(tile.dataset.portalTile))return;
+    gesture=null;dragState={tile,id:event.pointerId,targetGroup:'',beforeId:'',after:false};blockDragClick=true;
+    document.body?.classList?.add('portal-drag-active');tile.classList?.add('portal-tile-dragging');
+    try{tile.setPointerCapture?.(event.pointerId);}catch{}
+    dropPreview(event);
+   },520)};
+  };
+  const pressMove=event=>{
+   if(dragState&&dragState.id===event.pointerId){dropPreview(event);return;}
+   if(longPress&&longPress.id===event.pointerId&&Math.hypot(event.clientX-longPress.x,event.clientY-longPress.y)>10)cancelPress();
+  };
+  const pressEnd=event=>{
+   if(longPress&&longPress.id===event.pointerId)cancelPress();
+   if(dragState&&dragState.id===event.pointerId){dropPreview(event);finishDrag();}
+  };
+  for(const surface of [main,nav].filter(Boolean)){
+   surface.addEventListener('pointerdown',pressStart);
+   surface.addEventListener('pointermove',pressMove);
+   surface.addEventListener('pointerup',pressEnd);
+   surface.addEventListener('pointercancel',event=>{
+    if(longPress&&longPress.id===event.pointerId)cancelPress();
+    if(dragState&&dragState.id===event.pointerId)finishDrag(true);
+   });
+   surface.addEventListener('lostpointercapture',event=>{if(dragState&&dragState.id===event.pointerId)finishDrag(true);});
+   surface.addEventListener('contextmenu',event=>{if(event.target?.closest?.('[data-portal-tile]'))event.preventDefault();});
+   surface.addEventListener('click',event=>{if(blockDragClick&&event.detail!==0){blockDragClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+   surface.addEventListener('touchmove',event=>{if(dragState)event.preventDefault();},{passive:false});
+  }
   $('challenge-open')?.addEventListener('click',()=>jump('portal-challenge'));
   $('challenge-back')?.addEventListener('click',()=>jump('portal-points'));
   function swipeOrder(){return [...layout.main.filter(id=>pages[id]&&!guestBlocked(id)&&id!=='theater-phone-section'),'deckel-more'];}
   let suppressClickUntil=0;
   main?.addEventListener('pointerdown',event=>{
    gesture=null;suppressClickUntil=0;
-   if(!visible||!swipeOrder().includes(current)||event.pointerType!=='touch'||!event.isPrimary||event.clientX<32||event.clientX>g.innerWidth-32)return;
+   if(!visible||dragState||!swipeOrder().includes(current)||event.pointerType!=='touch'||!event.isPrimary||event.clientX<32||event.clientX>g.innerWidth-32)return;
    if(event.target?.closest?.('input,select,textarea,[role="slider"],[contenteditable]:not([contenteditable="false"]),[data-no-swipe]')||document.activeElement?.matches?.('input,select,textarea')||g.getSelection?.()?.isCollapsed===false)return;
    for(let el=event.target;el&&el!==main;el=el.parentElement)if(el.scrollWidth>el.clientWidth+2&&/auto|scroll/.test(g.getComputedStyle?.(el).overflowX||''))return;
    gesture={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp,page:current,direction:0};
