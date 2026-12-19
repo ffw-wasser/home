@@ -180,7 +180,7 @@ if(process.argv.includes('--only=geraetehaus-google-verbindung')){require('node:
   await page.unroute(evidenceRoute);
  }
  await page.evaluate(()=>DeckelMobile.jump('account'));await page.locator('#balance').filter({hasText:'4,50'}).waitFor();await shot('h2o-deckel');
- await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await page.locator('[data-portal-tile="more-help"]').scrollIntoViewIfNeeded();await shot('h2o-mehr');await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
+ await page.evaluate(()=>DeckelMobile.jump('deckel-more'));await shot('h2o-mehr');await page.evaluate(()=>document.getElementById('deckel-main').scrollTo({top:0,behavior:'instant'}));
  if(!only||only.split(',').includes('h2o-kontakte')){await page.evaluate(()=>{window.helpPriorApi=H2OPortal.api;H2OPortal.api=async (...args)=>args[0]==='contacts'?{contacts:{schemaVersion:1,sourceDate:'2026-10-28',groups:[{id:'c-dienst',title:'C-Dienst',contacts:[{name:'C-Dienst',role:'24/7 erreichbar',mobile:'+49 30 00000000'}]},{title:'Beispielgruppe',contacts:[{name:'Anna Beispiel',role:'Ansprechpartnerin',phone:'030 00000001'}]}]}}:helpPriorApi(...args);DeckelMobile.jump('more-contacts');});await page.locator('#contacts-duty').waitFor({state:'visible'});await shot('h2o-kontakte');await page.evaluate(()=>{H2OPortal.api=helpPriorApi;DeckelMobile.jump('deckel-more');});}
 
  if(!only||only.split(',').includes('h2o-atemschutz')){
