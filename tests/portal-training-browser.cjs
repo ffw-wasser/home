@@ -7,6 +7,8 @@ material.library['more-training']='<section id="more-training"><button type="but
  +[['training-radio','Funk'],['training-breathing','Atemschutz'],['training-competition','Wettkampf']].map(([id,label])=>`<button type="button" class="portal-more-tile training-card" data-more-target="${id}"><strong>${label}</strong></button>`).join('')
  +'</div></section>';
 material.library['training-radio']=material.library['training-radio'].replace('<h2>','<button type="button" class="secondary portal-more-back" data-more-target="more-training">← Zurück zu Ausbildung</button><h2>');
+material.library['training-radio']=material.library['training-radio'].replace('</section>','<div class="portal-more-grid"><button type="button" class="portal-more-tile training-card" data-more-target="radio-examples"><span class="portal-more-icon" aria-hidden="true">☎</span><strong>Funkbeispiele</strong><span class="portal-tile-description">Kurz und verständlich</span></button></div></section>');
+
 material.library['radio-examples']='<section id="radio-examples"><h2>Funkbeispiele</h2><p>Florian EM 5/100</p><p>Von Florian Emmendingen 5/100, kommen.</p><p>Florian EM 5/42 und Florian EM 5/47</p></section>';
 (async()=>{const browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[],instagramRequests=[];page.on('pageerror',e=>errors.push(e.message));
@@ -40,6 +42,16 @@ material.library['radio-examples']='<section id="radio-examples"><h2>Funkbeispie
   await page.setViewportSize({width:390,height:844});
  }
  await trainingPage.getByRole('button',{name:'Funk',exact:true}).click();
+ const exampleLabel=page.locator('#training-radio [data-more-target="radio-examples"] strong');
+ await exampleLabel.waitFor();
+ for(const width of [320,360,390,768])for(const scale of [100,200]){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  assert.ok(await exampleLabel.evaluate(n=>{const range=document.createRange();range.selectNodeContents(n);return range.getClientRects().length===1&&n.scrollWidth<=n.clientWidth+1;}),'Funkbeispiele fits as a whole word '+width+'/'+scale);
+ }
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
+ await page.setViewportSize({width:390,height:844});
+
  await page.getByRole('button',{name:/Zurück zu Ausbildung/}).click();
  await trainingPage.getByRole('button',{name:'Funk',exact:true}).waitFor();
  await page.evaluate(()=>{
