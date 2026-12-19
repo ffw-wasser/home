@@ -26,8 +26,8 @@ const root=path.resolve(__dirname,'..');
     const {width,height}=button.getBoundingClientRect();
     return {label:button.querySelector('strong').textContent,width,height};
    }));
-   assert.deepEqual(buttons.map(button=>button.label),['Termine','Deckel','Check-in','Mehr']);
-   assert.ok(buttons.every(button=>button.width>=70&&button.height>=52&&Math.abs(button.width-buttons[0].width)<1),'four evenly sized daily shortcuts');
+   assert.deepEqual(buttons.map(button=>button.label),['Termine','Deckel','Mehr']);
+   assert.ok(buttons.every(button=>button.width>=70&&button.height>=52&&Math.abs(button.width-buttons[0].width)<1),'three evenly sized daily shortcuts');
    const compactLabels=await page.locator('#deckel-nav button:not([hidden])>strong').evaluateAll(ns=>ns.map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,line:parseFloat(getComputedStyle(n).lineHeight),scroll:n.scrollWidth,width:n.clientWidth})));assert.ok(compactLabels.every(n=>n.height<=2*n.line+1&&n.scroll<=n.width+1),'default labels remain readable: '+JSON.stringify(compactLabels));
    const headings=await page.locator('#portal-more-grid [data-portal-tile]:not([hidden])').evaluateAll(tiles=>tiles.map(tile=>{const i=tile.querySelector('.portal-more-icon,.portal-nav-symbol'),h=tile.querySelector('strong'),d=tile.querySelector('.portal-tile-description'),a=i.getBoundingClientRect(),b=h.getBoundingClientRect(),c=d.getBoundingClientRect();return {id:tile.dataset.portalTile,iconRight:a.right,titleLeft:b.left,iconTop:a.top,iconBottom:a.bottom,titleTop:b.top,titleBottom:b.bottom,contentBottom:Math.max(a.bottom,b.bottom),descriptionTop:c.top,descriptionLeft:c.left,iconLeft:a.left,background:getComputedStyle(i).backgroundColor};}));
    for(const h of headings){assert.ok(h.titleLeft>=h.iconRight+6&&Math.abs((h.titleTop+h.titleBottom)/2-(h.iconTop+h.iconBottom)/2)<=1,'icon is centered beside the complete heading: '+JSON.stringify(h));assert.ok(h.descriptionTop>=h.contentBottom+4&&Math.abs(h.descriptionLeft-h.iconLeft)<1,'description starts below the heading at the left edge: '+JSON.stringify(h));assert.equal(h.background,'rgba(0, 0, 0, 0)','no separate icon badge');}
