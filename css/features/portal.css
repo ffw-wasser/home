@@ -2040,3 +2040,48 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 .portal-start-reply-dialog .portal-start-reply-fallback,.portal-start-reply-dialog .portal-start-reply-retry{background:transparent;color:#335770;font-size:1rem;margin-top:8px;text-align:center}
 .portal-start-reply-feedback{margin:12px 0 0;color:#79510b;font-size:.94rem;overflow-wrap:anywhere}
 .portal-start-reply-dialog [hidden]{display:none}
+
+
+/* Shared More navigation tiles: preserve whole words and system text scaling. */
+:is(#portal-more-grid, .portal-training-page .portal-more-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(10rem, calc(50% - 6px))), 1fr));
+}
+:is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile {
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: .45rem .3rem;
+  padding-inline: .5rem;
+}
+:is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile > :is(.portal-nav-symbol, .portal-more-icon) {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+:is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile > :is(.portal-nav-symbol, .portal-more-icon) > :is(svg,img,.portal-icon-art) {
+  width: 100%;
+  height: 100%;
+}
+:is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile > strong {
+  font-size: .9375rem;
+  line-height: 1.25;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  text-wrap: balance;
+}
+:is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile > .portal-tile-description {
+  font-size: .9375rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+#portal-more-grid [data-portal-tile="more-year-plan"] > strong { overflow-wrap: normal; }
+#portal-more-grid [data-portal-tile="more-brezel"] > strong > span { display: inline; }
+@container (max-width: 9.5rem) {
+  :is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile > strong {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  :is(#portal-more-grid, .portal-training-page .portal-more-grid) .portal-more-tile > .portal-tile-description {
+    grid-row: 3;
+  }
+}
+#portal-page-more-training .portal-more-grid { grid-template-columns: minmax(0, 1fr); }
