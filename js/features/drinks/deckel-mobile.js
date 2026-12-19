@@ -1,6 +1,12 @@
 /* Separate portal screens. Personal credentials remain in the URL fragment. */
 (function(g){
  'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},pendingStartFocus=false,hasStartedToday=false;
+ const moreGroups={
+  'more-training':'more-group-knowledge-tiles','more-regulations':'more-group-knowledge-tiles',
+  'more-hydrants':'more-group-operations-tiles','more-water':'more-group-operations-tiles',
+  'more-bundesliga':'more-group-leisure-tiles','more-brezel':'more-group-leisure-tiles',
+  'more-security':'portal-more-links','more-help':'portal-more-links'
+ };
  const guestPages=new Set(['portal-section','deckel-more','more-security','more-help','more-bundesliga']);
  const audiencePending=()=>g.H2OPortal?.audiencePending?.()===true;
  const brezelAllowed=()=>g.H2OPortal?.hasAccess?.()===true&&!audiencePending()&&g.H2OPortal?.isFitnessTrainer?.()!==true;
@@ -22,6 +28,7 @@
  }
  function sync(){gesture=null;const showBrezel=!resources&&brezelAllowed();for(const element of document.querySelectorAll?.('[data-brezel-members]')||[])element.hidden=!showBrezel;const pending=audiencePending();for(const tile of document.querySelectorAll?.('[data-portal-tile]')||[]){if(guestPages.has(tile.dataset.portalTile))continue;if(pending)tile.setAttribute('data-audience-pending','');else tile.removeAttribute('data-audience-pending');}const trainingAllowed=g.H2OPortal?.hasAccess?.()===true&&!pending&&g.H2OPortal?.isFitnessTrainer?.()!==true;for(const tile of document.querySelectorAll?.('[data-portal-tile="more-training"],[data-deckel-target="more-training"]')||[])tile.hidden=!trainingAllowed;if((trainingPages.has(current)&&!trainingAllowed)||guestBlocked(current))current='portal-section';if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(current))current='portal-section';if(resources&&!publicPages.has(current))current='more-help';document.body?.classList?.toggle('portal-resources-only',resources);if($('portal-resource-panel'))$('portal-resource-panel').hidden=!resources;if($('portal-offline-entry'))$('portal-offline-entry').hidden=visible;for(const [id,page] of Object.entries(pages)){const wrapper=$('portal-page-'+page);if(wrapper){wrapper.hidden=!visible||id!==current;for(const back of wrapper.querySelectorAll?.('.portal-more-back')||[])back.hidden=resources||(id!=='more-brezel'&&layout.main.includes(id));}}document.body?.classList?.toggle('theater-mode',visible&&current==='theater-phone-section');if($('deckel-nav'))$('deckel-nav').hidden=!visible||resources||current==='theater-phone-section'||current==='portal-challenge'||current==='more-brezel';paint();}
  function jump(id,remember=true){if(id==='phone-menu')id='account';if(guestBlocked(id))return false;if(trainingPages.has(id)&&(!g.H2OPortal?.hasAccess?.()||g.H2OPortal?.isFitnessTrainer?.()))return false;if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(id))return false;if(resources&&!publicPages.has(id))return false;if(!visible||!pages[id])return;const target=$(id);if(!target)return;const previousPage=current,changed=id!==current;if(changed&&current==='theater-phone-section'&&g.TheaterPhone?.beforeLeave?.()===false)return false;current=id;pendingStartFocus=false;
+  if(id==='deckel-more'){const group=$(moreGroups[previousPage])?.parentElement;if(group?.tagName==='DETAILS')group.open=true;}
   if(id==='account'){const recent=$('deckel-recent-details');if(recent)recent.open=false;}
   if(changed&&remember&&g.history?.pushState)g.history.pushState({...g.history.state,portalPage:id},'');sync();if(target.tagName==='DETAILS')target.open=true;
   const wrapper=$('portal-page-'+pages[id]);if(wrapper){const scroller=$('deckel-main');if(scroller?.scrollTo)scroller.scrollTo({top:0,left:0,behavior:'instant'});else g.scrollTo?.({top:0,left:0,behavior:'instant'});wrapper.focus?.({preventScroll:true});}else if(!target.hidden){target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});target.focus?.({preventScroll:true});}
@@ -53,7 +60,7 @@
  function init(){if(g.H2OFeatures?.rewards===false)document.querySelectorAll('[data-portal-tile="portal-points"]').forEach(n=>n.remove());const nav=$('deckel-nav');if(!nav)return;const main=$('deckel-main'),grid=$('portal-more-grid'),tileHeadings=new Map();
   if(g.history&&'scrollRestoration' in g.history)g.history.scrollRestoration='manual';
   function getTiles(){return [...(main?.querySelectorAll('[data-portal-tile]')||[]),...(nav.querySelectorAll('[data-portal-tile]')||[]),...(grid?.querySelectorAll('[data-portal-tile]')||[])].filter((item,index,list)=>list.indexOf(item)===index);}
-  // Retain saved orders and their legacy migrations; the menu no longer edits them.
+  // Keep the order local to this device, including orders saved by older releases.
   function saveLayout(){try{const storage=typeof safeStorage!=='undefined'?safeStorage:g.localStorage;storage?.setItem(layoutKey,JSON.stringify(layout));}catch{}}
   function loadLayout(){try{
    const storage=typeof safeStorage!=='undefined'?safeStorage:g.localStorage,stored=JSON.parse(storage?.getItem(layoutKey)||'null');
@@ -75,18 +82,92 @@
   }catch{}}
   // Keep complete titles in More and short visible labels and complete accessible names in the bottom rail.
   function updateTileLabel(tile,id,compact){const label=tile.querySelector?.('strong');if(!label)return;if(!tileHeadings.has(tile))tileHeadings.set(tile,{node:label.cloneNode(true),aria:tile.getAttribute('aria-label'),title:tile.getAttribute('title')});const original=tileHeadings.get(tile);if(compact)label.textContent=navTitles[id]||tile.dataset.portalTitle;else label.replaceChildren(...[...original.node.childNodes].map(node=>node.cloneNode(true)));if(compact){const name=original.aria||tile.dataset.portalTitle||titles[id];tile.setAttribute('aria-label',name);tile.title=name;}else{if(original.aria===null)tile.removeAttribute('aria-label');else tile.setAttribute('aria-label',original.aria);if(original.title===null)tile.removeAttribute('title');else tile.setAttribute('title',original.title);}const badge=tile.querySelector?.('.portal-response-count');if(id==='portal-section'&&badge&&!badge.hidden)tile.setAttribute('aria-label','Termine · '+badge.textContent+' Rückmeldung'+(badge.textContent==='1'?'':'en')+' offen oder unsicher');}
-  function applyLayout(){if(layout.main.length>maxMainTiles){layout.more.unshift(...layout.main.splice(maxMainTiles));saveLayout();}for(const [group,parent] of [['main',nav],['more',grid]])for(const id of layout[group]){const tile=getTiles().find(item=>item.dataset.portalTile===id);if(!tile)continue;updateTileLabel(tile,id,group==='main');if(group==='main'){tile.dataset.portalCompact='true';tile.dataset.deckelTarget=id;delete tile.dataset.moreTarget;tile.classList?.remove('portal-more-tile');parent.append(tile);}else{delete tile.dataset.deckelTarget;tile.dataset.portalCompact=defaultLayout.main.includes(id)?'true':'false';if(id!=='theater-phone-section')tile.dataset.moreTarget=id;tile.classList?.add('portal-more-tile');parent.append(tile);}}for(const pinned of nav.querySelectorAll('[data-portal-pinned]'))nav.append(pinned);const empty=$('portal-more-empty');if(empty)empty.hidden=layout.more.length>0;sync();}
+  function applyLayout(){if(layout.main.length>maxMainTiles){layout.more.unshift(...layout.main.splice(maxMainTiles));saveLayout();}for(const [group,parent] of [['main',nav],['more',grid]])for(const id of layout[group]){const tile=getTiles().find(item=>item.dataset.portalTile===id);if(!tile)continue;updateTileLabel(tile,id,group==='main');if(group==='main'){tile.dataset.portalCompact='true';tile.dataset.deckelTarget=id;delete tile.dataset.moreTarget;tile.classList?.remove('portal-more-tile');parent.append(tile);}else{delete tile.dataset.deckelTarget;tile.dataset.portalCompact=defaultLayout.main.includes(id)?'true':'false';if(id!=='theater-phone-section')tile.dataset.moreTarget=id;tile.classList?.add('portal-more-tile');($(moreGroups[id])||parent).append(tile);}}for(const id of ['portal-more-groups','portal-more-links']){const group=$(id);if(group)grid?.append(group);}for(const pinned of nav.querySelectorAll('[data-portal-pinned]'))nav.append(pinned);const empty=$('portal-more-empty');if(empty)empty.hidden=layout.more.length>0;sync();}
   loadLayout();applyLayout();
   nav.addEventListener('click',event=>{const button=event.target?.closest?.('[data-deckel-target]');if(button&&nav.contains(button))jump(button.dataset.deckelTarget);});
   main?.addEventListener('click',event=>{const button=event.target?.closest?.('[data-more-target]');if(button&&main.contains(button))jump(button.dataset.moreTarget);});
   $('portal-offline-open')?.addEventListener('click',()=>show(true,{resources:true}));$('portal-resource-close')?.addEventListener('click',()=>show(false));
+  let dragState=null,longPress=null,blockDragClick=false;
+  function clearDropPreview(){for(const surface of [main,nav])surface?.querySelectorAll('.portal-drop-before,.portal-drop-after,.portal-drop-group').forEach(item=>item.classList.remove('portal-drop-before','portal-drop-after','portal-drop-group'));}
+  function dropPreview(event){
+   if(!dragState)return;
+   clearDropPreview();
+   const under=document.elementFromPoint?.(event.clientX,event.clientY),container=under?.closest?.('#deckel-nav, #portal-more-grid');
+   const over=under?.closest?.('[data-portal-tile]');
+   if(!container||container===nav&&under?.closest?.('[data-portal-pinned]')||over===dragState.tile){dragState.targetGroup='';dragState.beforeId='';return;}
+   const toRail=container===nav,id=dragState.tile.dataset.portalTile;
+   const category=under?.closest?.('.portal-more-group,.portal-more-links');
+   const slot=$(moreGroups[id]);
+   // Under More, a tile keeps its subject. Pinning to or from the rail stays possible.
+   if(!toRail&&(over&&moreGroups[over.dataset.portalTile]!==moreGroups[id]||
+      !over&&category&&!(slot&&category.contains(slot))||
+      !over&&!category&&slot&&!layout.main.includes(id))){
+    dragState.targetGroup='';dragState.beforeId='';return;
+   }
+   const box=over?.getBoundingClientRect();
+   if(!toRail&&!over&&category)category.classList.add('portal-drop-group');
+   dragState.targetGroup=toRail?'main':'more';
+   dragState.beforeId=over?.dataset.portalTile||'';
+   dragState.after=Boolean(box&&(toRail?event.clientX-box.left>box.width/2:event.clientY-box.top>box.height/2));
+   over?.classList?.add(dragState.after?'portal-drop-after':'portal-drop-before');
+  }
+  function finishDrag(cancel=false){
+   clearDropPreview();
+   if(!dragState)return;
+   const state=dragState,id=state.tile.dataset.portalTile;
+   dragState=null;document.body?.classList?.remove('portal-drag-active');state.tile.classList?.remove('portal-tile-dragging');
+   if(cancel||!state.targetGroup||!visible||resources||guestBlocked(id))return;
+   const inRail=layout.main.includes(id),from=inRail?layout.main:layout.more,to=layout[state.targetGroup],oldIndex=from.indexOf(id);
+   if(oldIndex<0)return;
+   if(to===layout.main&&!inRail&&to.length>=maxMainTiles)layout.more.unshift(to.pop());
+   from.splice(from.indexOf(id),1);
+   const targetIndex=to.indexOf(state.beforeId);
+   to.splice(targetIndex<0?to.length:targetIndex+Number(state.after),0,id);
+   applyLayout();saveLayout();
+  }
+  function cancelPress(){if(longPress)clearTimeout(longPress.timer);longPress=null;}
+  const pressStart=event=>{
+   if(event.isPrimary===false||event.button>0||dragState)return;
+   cancelPress();blockDragClick=false;
+   const tile=event.target?.closest?.('[data-portal-tile]');
+   if(!tile||!visible||resources||guestBlocked(tile.dataset.portalTile))return;
+   longPress={id:event.pointerId,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
+    longPress=null;
+    if(!visible||resources||tile.hidden||guestBlocked(tile.dataset.portalTile))return;
+    gesture=null;dragState={tile,id:event.pointerId,targetGroup:'',beforeId:'',after:false};blockDragClick=true;
+    document.body?.classList?.add('portal-drag-active');tile.classList?.add('portal-tile-dragging');
+    try{tile.setPointerCapture?.(event.pointerId);}catch{}
+    dropPreview(event);
+   },520)};
+  };
+  const pressMove=event=>{
+   if(dragState&&dragState.id===event.pointerId){dropPreview(event);return;}
+   if(longPress&&longPress.id===event.pointerId&&Math.hypot(event.clientX-longPress.x,event.clientY-longPress.y)>10)cancelPress();
+  };
+  const pressEnd=event=>{
+   if(longPress&&longPress.id===event.pointerId)cancelPress();
+   if(dragState&&dragState.id===event.pointerId){dropPreview(event);finishDrag();}
+  };
+  for(const surface of [main,nav].filter(Boolean)){
+   surface.addEventListener('pointerdown',pressStart);
+   surface.addEventListener('pointermove',pressMove);
+   surface.addEventListener('pointerup',pressEnd);
+   surface.addEventListener('pointercancel',event=>{
+    if(longPress&&longPress.id===event.pointerId)cancelPress();
+    if(dragState&&dragState.id===event.pointerId)finishDrag(true);
+   });
+   surface.addEventListener('lostpointercapture',event=>{if(dragState&&dragState.id===event.pointerId)finishDrag(true);});
+   surface.addEventListener('contextmenu',event=>{if(event.target?.closest?.('[data-portal-tile]'))event.preventDefault();});
+   surface.addEventListener('click',event=>{if(blockDragClick&&event.detail!==0){blockDragClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+   surface.addEventListener('touchmove',event=>{if(dragState)event.preventDefault();},{passive:false});
+  }
   $('challenge-open')?.addEventListener('click',()=>jump('portal-challenge'));
   $('challenge-back')?.addEventListener('click',()=>jump('portal-points'));
   function swipeOrder(){return [...layout.main.filter(id=>pages[id]&&!guestBlocked(id)&&id!=='theater-phone-section'),'deckel-more'];}
   let suppressClickUntil=0;
   main?.addEventListener('pointerdown',event=>{
    gesture=null;suppressClickUntil=0;
-   if(!visible||!swipeOrder().includes(current)||event.pointerType!=='touch'||!event.isPrimary||event.clientX<32||event.clientX>g.innerWidth-32)return;
+   if(!visible||dragState||!swipeOrder().includes(current)||event.pointerType!=='touch'||!event.isPrimary||event.clientX<32||event.clientX>g.innerWidth-32)return;
    if(event.target?.closest?.('input,select,textarea,[role="slider"],[contenteditable]:not([contenteditable="false"]),[data-no-swipe]')||document.activeElement?.matches?.('input,select,textarea')||g.getSelection?.()?.isCollapsed===false)return;
    for(let el=event.target;el&&el!==main;el=el.parentElement)if(el.scrollWidth>el.clientWidth+2&&/auto|scroll/.test(g.getComputedStyle?.(el).overflowX||''))return;
    gesture={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp,page:current,direction:0};
