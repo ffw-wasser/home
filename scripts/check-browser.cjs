@@ -38,6 +38,7 @@ const {chromium}=require('playwright'),root=path.resolve(__dirname,'..');
  await navigation.getByRole('button',{name:'Mehr',exact:true}).click();
  const more=page.locator('#portal-more-grid');
  assert.equal(await more.isVisible(),true);
+ await more.locator('#more-group-knowledge > summary').click();
  await more.locator('[data-portal-tile="more-training"]').click();
  assert.equal(await page.locator('#portal-page-more-training').isVisible(),true);
  assert.equal(await more.isVisible(),false);
