@@ -171,8 +171,9 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});
  const launch=portal.locator('#memberCheckinButton');assert.equal(await launch.innerText(),'Check-in');
  assert.equal(await launch.locator('.portal-icon-checkin').count(),1);
- assert.equal(await portal.locator('#deckel-nav #memberCheckinButton').count(),1);
- assert.equal(await portal.locator('.deckel-header #memberCheckinButton, #portal-section #memberCheckinButton').count(),0);
+ assert.equal(await portal.locator('#deckel-nav #memberCheckinButton').count(),0);
+ assert.equal(await portal.locator('.deckel-header #memberCheckinButton').count(),1);
+ assert.equal(await launch.isVisible(),true,'eligible members see Check-in on Termine');
  assert.equal(await portal.locator('.deckel-header #portal-today-date').count(),0,'no duplicate date in the header');
  assert.equal(submissions,0,'the menu does not send a check-in before scanning');
  // The visible response chooser and overview fit independent of the reply state.
@@ -233,7 +234,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   return next.getBoundingClientRect().top-n.getBoundingClientRect().bottom;
  });
  assert.ok(adjacentGap>=12,'neighboring days with appointments are visually separate');
- for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.navTop&&boxes.buttonTop>=boxes.mainBottom,'the fixed menu action stays below the agenda '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
+ for(const viewport of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1180,height:820}])for(const scale of [100,200]){await portal.setViewportSize(viewport);await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));const boxes=await portal.evaluate(()=>{const main=document.getElementById('deckel-main'),header=document.querySelector('.deckel-header'),nav=document.getElementById('deckel-nav'),button=document.getElementById('memberCheckinButton'),m=main.getBoundingClientRect(),h=header.getBoundingClientRect(),n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();return {mainTop:m.top,mainBottom:m.bottom,mainHeight:m.height,headerTop:h.top,headerBottom:h.bottom,titleRight:document.querySelector('.deckel-title').getBoundingClientRect().right,navTop:n.top,buttonTop:b.top,buttonBottom:b.bottom,buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width,buttonHeight:b.height,width:innerWidth,height:innerHeight,overflow:main.scrollWidth>main.clientWidth+1||button.scrollWidth>button.clientWidth+1||header.scrollWidth>header.clientWidth+1};});assert.ok(boxes.headerBottom<=boxes.mainTop+1&&boxes.mainBottom<=boxes.navTop+1&&boxes.buttonTop>=boxes.headerTop&&boxes.buttonBottom<=boxes.headerBottom&&boxes.buttonLeft>=boxes.titleRight,'Check-in stays at the right of the title above the agenda '+JSON.stringify({viewport,scale,boxes}));assert.ok(boxes.buttonTop>=0&&boxes.buttonBottom<=boxes.height&&boxes.buttonLeft>=0&&boxes.buttonRight<=boxes.width&&boxes.buttonHeight>=44&&boxes.buttonWidth>=44);assert.ok(boxes.mainHeight>100,'content remains scrollable even in landscape '+JSON.stringify({viewport,scale,boxes}));assert.equal(boxes.overflow,false);const before=await launch.boundingBox();await portal.evaluate(()=>{const main=document.getElementById('deckel-main');main.scrollTo({top:main.scrollHeight,behavior:'instant'});});const after=await launch.boundingBox();assert.ok(Math.abs(before.y-after.y)<1,'QR action remains stationary while appointment content scrolls');}
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');await portal.setViewportSize({width:390,height:844});await portal.locator('#deckel-main').evaluate(n=>n.scrollTo({top:100,behavior:'instant'}));const previousScroll=await portal.locator('#deckel-main').evaluate(n=>n.scrollTop);await portal.evaluate(()=>{
   const c=document.createElement('canvas');c.width=c.height=64;
   const ctx=c.getContext('2d');ctx.fillRect(0,0,64,64);
@@ -243,7 +244,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  });
  await launch.click();const scanner=portal.locator('.portal-checkin-dialog');
  await scanner.getByText('Halte die Kamera auf den QR-Code am Gerätehaus.').waitFor();
- assert.equal(await portal.evaluate(()=>qaFacing),'environment','the menu item opens the back camera directly');
+ assert.equal(await portal.evaluate(()=>qaFacing),'environment','the header action opens the back camera directly');
  await portal.evaluate(()=>window.qaQr='FFW-CHECKIN:1:retired');
  await scanner.getByText('Bitte den QR-Code am Gerätehaus scannen.').waitFor();
  assert.equal(submissions,0);
@@ -260,7 +261,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
 
  for(const target of ['account','portal-evidence','more-training','deckel-more','more-help']){
   await portal.evaluate(target=>DeckelMobile.jump(target),target);
-  assert.equal(await launch.isVisible(),true,'QR action remains in the menu: '+target);
+  assert.equal(await launch.isVisible(),false,'Check-in is only on Termine, not '+target);
   assert.equal(await portal.locator('#portal-today-date').isVisible(),false);
  }
  await portal.evaluate(()=>{
@@ -270,6 +271,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  });
  await portal.waitForFunction(()=>document.activeElement?.dataset.today==='true',null,{timeout:5000}).catch(async e=>{throw new Error('Reopen focus: '+JSON.stringify(await portal.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,200),today:document.querySelector('[data-today=true]')?.outerHTML.slice(0,200),startup:DeckelStartup.isActive(),hidden:document.hidden,url:location.search,terms:document.getElementById('portal-page-terms').hidden,focusedEvent:H2OPortal.hasFocusedEvent()}))));});
  assert.equal(await portal.evaluate(()=>document.activeElement.dataset.today),'true');
+ assert.equal(await launch.isVisible(),true,'Check-in returns on Termine');
  await portal.evaluate(()=>H2OPortal.clear());
  assert.equal(await launch.isVisible(),false,'clearing personal access hides the menu action');
  layoutGuest=true;
