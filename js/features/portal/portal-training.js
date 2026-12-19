@@ -83,6 +83,12 @@ async function load(pageId='radio-device'){
    for(const [id,html] of Object.entries(material.library)){if(!trainingPages.has(id)||id==='radio-videos')continue;const page=$('portal-page-'+id);if(!page)continue;const parsed=new DOMParser().parseFromString(html,'text/html');
     for(const n of parsed.querySelectorAll('script,iframe,object,embed,form,base,meta,link'))n.remove();
     for(const n of parsed.querySelectorAll('*'))for(const a of [...n.attributes])if(/^on/i.test(a.name)||['srcdoc','action','formaction'].includes(a.name)||['href','src','xlink:href'].includes(a.name)&&(!/^(?:https:\/\/|assets\/|#)/.test(a.value)||/javascript:/i.test(a.value)))n.removeAttribute(a.name);
+    // The protected library can still contain the former Gerätehaus call sign.
+    if(id==='radio-examples'){
+     const textNodes=parsed.createTreeWalker(parsed.body,NodeFilter.SHOW_TEXT);
+     for(let text=textNodes.nextNode();text;text=textNodes.nextNode())
+      text.data=text.data.replace(/\b(Florian\s+(?:EM|Emmendingen)\s+)5\s*\/\s*100\b/g,(_,prefix)=>prefix+'500');
+    }
     page.replaceChildren(...[...parsed.body.childNodes].map(n=>document.importNode(n,true)));
    }
    // The protected markup adds its back buttons after the initial navigation.
