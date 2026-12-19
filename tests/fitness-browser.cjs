@@ -104,6 +104,8 @@ const root=path.resolve(__dirname,'..');
   await page.keyboard.press('Escape');
   await page.locator('[data-deckel-target="deckel-more"]').click();
   const football=page.locator('[data-portal-tile="more-bundesliga"]');
+  assert.equal(await football.isVisible(),false,'Freizeit starts collapsed');
+  await page.locator('#more-group-leisure > summary').click();
   assert.equal(await football.isVisible(),true);
   assert.equal(await page.locator('[data-portal-tile="more-security"]').isVisible(),true);
   await football.click();
