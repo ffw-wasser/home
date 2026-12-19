@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,'..'),base64='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD
 const material={library:require('./helpers/training-library.cjs').library,schemaVersion:1,title:'Synthetische Funkhilfe',steps:Array.from({length:6},(_,i)=>'Testschritt '+i),groups:[{mode:'TMO',code:'TEST',label:'Erfundene Gruppe'},{mode:'DMO',code:'DEMO',label:'Erfundener Ort'}],notes:['Nur Testdaten'],image:{mime:'image/jpeg',base64,sha256:createHash('sha256').update(Buffer.from(base64,'base64')).digest('hex')}};
 material.library={...material.library,'radio-device':material.library['radio-device'].replace('</section>','<article class="training-card training-source-card"><h3>Zum Nachschlagen</h3><a href="https://example.test/manual.pdf">Synthetische Kurzanleitung (PDF)</a></article></section>')};material.notes=['Testschritt 0','Nur Testdaten','Nur Testdaten'];material.library['radio-device']=material.library['radio-device'].replace('</section>','<article class="training-card"><div class="radio-illustrations"><figure class="radio-illustration"><figcaption><strong>Ansicht A</strong><br>Gemeinsame Displayinformation.</figcaption></figure><figure class="radio-illustration"><figcaption><strong>Ansicht B</strong><br>Gemeinsame Displayinformation.</figcaption></figure></div><p class="note">Synthetische Beispielanzeigen. Den Testschritt beachten.</p></article></section>');
 material.library['more-training']='<section id="more-training"><button type="button" class="secondary portal-more-back" data-more-target="deckel-more">← Zurück zu Mehr</button><h2>Ausbildung</h2><div class="portal-more-grid">'
- +[['training-radio','Funk'],['training-breathing','Atemschutz'],['training-competition','Wettkampf']].map(([id,label])=>`<button type="button" class="portal-more-tile training-card" data-more-target="${id}"><strong>${label}</strong></button>`).join('')
+ +[['training-radio','Funk'],['training-breathing','Atemschutz'],['training-competition','Wettkampf']].map(([id,label])=>`<button type="button" class="portal-more-tile training-card" data-more-target="${id}"><strong>${label}</strong>${id==='training-competition'?'<span class="portal-tile-description">Leistungs-<br>abzeichen<br>Baden-Württemberg</span>':''}</button>`).join('')
  +'</div></section>';
 material.library['training-radio']=material.library['training-radio'].replace('<h2>','<button type="button" class="secondary portal-more-back" data-more-target="more-training">← Zurück zu Ausbildung</button><h2>');
 material.library['training-radio']=material.library['training-radio'].replace('</section>','<div class="portal-more-grid"><button type="button" class="portal-more-tile training-card" data-more-target="radio-examples"><span class="portal-more-icon" aria-hidden="true">☎</span><strong>Funkbeispiele</strong><span class="portal-tile-description">Kurz und verständlich</span></button></div></section>');
@@ -35,6 +35,18 @@ material.library['radio-examples']='<section id="radio-examples"><h2>Funkbeispie
  assert.equal(await page.evaluate(()=>trainingAttempts),4);
  const trainingPage=page.locator('#portal-page-more-training'),backToMore=trainingPage.locator('.portal-more-back');
  assert.equal(await backToMore.evaluate(button=>button.hidden),false,'training opened from More has a return button');
+ const competitionDescription=trainingPage.locator('[data-more-target="training-competition"] > .portal-tile-description');
+ for(const width of [320,390,768])for(const scale of [100,200]){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  assert.equal(await competitionDescription.innerText(),'Leistungsabzeichen\nBaden-Württemberg');
+  if(scale===100)assert.deepEqual(await competitionDescription.evaluate(n=>Array.from(n.childNodes).filter(node=>node.nodeType===3).map(node=>{
+   const range=document.createRange();range.selectNodeContents(node);return range.getClientRects().length;
+  })),[1,1],'Wettkampf has two whole lines at '+width+'/'+scale);
+  assert.ok(await competitionDescription.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Wettkampf subtitle fits its tile');
+ }
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
+ await page.setViewportSize({width:390,height:844});
  if(process.env.CAPTURE_AUSBILDUNG_HELP){
   await page.setViewportSize({width:390,height:780});
   const directory=path.join(root,'assets/help/guide');
@@ -54,16 +66,6 @@ material.library['radio-examples']='<section id="radio-examples"><h2>Funkbeispie
 
  await page.getByRole('button',{name:/Zurück zu Ausbildung/}).click();
  await trainingPage.getByRole('button',{name:'Funk',exact:true}).waitFor();
- await page.evaluate(()=>{
-  const select=document.getElementById('portal-layout-item');
-  select.value='more-training';
-  select.dispatchEvent(new Event('change'));
-  document.getElementById('portal-layout-transfer').click();
-  DeckelMobile.jump('deckel-more');
- });
- await page.locator('#deckel-nav').getByRole('button',{name:'Ausbildung'}).click();
- await backToMore.waitFor({state:'hidden'});
- await page.evaluate(()=>document.getElementById('portal-layout-reset').click());
  await page.evaluate(()=>{
   window.trainingAttempts=0;
   H2OPortal.api=async()=>{trainingAttempts++;throw Object.assign(Error('Bitte erneut anmelden.'),{status:401});};
