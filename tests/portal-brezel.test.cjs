@@ -62,12 +62,14 @@ test('Der bisherige Spielstand wird lesbar archiviert, ohne Ergebnisse in das ne
  assert.equal(restoreGame('{kaputt').players.length,0);
 });
 
-test('Zahlenleiste ersetzt oder ergänzt den Wert und bewahrt Null und Vorzeichen',()=>{
+test('Zahlenleiste ersetzt oder ergänzt den Wert und erlaubt keine neue Minuseingabe',()=>{
  assert.equal(scoreAfterKey('73','2',true),'2');
  assert.equal(scoreAfterKey('2','0'),'20');
  assert.equal(scoreAfterKey('','0'),'0');
  assert.equal(scoreAfterKey('0','7'),'7');
- assert.equal(scoreAfterKey('20','sign'),'-20');
+ assert.equal(scoreAfterKey('20','sign'),'20');
+ assert.equal(scoreAfterKey('20','-'),'20');
+ assert.equal(scoreAfterKey('-2','3'),'23');
  assert.equal(scoreAfterKey('-20','Backspace'),'-2');
  assert.equal(scoreAfterKey('-2','Backspace'),'');
  assert.equal(scoreAfterKey('999999','9'),null);
