@@ -14,7 +14,7 @@ test('Rückmeldung: AGT ohne ATF werden erfasst; Gruppenführer und Maschinisten
  const f=await setup();f.members[3].agt=false;await f.upload();
  assert.deepEqual(await f.roles(),[['GF'],['Maschinist'],['AGT'],[],null]);
  const view=await f.overview();assert.equal(view.functionsVersion,2);
- assert.ok(view.members.every(m=>Object.keys(m).every(k=>['name','status','functions','breathingNeedsCheck'].includes(k))),'keine Nachweise, Fristen, Einwilligungen oder IDs in der Übersicht');
+ assert.ok(view.members.every(m=>Object.keys(m).every(k=>['name','status','updatedAt','functions','breathingNeedsCheck'].includes(k))),'keine Nachweise, Fristen, Einwilligungen oder IDs in der Übersicht');
  assert.equal((await f.call('overview',{eventId:f.event.id,leader:true},f.people[2])).status,403);
 });
 test('Rückmeldung: alle AGT bleiben sichtbar; fehlende oder abgelaufene Nachweise werden markiert',async()=>{
