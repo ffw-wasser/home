@@ -642,16 +642,22 @@
   }
  }
 
- function focusLinkedEvent(id){
+ function scrollLinkedEvent(id){
   const target=document.getElementById('portal-event-'+id);
-  if(!target)return;
-  const entry=target.parentElement;
-  const destination=entry?.querySelector('.portal-agenda-summary')||target;
+  if(!target)return false;
+  const destination=target.parentElement?.querySelector('.portal-agenda-summary')||target;
+  if(document.activeElement?.dataset.today==='true')document.activeElement.blur?.();
   destination.scrollIntoView({block:'center',behavior:'instant'});
+  return true;
+ }
+ function focusLinkedEvent(id,{preview=false}={}){
+  if(!scrollLinkedEvent(id))return false;
+  if(preview)return true;
   deepLinkDone=true;
   const url=new URL(location.href);
   url.searchParams.delete('event');
   history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  return true;
  }
  function collapseAnsweredCards(){for(const event of latestResult?.events||[]){const entry=document.getElementById('portal-event-'+event.id)?.parentElement;if(entry)setFirstReply(entry,false);}}
  function agendaDayGroups(events,today){
@@ -780,8 +786,9 @@
    content.append(agendaEntry(event,card,result,{featured,date:cardDate}));
   }
  }
- const focus=new URLSearchParams(location.search).get('event');if(!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus))focusLinkedEvent(focus);
- if(restoreTodayFocus&&!document.getElementById('portal-page-terms')?.hidden){const row=list.querySelector?.('.portal-agenda-day-row[data-today="true"]');row?.focus?.({preventScroll:true});}
+ const focus=new URLSearchParams(location.search).get('event');
+ const showedLinkedEvent=!deepLinkDone&&focus&&/^[A-Za-z0-9_-]{43}$/.test(focus)&&focusLinkedEvent(focus,{preview:result.stale===true});
+ if(!showedLinkedEvent&&restoreTodayFocus&&!document.getElementById('portal-page-terms')?.hidden){const row=list.querySelector?.('.portal-agenda-day-row[data-today="true"]');row?.focus?.({preventScroll:true});}
  if(typeof globalThis.CustomEvent==='function')globalThis.dispatchEvent?.(new globalThis.CustomEvent('portal-agenda-ready'));
  }
  // Update confirmed replies in place so the rest of the agenda keeps its state.
@@ -854,9 +861,9 @@
   const event=startupReplyCandidate(result);
   // A widget/calendar link to a different appointment keeps its destination.
   if(!event||(request.target&&event.id!==request.target))return;
-  offerStartupReply(result,event);
+  offerStartupReply(result,event,request.target);
  }
- function offerStartupReply(result,event){
+ function offerStartupReply(result,event,linkedEvent){
   const dialog=node('dialog'),heading=node('h2','Kannst du dabei sein?'),eyebrow=node('p','Rückmeldung offen'),intro=node('p','Bitte gib uns noch deine Rückmeldung.');
   heading.id='portal-start-reply-title';heading.tabIndex=-1;heading.setAttribute('autofocus','');
   dialog.className='portal-start-reply-dialog';dialog.id='portal-start-reply';dialog.setAttribute('aria-labelledby',heading.id);
@@ -872,7 +879,7 @@
   let saving=false;
   const options=[];
   const setSaving=value=>{saving=value;fallback.disabled=value;retryButton.disabled=value;for(const option of options)option.disabled=value||option.dataset.full==='true'||!!pending;};
-  const dismiss=()=>{closeStartupReply();const today=$('events')?.querySelector('.portal-agenda-day-row[data-today="true"]');if(today){today.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});today.focus({preventScroll:true});}else document.getElementById('portal-menu-title')?.focus({preventScroll:true});};
+  const dismiss=()=>{closeStartupReply();if(linkedEvent&&scrollLinkedEvent(linkedEvent))return;const today=$('events')?.querySelector('.portal-agenda-day-row[data-today="true"]');if(today){today.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});today.focus({preventScroll:true});}else document.getElementById('portal-menu-title')?.focus({preventScroll:true});};
   const submit=async(status,again=false)=>{
    if(saving||busy||startupReplyDialog!==dialog)return;
    const current=latestResult?.events?.find(e=>e.id===event.id);
@@ -908,7 +915,8 @@
  function openEvent(id){
   if(typeof id!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(id))return;
   startupReplyRequest=null;closeStartupReply();const url=new URL(location.href);url.searchParams.set('event',id);history.replaceState(history.state,'',url.pathname+url.search+url.hash);deepLinkDone=false;
-  g.DeckelMobile?.jump('portal-section');focusLinkedEvent(id);if(access){requestStartupReply(id);refresh();}
+  // A refresh rebuilds the list. Do not consume the destination on old cards.
+  g.DeckelMobile?.jump('portal-section');focusLinkedEvent(id,{preview:true});if(access){requestStartupReply(id);refresh();}
  }
  g.H2OPortal={openEvent,collapseAnsweredCards,hasFocusedEvent:()=>deepLinkDone,isFitnessTrainer:()=>latestResult?.fitnessTrainer===true,render,clear,api,hasAccess:()=>Boolean(access),audiencePending:()=>Boolean(access&&!latestResult),canCheckIn:()=>Boolean(access&&latestResult&&latestResult.fitnessTrainer!==true),refreshEvidence:()=>refreshEvidence(generation),hasUnsaved:()=>!!pending||!!g.TheaterPhone?.hasUnsaved()||!!globalThis.PortalEvidenceEditor?.hasUnsaved()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);

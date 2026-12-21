@@ -73,8 +73,14 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  calendar.release();await signed.waitForFunction(()=>!DeckelReload.isLoading());await startReply.waitFor();await signed.keyboard.press('Escape');await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
  // The native widget opens the selected event through this exact entry point.
  const nextId=await signed.locator('.portal-agenda-entry article').first().getAttribute('id');
+ calendar=gate();calendarStarted=gate();
  await signed.evaluate(id=>H2OPortal.openEvent(id),nextId.replace('portal-event-',''));
+ await wait(calendarStarted.promise);
+ assert.equal(new URL(signed.url()).searchParams.get('event'),nextId.replace('portal-event-',''),'old calendar must not consume the widget destination');
+ calendar.release();
  await startReply.waitFor();await signed.keyboard.press('Escape');
+ assert.equal(await signed.evaluate(()=>document.activeElement?.dataset.today==='true'),false,'closing a widget response does not jump to Today');
+ assert.equal(new URL(signed.url()).searchParams.has('event'),false,'fresh calendar consumes the handled destination');
  // A cold start via a link to the same unanswered next appointment also prompts.
  await signed.goto(base+'deckel.html?event='+nextId.replace('portal-event-',''));
  await startReply.waitFor();await signed.keyboard.press('Escape');
