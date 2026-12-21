@@ -85,7 +85,7 @@ test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppie
  f.c.Date=class extends Date{static now(){return now;}};
  const result={uncertainReplies:true,events:[event('next',now+10000,'maybe'),event('tomorrow',now+86400000),event('december',now+4*86400000)]};
  f.c.paint(result);
- assert.deepEqual(f.events.children.map(month=>month.children[0].children[0].textContent),['November 2026','Dezember 2026']);
+ assert.deepEqual(f.events.querySelectorAll('.portal-agenda-group').map(month=>month.children[0].children[0].textContent),['November 2026','Dezember 2026']);
  const days=f.events.querySelectorAll('.portal-agenda-day-row');
  assert.deepEqual(days.map(d=>d.dataset.day),['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04']);
  assert.equal(days[0].querySelector('time').attributes['aria-current'],'date');
@@ -292,6 +292,7 @@ test('Terminfreie Woche, Berliner Tagesgrenze und zwei Termine unter demselben D
  f.c.paint({events:[]});
  assert.deepEqual(f.events.querySelectorAll('.portal-agenda-day-row').map(n=>n.dataset.day),['2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06']);
  assert.equal(f.events.querySelectorAll('.portal-agenda-empty-day').length,7);
+ assert.equal(f.events.querySelectorAll('.portal-agenda-jump-today').length,1,'one button across both months');
  f.c.paint({events:[],configured:false});assert.equal(f.events.children.length,0);
  const start=base.parse('2026-12-31T23:30:00Z');
  f.c.paint({events:[event('two',start+60000),event('one',start)]});
@@ -300,7 +301,7 @@ test('Terminfreie Woche, Berliner Tagesgrenze und zwei Termine unter demselben D
  assert.equal(jan.querySelectorAll('article').length,2);
  assert.equal(jan.querySelectorAll('.portal-agenda-day').length,3);
  assert.deepEqual(jan.querySelectorAll('article').map(n=>n.id),['portal-event-one','portal-event-two']);
- assert.equal(f.events.children[1].children[0].children[0].textContent,'Januar 2027');
+ assert.equal(f.events.querySelectorAll('.portal-agenda-group')[1].children[0].children[0].textContent,'Januar 2027');
 });
 test('Lange Terminlücke bleibt fortlaufend und der Sprung öffnet keine Karte',()=>{
  const f=fixture(),base=Date,now=base.parse('2026-11-01T10:00:00Z');f.c.Date=class extends base{static now(){return now;}};

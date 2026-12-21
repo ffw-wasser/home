@@ -327,16 +327,24 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const january=portal.locator('.portal-agenda-month-bar').filter({hasText:'Januar 2027'});
  const february=portal.locator('.portal-agenda-month-bar').filter({hasText:'Februar 2027'});
  const december=portal.locator('.portal-agenda-month-bar').filter({hasText:'Dezember 2026'});
+ const todayJump=main.getByRole('button',{name:'Zu heute springen'});
  const toDate=day=>main.evaluate((n,day)=>{const row=n.querySelector('[data-day="'+day+'"]');n.scrollTo({top:n.scrollTop+row.getBoundingClientRect().top-n.getBoundingClientRect().top,behavior:"instant"});},day);
  for(const [width,height,scale] of [[390,780,100],[320,740,200],[844,390,100]]){
   await portal.setViewportSize({width,height});
   await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  // December is pinned while January's separate heading is already visible.
+  await toDate('2026-12-31');
+  assert.ok((await january.boundingBox()).y < height,'January heading is visible before the month changes');
+  assert.equal(await todayJump.count(),1);
+  assert.ok(Math.abs((await todayJump.boundingBox()).y-(await main.boundingBox()).y)<=15);
   for(const [day,bar] of [['2027-01-15',january],['2027-02-08',february]]){
    await toDate(day);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
    assert.ok(Math.abs((await bar.boundingBox()).y-(await main.boundingBox()).y)<=15,'current month stays at the top: '+day);
-   assert.ok(await bar.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'month and Today fit');
+   const month=await bar.locator('h2').boundingBox(),button=await todayJump.boundingBox();
+   assert.ok(month.x+month.width<=button.x&&Math.abs(button.y-(await main.boundingBox()).y)<=15,'month and single Today button fit');
   }
-  await february.getByRole('button',{name:'Zu heute springen'}).press('Enter');
+  if(scale===100&&width===390)await todayJump.click();
+  else await todayJump.press('Enter');
   const current=rail.locator('[aria-current=date]').first();
   assert.equal(await current.getAttribute('datetime'),'2026-12-30');
   assert.equal(await rail.first().evaluate(n=>n===document.activeElement),true,'Today restores focus');

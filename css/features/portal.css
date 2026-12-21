@@ -756,6 +756,7 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   --agenda-rail-gap: clamp(6px, 2vw, 10px);
   --agenda-public-holiday: #e3f3dd;
   --agenda-month-bar-height: max(49px, 2.8rem);
+  --agenda-today-width: 4.5rem;
   min-width: 0;
 }
 .portal-agenda-group { padding-bottom: .8rem; min-width: 0; }
@@ -765,10 +766,8 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   z-index: 4;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: .35rem;
   min-height: var(--agenda-month-bar-height);
-  padding: 2px 6px 2px 8px;
+  padding: 2px calc(var(--agenda-today-width) + 12px) 2px 8px;
   margin-bottom: .35rem;
   border-bottom: 1px solid var(--agenda-border);
   background: #f1f4f7;
@@ -781,9 +780,19 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   line-height: 1.18;
   overflow-wrap: anywhere;
 }
+#portal-events .portal-agenda-tools {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  block-size: 0;
+  pointer-events: none;
+}
 #portal-events .portal-agenda-jump-today {
-  flex: none;
-  width: auto;
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 6px;
+  width: var(--agenda-today-width);
+  pointer-events: auto;
   min-height: 44px;
   margin: 0;
   padding: 4px .6em;
