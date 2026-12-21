@@ -319,6 +319,31 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const featured=both.locator('.portal-agenda-featured');
  assert.equal(await featured.count(),1,'upcoming appointment on today is still highlighted');
  assert.equal(await featured.evaluate(n=>getComputedStyle(n).borderTopColor),'rgb(121, 40, 59)');
+ // Scroll through an event-free month, then jump back to an event-free today.
+ await portal.clock.setFixedTime(new Date('2026-12-30T12:00:00Z'));
+ event.start=Date.parse('2027-02-24T18:00:00Z');event.end=event.start+3600000;
+ await reloadAppointments();
+ const main=portal.locator('#deckel-main');
+ const january=portal.locator('.portal-agenda-month-bar').filter({hasText:'Januar 2027'});
+ const february=portal.locator('.portal-agenda-month-bar').filter({hasText:'Februar 2027'});
+ const december=portal.locator('.portal-agenda-month-bar').filter({hasText:'Dezember 2026'});
+ const toDate=day=>main.evaluate((n,day)=>{const row=n.querySelector('[data-day="'+day+'"]');n.scrollTo({top:n.scrollTop+row.getBoundingClientRect().top-n.getBoundingClientRect().top,behavior:"instant"});},day);
+ for(const [width,height,scale] of [[390,780,100],[320,740,200],[844,390,100]]){
+  await portal.setViewportSize({width,height});
+  await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  for(const [day,bar] of [['2027-01-15',january],['2027-02-08',february]]){
+   await toDate(day);await portal.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+   assert.ok(Math.abs((await bar.boundingBox()).y-(await main.boundingBox()).y)<=15,'current month stays at the top: '+day);
+   assert.ok(await bar.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'month and Today fit');
+  }
+  await february.getByRole('button',{name:'Zu heute springen'}).press('Enter');
+  const current=rail.locator('[aria-current=date]').first();
+  assert.equal(await current.getAttribute('datetime'),'2026-12-30');
+  assert.equal(await rail.first().evaluate(n=>n===document.activeElement),true,'Today restores focus');
+  const row=await rail.first().boundingBox(),bar=await december.boundingBox();
+  assert.ok(row.y>=bar.y+bar.height-1&&row.y<(await main.boundingBox()).y+height/2,JSON.stringify({row,bar,width,height,scale,main:await main.boundingBox(),details:await rail.first().evaluate(n=>[getComputedStyle(n).scrollMarginBlockStart,document.getElementById('deckel-main').scrollTop])}));
+ }
+ await portal.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
  await portal.clock.setFixedTime(new Date());
  // A link opened externally can wait for sign-in on a fresh page.
  await portal.goto('about:blank');

@@ -709,7 +709,15 @@
    panel.className='portal-agenda-group';
    const heading=node('h2',agendaMonthFormat.format(stamp));
    heading.id='portal-agenda-month-'+monthKey;panel.setAttribute('aria-labelledby',heading.id);
-   panel.append(heading,monthGroup);list.append(panel);
+   const bar=node('div');bar.className='portal-agenda-month-bar';
+   const jumpToday=node('button','Heute');jumpToday.type='button';jumpToday.className='portal-agenda-jump-today';
+   jumpToday.setAttribute('aria-label','Zu heute springen');
+   jumpToday.onclick=()=>{
+    const todayRow=list.querySelector('.portal-agenda-day-row[data-today="true"]');
+    todayRow?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+    todayRow?.focus({preventScroll:true});
+   };
+   bar.append(heading,jumpToday);panel.append(bar,monthGroup);list.append(panel);
   }
   const {row,content,date}=agendaDayRow(day,stamp,day===today,events.length>0,result.stale);
   monthGroup.append(row);
