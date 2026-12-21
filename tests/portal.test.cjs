@@ -52,6 +52,24 @@ test('Unsichere Antwort bleibt gespeichert, versioniert und getrennt von offenen
  assert.equal((await f.call('list',{},f.people[1])).value.events[0].status,'open');
  assert.equal((await f.call('reply',{...job,status:'open',expectedVersion:1,requestId:webcrypto.randomUUID()})).value.version,2);assert.equal((await f.call('list')).value.events[0].status,'open');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM ledgers').get().n,0);
 });
+test('Berechtigte sehen nur den letzten gespeicherten Zeitpunkt beantworteter Rückmeldungen',async()=>{
+ const f=await fixture(),e=(await f.call('list')).value.events[0],job={eventId:e.id,expectedVersion:0,status:'yes',requestId:webcrypto.randomUUID()};
+ const member=f.people[1],read=async()=> (await f.call('overview',{eventId:e.id})).value.members.find(m=>m.name==='Testperson 2');
+ assert.equal((await read()).updatedAt,undefined);
+ const yes=(await f.call('reply',job,member)).value;
+ assert.equal(yes.updatedAt,f.clock.now);assert.equal((await read()).updatedAt,yes.updatedAt);
+ f.clock.now+=60000;
+ const change={...job,expectedVersion:1,status:'excused',requestId:webcrypto.randomUUID()};
+ const absence=(await f.call('reply',change,member)).value;
+ assert.ok(absence.updatedAt>yes.updatedAt);assert.equal((await read()).updatedAt,absence.updatedAt);
+ f.clock.now+=60000;
+ assert.equal((await f.call('reply',change,member)).value.updatedAt,absence.updatedAt,'same request keeps original save time');
+ assert.equal((await f.call('overview',{eventId:e.id,leader:true},member)).status,403);
+ f.sql.prepare('UPDATE portal_replies SET updated_at=0 WHERE event=? AND member=?').run(e.id,member.memberId);
+ assert.equal((await read()).updatedAt,undefined,'unknown legacy timestamp stays absent');
+ const reset=await f.call('reply',{...change,expectedVersion:2,status:'open',requestId:webcrypto.randomUUID()},member);
+ assert.equal(reset.status,200);assert.equal((await read()).status,'open');assert.equal((await read()).updatedAt,undefined,'withdrawn response shows no timestamp');
+});
 test('Unsichere Mitglieder erhalten manuell ausgelöste Erinnerungen einmalig, Entschuldigte nicht',async()=>{
  const f=await fixture(),e=(await f.call('list')).value.events[0];await f.call('configure',{calendarUrl:'https://calendar.google.com/calendar/ical/test-calendar/public/basic.ics',reminders:true,leadHours:12},null,true);
  for(const p of f.people)await f.call('subscribe',{endpoint:'https://fcm.googleapis.com/'+p.memberId},p);

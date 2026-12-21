@@ -1162,10 +1162,10 @@
   }
   if(path==='/portal/overview'){
    if(!canManage(event))fail('Diese Übersicht ist nur für Gruppenführer und zugeordnete Fitnesstrainer freigegeben.',403);
-   const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event=?').bind(event.id).all()).results,statuses=new Map();for(const row of rows)statuses.set(row.member,(await open(env,row,'portal-reply:'+event.id+':'+row.member)).status);
-   const grouped=!guest&&event.sessionType!=='Fitness'&&!['Fitness','Veranstaltung'].includes(event.attendanceType)&&roster.replyFunctionsVersion===1,pendingIds=new Set(pendingReplyMembers(event,roster).map(m=>m.id)),recipients=roster.members.filter(m=>isRecipient(event,m.id)&&((statuses.get(m.id)||'open')!=='open'||pendingIds.has(m.id))),breathing=new Set(),confirmedBreathing=new Set(),now=Date.now(),limit=now-7*DAY;
+   const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event=?').bind(event.id).all()).results,replies=new Map();for(const row of rows)replies.set(row.member,{status:(await open(env,row,'portal-reply:'+event.id+':'+row.member)).status,updatedAt:row.updated_at});
+   const grouped=!guest&&event.sessionType!=='Fitness'&&!['Fitness','Veranstaltung'].includes(event.attendanceType)&&roster.replyFunctionsVersion===1,pendingIds=new Set(pendingReplyMembers(event,roster).map(m=>m.id)),recipients=roster.members.filter(m=>isRecipient(event,m.id)&&((replies.get(m.id)?.status||'open')!=='open'||pendingIds.has(m.id))),breathing=new Set(),confirmedBreathing=new Set(),now=Date.now(),limit=now-7*DAY;
    // Only the remaining accepted AGT candidates need an assessment. Medical details stay server-side.
-   const candidates=grouped&&roster.agtSource==='member-checkbox'?recipients.filter(m=>statuses.get(m.id)==='yes'&&!m.leader&&!m.replyRoles?.includes('Maschinist')&&m.agt===true&&!m.ageDepartment&&!m.fitnessTrainer):[];
+   const candidates=grouped&&roster.agtSource==='member-checkbox'?recipients.filter(m=>replies.get(m.id)?.status==='yes'&&!m.leader&&!m.replyRoles?.includes('Maschinist')&&m.agt===true&&!m.ageDepartment&&!m.fitnessTrainer):[];
    if(candidates.length){
     const evidenceRows=await g.PortalEvidence.rows(env),approvals=await g.PortalEvidence.consents(env);
     for(const member of candidates){
@@ -1180,7 +1180,7 @@
    const calculated=(await eventParticipation(env,[event],roster,now,{includeProposal:leader,includeSeatPlan:leader})).get(event.id);
    const {proposal,seatInput,...participation}=calculated||{};
    const planned=seatInput?await seatPlan(env,m.source,event,seatInput,{editable:!cal.stale&&event.end>now}):null;
-   return {event:{...memberEvent(event),...(calculated?{participation}:{})},...((planned||proposal)?{staffingProposal:planned||proposal}:{}),stale:cal.stale,functionsVersion:grouped?2:0,members:recipients.map(m=>{const status=statuses.get(m.id)||'open';return {name:m.name,status,...(status==='yes'&&grouped?{functions:m.leader?['GF']:m.replyRoles?.includes('Maschinist')?['Maschinist']:breathing.has(m.id)?['AGT']:[],...(breathing.has(m.id)?{breathingNeedsCheck:!confirmedBreathing.has(m.id)}:{})}:{})};})};
+   return {event:{...memberEvent(event),...(calculated?{participation}:{})},...((planned||proposal)?{staffingProposal:planned||proposal}:{}),stale:cal.stale,functionsVersion:grouped?2:0,members:recipients.map(m=>{const reply=replies.get(m.id),status=reply?.status||'open',updatedAt=reply?.updatedAt;return {name:m.name,status,...(status!=='open'&&Number.isSafeInteger(updatedAt)&&updatedAt>0?{updatedAt}:{}),...(status==='yes'&&grouped?{functions:m.leader?['GF']:m.replyRoles?.includes('Maschinist')?['Maschinist']:breathing.has(m.id)?['AGT']:[],...(breathing.has(m.id)?{breathingNeedsCheck:!confirmedBreathing.has(m.id)}:{})}:{})};})};
   }
   if(path==='/admin/portal/replies'){
    const rows=(await env.DB.prepare('SELECT * FROM portal_replies WHERE event=?').bind(event.id).all()).results,replies=[];for(const row of rows)if(isRecipient(event,row.member))replies.push({memberId:row.member,...await open(env,row,'portal-reply:'+row.event+':'+row.member)});return {event,replies,pendingReplyMemberIds:pendingReplyMembers(event,roster).map(m=>m.id),stale:cal.stale,fetchedAt:cal.fetchedAt};

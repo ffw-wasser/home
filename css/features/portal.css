@@ -714,6 +714,9 @@ html[data-loyalty="paused"] #portal-page-points,html[data-loyalty="paused"] #por
 .portal-overview-count{margin-left:auto;min-width:28px;padding:1px 7px;border-radius:8px;background:#e5edf4;text-align:center;font-variant-numeric:tabular-nums}
 .portal-overview-names{display:grid;gap:6px;font-size:1rem;line-height:1.5}
 .portal-overview-names>span{min-width:0;overflow-wrap:anywhere}
+.portal-overview-person{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .6rem}
+.portal-overview-name{min-width:0;overflow-wrap:anywhere}
+.portal-overview-person time{margin-inline-start:auto;color:#425d77;font-size:.875rem;line-height:1.35;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
 .portal-overview-dialog .portal-reply-functions section{background:#fff;border:0;padding:8px 10px}
 .portal-overview-dialog .portal-reply-functions h4{font-size:.9375rem}
 .portal-overview-note{margin-top:10px;font-size:.9375rem;color:#425d77}
