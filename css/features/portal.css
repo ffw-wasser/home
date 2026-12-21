@@ -752,18 +752,48 @@ body.h2o-portal.portal-terms-header > #deckel-main {
   --agenda-day-width: clamp(42px, 12vw, 52px);
   --agenda-rail-gap: clamp(6px, 2vw, 10px);
   --agenda-public-holiday: #e3f3dd;
+  --agenda-month-bar-height: max(49px, 2.8rem);
   min-width: 0;
 }
-.portal-agenda-group { margin: 0 0 1.15rem; min-width: 0; }
-#portal-section .portal-agenda-group > h2 {
-  margin: 0 0 .65rem;
-  padding-bottom: .45rem;
+.portal-agenda-group { padding-bottom: .8rem; min-width: 0; }
+.portal-agenda-month-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  min-height: var(--agenda-month-bar-height);
+  padding: 2px 6px 2px 8px;
+  margin-bottom: .35rem;
   border-bottom: 1px solid var(--agenda-border);
-  color: var(--portal-muted, #425d77);
-  font-size: .875rem;
-  letter-spacing: .075em;
-  text-transform: uppercase;
+  background: #f1f4f7;
 }
+#portal-section .portal-agenda-month-bar > h2 {
+  min-width: 0;
+  margin: 0;
+  color: var(--portal-muted, #425d77);
+  font-size: .9375rem;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+#portal-events .portal-agenda-jump-today {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px .6em;
+  border: 0;
+  border-radius: 8px;
+  background: #e4eaf0;
+  box-shadow: none;
+  color: #233e59;
+  font-size: .875rem;
+  font-weight: 750;
+}
+#portal-events .portal-agenda-jump-today:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#portal-events .portal-agenda-day-row[data-today="true"] { scroll-margin-block-start: calc(var(--agenda-month-bar-height) + .35rem + 8px); }
 .portal-agenda-month {
   --agenda-row-gap: .3rem;
   --agenda-card-row-gap: max(8px, .5rem);
