@@ -21,9 +21,16 @@ test('Google API: client audience, expiration, scope and calendar rights are ind
  const f=setup();assert.equal((await f.call('status')).accessRole,'writer');assert.match(f.requests[1].url,/test%40example.invalid/);
  const read=setup({role:'reader',granted:'https://www.googleapis.com/auth/calendar.events.readonly'});assert.equal((await read.call('status')).accessRole,'reader');
 });
+test('Google API: same start and end accepted for timed events without shifting either time',async()=>{
+ const f=setup(),point={...event,end:{dateTime:'2026-11-01T17:00:00Z'}};
+ await f.call('update',{googleEventId:'event123',etag:'"v1"',event:point});
+ const sent=JSON.parse(f.requests.find(r=>r.options.method==='PATCH').options.body);
+ assert.deepEqual(sent.start,point.start);
+ assert.deepEqual(sent.end,point.end);
+});
 test('Google API: allowlisted updates, ETags and no guest changes',async()=>{
  const f=setup();
- for(const bad of [{...event,attendees:[]},{...event,end:event.start},{...event,summary:''},{...event,start:{dateTime:'invalid'}},{...event,start:{date:'2026-02-30'},end:{date:'2026-03-04'}}])assert.throws(()=>f.api.eventData(bad));
+ for(const bad of [{...event,attendees:[]},{...event,end:{dateTime:'2026-11-01T17:59:00+01:00'}},{...event,start:{date:'2026-11-01'},end:{date:'2026-11-01'}},{...event,end:{date:'2026-11-02'}},{...event,summary:''},{...event,start:{dateTime:'invalid'}},{...event,start:{date:'2026-02-30'},end:{date:'2026-03-04'}}])assert.throws(()=>f.api.eventData(bad));
  await assert.rejects(f.call('update',{googleEventId:'event123',event}),/neu laden/);
  await assert.rejects(setup({precondition:true}).call('update',{googleEventId:'event123',etag:'"v1"',event}),/inzwischen/);
  await assert.rejects(setup({attendees:true}).call('delete',{googleEventId:'event123',etag:'"v1"'}),/Einladungen/);

@@ -45,6 +45,30 @@ test('Widget behält gültige Termine, wenn andere Kalendereinträge nicht ins n
  assert.equal(message.reply,grant);
  assert.equal(valid.location,'Studio\nEmmendingen\u200e','Kalenderdaten bleiben unverändert');
 });
+test('Widget übernimmt Termine ohne Dauer vor dem Jahreswechsel, ohne Kalenderdaten zu ändern',()=>{
+ const {c,messages}=widgetFixture();
+ const now=Date.parse('2026-12-22T09:00:00+01:00');
+ c.Date=class extends Date{static now(){return now;}};
+ const start=Date.parse('2026-12-31T14:00:00+01:00');
+ const point=Object.freeze({id:'a'.repeat(43),title:'Brezelwürfeln',start,end:start,allDay:false,status:'yes',version:2,canReply:true});
+ const next={id:'b'.repeat(43),title:'Aufbau Theater',start:Date.parse('2027-01-05T18:00:00+01:00'),end:Date.parse('2027-01-05T20:00:00+01:00')};
+ const grant={token:'synthetic',expiresAt:now+60000};
+ c.syncNativeWidget({events:[next,point],widgetReply:grant});
+ const message=messages.at(-1),first=message.event;
+ assert.deepEqual(Array.from(message.events,e=>e.title),['Brezelwürfeln','Aufbau Theater']);
+ assert.equal(first.start,start);
+ assert.equal(first.end,start+1,'installed widgets require a strictly positive interval');
+ assert.equal(first.id,point.id);
+ assert.equal(first.status,'yes');
+ assert.equal(first.version,2);
+ assert.equal(first.canReply,true);
+ assert.equal(message.reply,grant);
+ assert.equal(point.end,start,'calendar end is not rewritten');
+ for(const bad of [{...point,end:start-1},{...point,allDay:true},{...point,start:now-60000,end:now-60000}]){
+  c.syncNativeWidget({events:[bad,next]});
+  assert.equal(messages.at(-1).event.id,next.id,'invalid or expired intervals remain excluded');
+ }
+});
 function fixture(status,{replaceAccess=false,network=false,background=false,otherIdentity=false}={}){
  const messages=[],access={origin:'https://synthetic.invalid',capability:'synthetic',alias:'synthetic',revision:'synthetic'};
  const c=vm.createContext({access,AbortSignal,H2OIdentity:{session:()=>({...access,...(otherIdentity?{alias:'other-identity'}:{})})},syncNativeWidget:value=>messages.push(value),fetch:async()=>{if(replaceAccess)c.access={...access};if(background)c.access=null;if(network)throw new TypeError('Load failed');return {ok:false,status,json:async()=>({error:'Synthetic failure'})};}});

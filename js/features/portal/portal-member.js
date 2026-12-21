@@ -566,14 +566,16 @@
   // unsupported dates or control characters in a display field.
   const selected=g.CalendarPresentation.widgetEvents(Array.isArray(result.events)?result.events:[],now).filter(event=>{
    const start=Number(event.start),end=Number(event.end);
-   return Number.isFinite(start)&&Number.isFinite(end)&&start>0&&end>start&&end>now&&end-start<7*day&&start<now+366*day;
+   return Number.isFinite(start)&&Number.isFinite(end)&&start>0&&(end>start||(!event.allDay&&end===start))&&end>now&&end-start<7*day&&start<now+366*day;
   });
   if(!selected.length){bridge.postMessage({action:'empty',stale:!!result.stale});return;}
   const widgetText=(value,limit)=>String(value).replace(/[\p{Cc}\p{Cf}]+/gu,' ').replace(/\s+/gu,' ').trim().slice(0,limit).replace(/[\uD800-\uDBFF]$/u,'');
   const events=selected.map(event=>({
    id:typeof event.id==='string'?event.id:'',version:Number.isSafeInteger(event.version)?event.version:0,
    canReply:event.canReply!==false,reminded:!!event.remindedAt,
-   title:widgetText(eventTopic(event),100)||'Termin',start:Number(event.start),end:Number(event.end),allDay:!!event.allDay,
+   title:widgetText(eventTopic(event),100)||'Termin',start:Number(event.start),allDay:!!event.allDay,
+   // The installed bridges require a positive interval. Only the widget payload is padded.
+   end:Number(event.end)===Number(event.start)?Number(event.start)+1:Number(event.end),
    location:widgetText(event.location||'GH Wasser',100)||'GH Wasser',
    clothing:widgetText(event.clothing==='Einsatz'?'Einsatzkleidung':event.clothing||'',80),
    status:['yes','excused','maybe'].includes(event.status)?event.status:'open'
