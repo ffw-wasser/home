@@ -6,6 +6,8 @@
  function eventIsToday(event){return calendarDay(event.start)===calendarDay(Date.now());}
  // Anchor Berlin calendar dates at UTC noon so weeks stay stable across DST changes.
  function calendarDay(stamp){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(stamp));}
+ const agendaDayLength=86400000;
+ const agendaNoon=day=>Date.parse(day+'T12:00:00Z');
  const agendaDateFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',dateStyle:'full'});
  const agendaMonthFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',month:'long',year:'numeric'});
  const agendaWeekdayFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'short'});
@@ -475,14 +477,16 @@
   }
   return proposal;
  }
- const replyDateFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
- function overviewMember(member,checkBreathing=false){
+ const replyDateFormat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'});
+ function overviewMember(member,{today,yesterday},checkBreathing=false){
   const row=node('div'),name=node('span',member.name);
   row.className='portal-overview-person';name.className='portal-overview-name';row.append(name);
   if(checkBreathing){name.classList.add('portal-reply-breathing-check');name.title='Atemschutz-Nachweise prüfen';name.setAttribute('aria-label',member.name+' · Atemschutz-Nachweise prüfen');}
   const when=member.updatedAt;
   if(member.status!=='open'&&Number.isSafeInteger(when)&&when>0&&when<=8640000000000000){
-   const time=node('time',replyDateFormat.format(when)+' · '+agendaClockFormat.format(when));
+   const day=calendarDay(when);
+   const label=day===today?'Heute':day===yesterday?'Gestern':replyDateFormat.format(when);
+   const time=node('time',label+' · '+agendaClockFormat.format(when));
    time.dateTime=new Date(when).toISOString();time.title='Letzte gespeicherte Rückmeldung';row.append(time);
   }
   return row;
@@ -493,17 +497,19 @@
   try{const result=await api('overview',{eventId:event.id});if(request!==overviewRequest||version!==generation||!overviewDialog.open)return;content.replaceChildren();
    const summary=node('div');summary.className='portal-overview-summary';content.append(summary);
    const currentEvent=result.event||event;
+   const today=calendarDay(Date.now());
+   const replyDays={today,yesterday:new Date(agendaNoon(today)-agendaDayLength).toISOString().slice(0,10)};
    if(currentEvent.participation){const notice=node('p');paintParticipation(notice,currentEvent);summary.append(notice);}
    if(result.staffingProposal?.assignments.length)summary.append(staffingProposal(result.staffingProposal,currentEvent));
    const groupByFunction=result.functionsVersion===2&&currentEvent.attendanceType!=='Fitness'&&currentEvent.sessionType!=='Fitness';
    if(result.stale)summary.append(node('p','Die Terminangaben konnten gerade nicht aktualisiert werden. Die Rückmeldungen sind aktuell.'));
    for(const [value,label] of [['yes','Zugesagt'],['excused','Absage'],['maybe','Noch unsicher'],['open','Ohne Rückmeldung']]){
     const people=result.members.filter(m=>m.status===value).sort((a,b)=>a.name.localeCompare(b.name,'de'));const section=node('section'),heading=node('h3',label),count=node('span',String(people.length));section.className='portal-overview-status';section.dataset.status=value;count.className='portal-overview-count';heading.append(count);section.append(heading);summary.append(section);
-    if(value!=='yes'||!people.length||!groupByFunction){const names=node('div');names.className='portal-overview-names';for(const member of people)names.append(overviewMember(member));if(!people.length)names.append(node('span','Keine'));section.append(names);continue;}
+    if(value!=='yes'||!people.length||!groupByFunction){const names=node('div');names.className='portal-overview-names';for(const member of people)names.append(overviewMember(member,replyDays));if(!people.length)names.append(node('span','Keine'));section.append(names);continue;}
     const groups=node('div');groups.className='portal-reply-functions';
     for(const [role,label] of [['GF','Gruppenführer'],['AGT','Atemschutz'],['Maschinist','Maschinist'],['other','Weitere Zusagen']]){
      const list=people.filter(m=>(['GF','Maschinist','AGT'].find(r=>m.functions?.includes(r))||'other')===role),section=node('section'),names=node('div');names.className='portal-overview-names';
-     for(const member of list)names.append(overviewMember(member,role==='AGT'&&member.breathingNeedsCheck!==false));
+     for(const member of list)names.append(overviewMember(member,replyDays,role==='AGT'&&member.breathingNeedsCheck!==false));
      if(!list.length)names.textContent='Keine';section.dataset.replyFunction=role;section.append(node('h4',label+' ('+list.length+')'),names);groups.append(section);
     }
     const note=node('details'),noteHeading=node('summary','Hinweise zur Einteilung');note.className='portal-overview-note';note.append(noteHeading,node('p','Jede Person einmal · Gruppenführer und Maschinisten stehen in ihrer eigenen Rubrik. Atemschutz: übrige Zusagen mit Atemschutz-Häkchen. Orange: Nachweise fehlen, sind abgelaufen oder nicht aktuell prüfbar. Keine feste Einteilung.'));section.append(groups,note);
@@ -628,8 +634,6 @@
   history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
  function collapseAnsweredCards(){for(const event of latestResult?.events||[]){const entry=document.getElementById('portal-event-'+event.id)?.parentElement;if(entry)setFirstReply(entry,false);}}
- const agendaDayLength=86400000;
- const agendaNoon=day=>Date.parse(day+'T12:00:00Z');
  function agendaDayGroups(events,today){
   const byDay=new Map(),start=agendaNoon(today);
   // One visible week even with no events. The regular calendar feed is bounded
