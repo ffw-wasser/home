@@ -13,6 +13,7 @@ test('Teilen erscheint erst in geladener Rückmeldungsübersicht und ausschließ
  for(const [leader,fitnessTrainer,allowed] of [[true,false,true],[false,false,false],[false,true,false],[true,true,false]]){
   const c=vm.createContext({Intl,Date,Number,encodeURIComponent,g:{},date:()=> 'Freitag · 19:30 Uhr',generation:1,latestResult:{leader,fitnessTrainer},overviewDialog:null,overviewRequest:0,node:(tag,text)=>new Element(tag,text),document:{body:new Element('body'),createElementNS:(_,tag)=>new Element(tag)},api:async()=>({members:[],event:{id:'a'.repeat(43),title:'Probe',start:Date.now()+86400000}})});
   vm.runInContext(source.slice(source.indexOf(' function whatsappTermLink('),source.indexOf(' function paint(')),c);
+  vm.runInContext(source.slice(source.indexOf(' function calendarDay('),source.indexOf(' function agendaStatus(')),c);
   vm.runInContext(source.slice(source.indexOf(' function closeOverview('),source.indexOf(' function responseBadge(')),c);
   await c.showOverview({id:'a'.repeat(43),title:'Probe',start:Date.now()+86400000});
   function find(n){return n.className==='portal-whatsapp-share'||n.children.some(find);}

@@ -120,14 +120,21 @@ const root=path.resolve(__dirname,'..');
  for(const person of f.people.slice(1))await f.call('subscribe',{endpoint:'https://fcm.googleapis.com/'+person.memberId},person);
  await f.call('reply',{eventId:job.event,status:'excused',expectedVersion:0,requestId:crypto.randomUUID()},f.people[1]);
  for(const person of f.people.slice(2))assert.equal((await f.call('reply',{eventId:job.event,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()},person)).status,200);
+ // Berlin enters summer time on this day. Yesterday must use calendar days,
+ // not subtract 24 hours from the time of day, and not use the device timezone.
+ const testReplyTimes=[['2026-03-29T22:10:00Z','Heute · 00:10'],['2026-03-29T21:59:00Z','Gestern · 23:59'],['2026-03-28T22:59:00Z','28.03. · 23:59'],['2026-03-27T18:17:00Z','27.03. · 19:17'],['2026-03-29T09:32:00Z','Gestern · 11:32']];
+ for(const [index,[iso]] of testReplyTimes.entries()) {
+  f.sql.prepare('UPDATE portal_replies SET updated_at=? WHERE event=? AND member=?').run(Date.parse(iso),job.event,f.people[index].memberId);
+ }
+ await page.clock.setFixedTime(new Date('2026-03-29T22:15:00Z')); // Monday 00:15 in Berlin
  await entry.getByRole('button',{name:/Rückmeldungen ansehen/}).click();const overview=page.locator('.portal-overview-dialog');await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();const groups=overview.locator('.portal-reply-functions');await groups.waitFor();assert.equal(await groups.getByRole('heading',{name:'Gruppenführer (1)',exact:true}).count(),1);assert.equal(await groups.getByRole('heading',{name:'Atemschutz (1)',exact:true}).count(),1);for(const [role,name] of [['GF','Testperson 1'],['AGT','Testperson 3'],['Maschinist','Testperson 4'],['other','Testperson 5']]){assert.equal((await groups.locator('[data-reply-function="'+role+'"] .portal-overview-name').innerText()).trim(),name);}assert.equal(await groups.getByText('Testperson 1',{exact:true}).count(),1);assert.equal(await groups.getByText('Testperson 3',{exact:true}).count(),1);assert.equal(await groups.getByText('Testperson 2',{exact:true}).count(),0);
- const saved=(await f.call('overview',{eventId:job.event},person)).value.members.find(m=>m.name==='Testperson 1').updatedAt;
- const storedTime=overview.locator('[data-reply-function=GF] time');
- assert.equal(await storedTime.getAttribute('datetime'),new Date(saved).toISOString());
- const berlin={timeZone:'Europe/Berlin'},day=new Intl.DateTimeFormat('de-DE',{...berlin,day:'2-digit',month:'2-digit',year:'numeric'}).format(saved);
- const clock=new Intl.DateTimeFormat('de-DE',{...berlin,hour:'2-digit',minute:'2-digit'}).format(saved);
- assert.equal(await storedTime.innerText(),day+' · '+clock);
- assert.equal(await overview.locator('[data-status=excused] time').count(),1);
+ const replyTimeSelectors=['[data-reply-function=GF] time','[data-status=excused] time','[data-reply-function=AGT] time','[data-reply-function=Maschinist] time','[data-reply-function=other] time'];
+ for(const [index,[iso,label]] of testReplyTimes.entries()){
+  const time=overview.locator(replyTimeSelectors[index]);
+  assert.equal(await time.getAttribute('datetime'),new Date(iso).toISOString());
+  assert.equal(await time.innerText(),label);
+ }
+ await page.clock.setFixedTime(new Date());
  assert.equal(await overview.locator('[data-status=open] time').count(),0);
  assert.equal(await groups.locator('.portal-reply-breathing-check').innerText(),'Testperson 3');assert.equal(await groups.locator('.portal-reply-breathing-check').getAttribute('aria-label'),'Testperson 3 · Atemschutz-Nachweise prüfen');assert.equal(await groups.locator('.portal-reply-breathing-check').evaluate(n=>getComputedStyle(n).color),'rgb(185, 80, 0)');
  for(const width of [320,390,768])for(const scale of [100,200]){await page.setViewportSize({width,height:1000});await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await overview.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'grouped overview fits '+width+'/'+scale+' '+JSON.stringify(await overview.evaluate(n=>({client:n.clientWidth,scroll:n.scrollWidth,items:[...n.querySelectorAll('*')].filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>({tag:x.tagName,class:x.className,w:x.clientWidth,s:x.scrollWidth,text:x.textContent.slice(0,40)}))}))));}await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='100%');
