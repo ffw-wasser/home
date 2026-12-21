@@ -140,7 +140,21 @@ const root=path.resolve(__dirname,'..');
  for(const width of [320,390,768])for(const scale of [100,200]){await page.setViewportSize({width,height:1000});await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await overview.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'grouped overview fits '+width+'/'+scale+' '+JSON.stringify(await overview.evaluate(n=>({client:n.clientWidth,scroll:n.scrollWidth,items:[...n.querySelectorAll('*')].filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>({tag:x.tagName,class:x.className,w:x.clientWidth,s:x.scrollWidth,text:x.textContent.slice(0,40)}))}))));}await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='100%');
  page.once('dialog',d=>d.dismiss());await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).click();assert.equal(f.sends.length,0,'cancel sends nothing');page.once('dialog',d=>d.accept());await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).click();await overview.getByRole('button',{name:'Versand fortsetzen',exact:true}).waitFor();await overview.getByRole('button',{name:'Versand fortsetzen',exact:true}).click();await overview.getByRole('button',{name:'Erinnerung abgeschickt',exact:true}).waitFor();assert.equal(f.sends.length,3);assert.equal(f.sends.some(x=>x.url.endsWith('/member-2')),false);assert.equal(await overview.getByRole('button',{name:'Erinnerung abgeschickt',exact:true}).isDisabled(),true);
  if(process.env.CAPTURE_GF_REMINDER_HELP){await page.setViewportSize({width:390,height:1700});await overview.evaluate(n=>n.scrollTop=0);await overview.screenshot({path:path.join(root,'assets/help/guide/h2o-gf-erinnerung.jpg'),type:'jpeg',quality:80,animations:'disabled'});const box=await overview.boundingBox(),file=path.join(root,'assets/help/guide/screens.json'),sizes=JSON.parse(fs.readFileSync(file,'utf8'));sizes['h2o-gf-erinnerung']={width:Math.round(box.width),height:Math.round(box.height)};fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');}
- await overview.getByRole('button',{name:'Schließen',exact:true}).click();
+ await overview.getByRole('button',{name:'Schließen',exact:true}).tap();
+
+ // iOS can leave the agenda row focused rather than focusing a tapped button.
+ const replyOverviewTrigger=entry.getByRole('button',{name:/Rückmeldungen ansehen/});
+ const returnDay=page.locator('.portal-agenda-day-row[data-today=true]');
+ await returnDay.focus();
+ await replyOverviewTrigger.evaluate(button=>button.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1})));
+ await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();
+ await overview.getByRole('button',{name:'Schließen',exact:true}).tap();
+ assert.equal(await returnDay.evaluate(row=>row===document.activeElement),false,'touch must not restore focus to the full day row');
+ assert.equal(await replyOverviewTrigger.evaluate(button=>button===document.activeElement&&getComputedStyle(button).outlineStyle==='none'),true,'touch restores focus to the count without drawing a ring');
+ await replyOverviewTrigger.press('Enter');
+ await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();
+ await page.keyboard.press('Escape');
+ assert.equal(await replyOverviewTrigger.evaluate(button=>button===document.activeElement&&getComputedStyle(button).outlineStyle==='solid'),true,'keyboard returns to the count with visible focus');
 
  // Provider failures must remain visible after a later successful batch.
  f.clock.now+=61000;f.c.NativePush.ready=()=>true;f.c.NativePush.send=async()=>new Response(JSON.stringify({reason:'InvalidProviderToken'}),{status:403});

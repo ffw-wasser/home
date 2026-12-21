@@ -80,7 +80,7 @@
   const canCycle=event.canReply!==false&&event.start>Date.now()&&agendaStatus(event)[0]!=='info';
   const canOverview=event.canManage===true||result.leader;
   const response=node('span'),status=node(canCycle?'button':'span'),count=node(canOverview?'button':'span');
-  if(canOverview){count.type='button';count.setAttribute('aria-haspopup','dialog');count.onclick=()=>{const current=latestResult?.events?.find(e=>e.id===event.id);if(current&&(current.canManage===true||latestResult.leader))showOverview(current);};}
+  if(canOverview){count.type='button';count.setAttribute('aria-haspopup','dialog');count.onclick=()=>{const current=latestResult?.events?.find(e=>e.id===event.id);if(current&&(current.canManage===true||latestResult.leader))showOverview(current,count);};}
   let chooser;
   if(canCycle){
    chooser=node('span');
@@ -312,8 +312,27 @@
    if(version!==generation)return;
   }while(requestedStaffing!==staffingRevision);
   loaded=true;paint(result);readyResult=result;if(result.fitnessTrainer!==true)evidence=refreshEvidence(version);$('status').textContent=!result.configured?'Der Kalender wird von der Verwaltung noch verbunden.':(result.stale?'Kalender konnte nicht aktuell geprüft werden. Angezeigt bleibt der letzte Stand. ':'')+'Zuletzt aktualisiert: '+new Date(result.fetchedAt).toLocaleString('de-DE')+'.';}catch(e){if(version===generation){if([401,403].includes(e.status)){startupReplyRequest=null;if(typeof syncNativeWidget==='function')syncNativeWidget(null);}const network=e.name==='TimeoutError'||e.name==='AbortError'||e instanceof TypeError||/abort|load failed|fetch/i.test(e.message||'');$('status').textContent=(navigator.onLine===false?'Offline. ':network?(g.ConnectionStatus?.message(e)||'Die Kalenderverbindung wurde unterbrochen. Bitte erneut versuchen.')+' ':e.message)+(loaded?' Der zuletzt geladene Stand bleibt angezeigt.':'');}}finally{if(version===generation){busy=false;controls();if(typeof onReady==='function')onReady(readyResult);checkStartupReply(readyResult);schedule();}await evidence;}}
- let overviewDialog=null,overviewRequest=0;
- function closeOverview(){overviewRequest++;overviewDialog?.close();}
+ let overviewDialog=null,overviewRequest=0,overviewOpener=null;
+ function closeOverview(event){
+  const opener=overviewOpener;
+  overviewOpener=null;overviewRequest++;
+  overviewDialog?.close();
+  if(!event||!opener)return;
+  // Touch does not always focus the opener before showModal (e.g. on iOS).
+  const button=opener.button.isConnected?opener.button:document.getElementById('portal-event-'+opener.eventId)?.parentElement?.querySelector('button.portal-agenda-confirmed');
+  if(!button)return;
+  if(event.type==='click'&&event.detail>0){
+   const reset=()=>{
+    delete button.dataset.overviewPointerReturn;
+    button.removeEventListener('blur',reset);
+    button.removeEventListener('keydown',reset);
+   };
+   button.dataset.overviewPointerReturn='true';
+   button.addEventListener('blur',reset);
+   button.addEventListener('keydown',reset);
+  }
+  button.focus({preventScroll:true});
+ }
  function staffingSeat(assignment,compact=false){
   const additions=assignment.additionalRoles||[];
   const {role,withoutBreathing}=g.CalendarPresentation.crewAssignmentParts({
@@ -491,8 +510,9 @@
   }
   return row;
  }
- async function showOverview(event){
-  if(!overviewDialog){overviewDialog=node('dialog');overviewDialog.className='portal-calendar-dialog portal-overview-dialog';overviewDialog.setAttribute('aria-labelledby','portal-overview-title');document.body.append(overviewDialog);overviewDialog.addEventListener('close',()=>{overviewRequest++;});}
+ async function showOverview(event,opener){
+  if(opener)overviewOpener={button:opener,eventId:event.id};
+  if(!overviewDialog){overviewDialog=node('dialog');overviewDialog.className='portal-calendar-dialog portal-overview-dialog';overviewDialog.setAttribute('aria-labelledby','portal-overview-title');document.body.append(overviewDialog);overviewDialog.addEventListener('close',()=>{if(!overviewDialog.open)overviewRequest++;});overviewDialog.addEventListener('cancel',event=>{event.preventDefault();closeOverview(event);});}
   const request=++overviewRequest,version=generation,heading=node('h2','Rückmeldungen'),title=node('p',event.title),content=node('div','Rückmeldungen werden geladen …'),close=node('button','Schließen');heading.id='portal-overview-title';close.type='button';close.className='portal-overview-close';close.textContent='×';close.setAttribute('aria-label','Schließen');close.onclick=closeOverview;const header=node('div');header.className='portal-overview-heading';header.append(heading,close);title.className='portal-overview-topic';const meta=node('p',date(event));meta.className='portal-overview-date';overviewDialog.replaceChildren(header,title,meta,content);if(!overviewDialog.open)overviewDialog.showModal();
   try{const result=await api('overview',{eventId:event.id});if(request!==overviewRequest||version!==generation||!overviewDialog.open)return;content.replaceChildren();
    const summary=node('div');summary.className='portal-overview-summary';content.append(summary);

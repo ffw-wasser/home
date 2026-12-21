@@ -1929,6 +1929,7 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
 #portal-events button.portal-agenda-confirmed { width: auto; max-width: 100%; min-height: 44px; margin: 0; padding: .35rem .55rem; border: 0; border-radius: .75rem; background: #edf1f5; color: #344454; box-shadow: none; white-space: normal; overflow-wrap: anywhere; }
 #portal-events button.portal-agenda-confirmed::after { content: ''; display: inline-block; width: .42em; height: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); margin-inline-start: .45em; vertical-align: .1em; }
 #portal-events button.portal-agenda-confirmed:focus-visible { outline: 3px solid #176eb1; outline-offset: 2px; }
+#portal-events button.portal-agenda-confirmed[data-overview-pointer-return]:focus { outline: none; }
 #portal-events button.portal-agenda-confirmed:active { background: #dce2e8; }
 
 .portal-agenda-count-symbol { display: inline-block; width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; margin-inline-end: .3em; }
