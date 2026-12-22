@@ -86,6 +86,22 @@ test('Feuerrot ist die neue Standardfarbe im Jahresplan, gespeicherte Farben ble
  assert.deepEqual((await year()).yearGroupColors,[{label:'Abt. Wasser',color:'#A72920'}]);
  assert.equal(f.c.CalendarPresentation.yearGroupDesign({name:'OR'}).color,'#86552F');
 });
+test('Ortschaftsrat verwendet OR und die konfigurierte Farbe in Jahresplan und Legende',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
+ let state=await get();state.groups.push({id:'council',name:'Ortschaftsrat',keywords:[],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#00aa77'});
+ const save=async state=>f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true);
+ assert.equal((await save(state)).status,200);state=await get();assert.equal(state.yearAbbreviationVersion,1);assert.equal(state.groups.at(-1).yearColor,'#00AA77');
+ f.raw(ics(['BEGIN:VEVENT\r\nUID:or-term\r\nDTSTART:20260616T180000Z\r\nDTEND:20260616T190000Z\r\nSUMMARY:OR Sitzung\r\nDESCRIPTION:Gruppen: Ortschaftsrat\r\nEND:VEVENT']));
+ const year=async()=> (await f.call('year',{year:2026})).value.events[0];
+ let entry=await year();assert.deepEqual(entry.yearGroups,['or']);assert.deepEqual(entry.yearGroupColors,[{label:'OR',color:'#00AA77'}]);
+ const legend=f.c.CalendarPresentation.yearLegendStyles([entry],false);assert.equal(legend.filter(g=>g.label==='OR').length,1);assert.equal(legend.find(g=>g.label==='OR').color,'#00AA77');assert.equal(legend.some(g=>g.label==='Ortschaftsrat'),false);
+ assert.equal((await f.call('year',{year:2026},f.people[1])).value.events.length,0);
+ state.groups.at(-1).yearAbbreviation='Rat';assert.equal((await save(state)).status,200);state=await get();assert.equal(state.groups.at(-1).yearAbbreviation,'Rat');entry=await year();assert.deepEqual(entry.yearGroupColors,[{label:'Rat',color:'#00AA77',paletteKey:'or'}]);assert.equal(f.c.CalendarPresentation.yearLegendStyles([entry],false).some(g=>g.label==='OR'),false);
+ delete state.groups.at(-1).yearAbbreviation;assert.equal((await save(state)).status,200);state=await get();assert.equal(state.groups.at(-1).yearAbbreviation,'Rat','legacy UI preserves abbreviation');
+ assert.equal(state.groups.at(-1).name,'Ortschaftsrat');assert.deepEqual(state.groups.at(-1).memberIds,[f.people[0].memberId]);
+ for(const invalid of ['<OR>','x'.repeat(17),'\u007fOR']){state.groups.at(-1).yearAbbreviation=invalid;assert.equal((await save(state)).status,400);}
+ state=await get();state.groups.at(-1).yearAbbreviation=null;state.groups.at(-1).yearColor=null;assert.equal((await save(state)).status,200);assert.deepEqual((await year()).yearGroupColors,[{label:'OR',color:'#86552F'}]);
+});
 test('Eigene Gruppenfarbe: nur Verwaltung speichert, alte Clients behalten Farbe, persönliche Jahresansicht erhält sichtbare Farbe',async()=>{
  const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
  let state=await get();state.groups.push({id:'custom-or',name:'OR',keywords:['OR'],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#aa00bb'});

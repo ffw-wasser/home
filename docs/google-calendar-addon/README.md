@@ -30,6 +30,10 @@ Das Thema **Probe mit Emmendingen** bleibt in Terminkarten und Widgets vollstän
 Nur ein ausdrücklich abgetrennter Typvorspann wie `Probe: Löschangriff` wird in der
 Anzeige gekürzt; die Terminart bleibt separat sichtbar, der Google-Titel unverändert.
 
+## Kürzel im Jahresplan
+
+In **Kalender & Gruppen → Gruppen → Gruppe bearbeiten** lässt sich neben der Farbe ein optionales Kürzel für Jahresplan und PDF speichern (bis zu 16 Zeichen). Ortschaftsrat wird automatisch als OR dargestellt. Der vollständige Gruppenname und die Mitgliederzuordnung bleiben unverändert; für Google gilt weiterhin der vollständige Gruppenname.
+
 ## Beobachter für alle Gruppen
 
 Unter **Kalender & Gruppen → Gruppen → Beobachter für alle Gruppen** wählt die

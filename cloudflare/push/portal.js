@@ -906,12 +906,12 @@
   if(path.startsWith('/portal/theater/')||path.startsWith('/admin/portal/theater/'))return g.TheaterService.route(path,data,env,admin,record,roster);
   if(path==='/admin/portal/groups'){
    const current=await audienceGroups(env);
-   if(data.groups===undefined)return {...current,attendanceModeVersion:1,yearColorVersion:1,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer})=>({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer}))};
+   if(data.groups===undefined)return {...current,attendanceModeVersion:1,yearColorVersion:1,yearAbbreviationVersion:1,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer})=>({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer}))};
    if(!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion!==current.version)fail('Gruppen wurden inzwischen geändert. Bitte neu laden.');
    let groups;try{groups=g.PortalGroups.validate(data.groups);}catch(e){fail(e.message,400);}
    // Old clients that do not yet edit colours may still save group attendance
    // and membership. Only an explicit null restores the annual-plan default.
-   for(const group of groups){const prior=current.groups.find(item=>item.id===group.id);if(group.yearColor===undefined&&prior?.yearColor!==undefined)group.yearColor=prior.yearColor;}
+   for(const group of groups){const prior=current.groups.find(item=>item.id===group.id);if(group.yearColor===undefined&&prior?.yearColor!==undefined)group.yearColor=prior.yearColor;if(group.yearAbbreviation===undefined&&prior?.yearAbbreviation!==undefined)group.yearAbbreviation=prior.yearAbbreviation;}
    for(const group of groups)if(group.trainerIds?.some(id=>!roster?.members.some(person=>person.id===id)))fail('Bitte nur vorhandene Mitglieder als Trainer zuordnen.',400);
    const oldIds=new Set(current.groups.flatMap(group=>group.memberIds));
    if(groups.some(group=>group.memberIds.some(id=>!roster?.members.some(m=>m.id===id)&&!oldIds.has(id))))fail('Mitglied nicht mehr vorhanden. Bitte neu laden.',400);

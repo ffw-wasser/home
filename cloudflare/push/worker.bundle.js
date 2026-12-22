@@ -20501,37 +20501,42 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
  function yearGroupKeys(names){
   const found=new Set();
   for(const name of names||[]){
-   const word=String(name).toLocaleLowerCase('de-DE').trim().match(/^(or|seg|abc|fitness)(?:$|[\s(/-])/);
-   found.add(word?word[1]:'wasser');
+   const word=String(name).toLocaleLowerCase('de-DE').trim().match(/^(ortschaftsrat|or|seg|abc|fitness)(?:$|[\s(/-])/);
+   found.add(word?(word[1]==='ortschaftsrat'?'or':word[1]):'wasser');
   }
   return yearGroups.filter(group=>group.id!=='birthday'&&found.has(group.id)).map(group=>group.id);
  }
  const validYearColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ // The full group name and the calendar abbreviation share one legend entry.
+ const yearGroupLabel=name=>/^(?:or|ortschaftsrat)$/i.test(String(name).trim())?'OR':name;
  function yearGroupStyles(keys,birthday=false,custom){
   if(birthday)return [yearGroups.at(-1)];
   if(Array.isArray(custom)){
-   const safe=custom.filter(group=>group&&validYearColor(group.color)&&typeof group.label==='string'&&group.label.trim()&&group.label.length<=80&&!/[\x00-\x1f<>]/.test(group.label)).map(group=>({label:group.label,color:group.color.toUpperCase()}));
+   const safe=custom.filter(group=>group&&validYearColor(group.color)&&typeof group.label==='string'&&group.label.trim()&&group.label.length<=80&&!/[\x00-\x1f<>]/.test(group.label)).map(group=>({label:yearGroupLabel(group.label),color:group.color.toUpperCase(),...(yearGroups.some(base=>base.id===group.paletteKey&&base.id!=='birthday')?{paletteKey:group.paletteKey}:{})}));
    if(safe.length)return [...new Map(safe.map(group=>[group.label+'|'+group.color,group])).values()];
   }
   const found=yearGroups.filter(group=>group.id!=='birthday'&&Array.isArray(keys)&&keys.includes(group.id));
   return found.length?found:[yearGroups[0]];
  }
  function yearGroupDesign(group){
-  const base=yearGroupStyles(yearGroupKeys([group.name]))[0];
-  return validYearColor(group.yearColor)?{label:group.name,color:group.yearColor.toUpperCase()}:base;
+  const base=yearGroupStyles(yearGroupKeys([group.name]))[0],customColor=validYearColor(group.yearColor),abbreviation=typeof group.yearAbbreviation==='string'&&group.yearAbbreviation.trim()&&group.yearAbbreviation.length<=16&&!/[\x00-\x1f\x7f<>]/.test(group.yearAbbreviation)?group.yearAbbreviation.trim():null;
+  if(!customColor&&!abbreviation)return base;
+  const label=yearGroupLabel(abbreviation||(customColor?group.name:base.label));
+  return {label,color:customColor?group.yearColor.toUpperCase():base.color,...(label!==base.label&&(base.id!=='wasser'||group.general===true)?{paletteKey:base.id}:{})};
  }
  function yearGroupColors(groups){
-  return [...new Map(groups.map(yearGroupDesign).map(({label,color})=>[label+'|'+color,{label,color}])).values()];
+  return [...new Map(groups.map(yearGroupDesign).map(({label,color,paletteKey})=>[label+'|'+color,{label,color,...(paletteKey?{paletteKey}:{})}])).values()];
  }
  function yearLegendStyles(events,includeBirthdays=true){
-  const actual=new Map();
+  const actual=new Map(),covered=new Set();
   for(const event of events)for(const group of yearGroupStyles(event.yearGroups,event.birthday||event.kind==='birthday',event.yearGroupColors)){
    if(!includeBirthdays&&(event.birthday||event.kind==='birthday'))continue;
+   if(group.paletteKey)covered.add(group.paletteKey);
    if(!actual.has(group.label))actual.set(group.label,new Map());
    actual.get(group.label).set(group.color,group);
   }
   const defaults=yearGroups.filter(group=>includeBirthdays||group.id!=='birthday');
-  return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
+  return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:covered.has(group.id)?[]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
  }
  function plain(value,max=4000){
   const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
@@ -20730,6 +20735,7 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
   return groups.map(group=>{
    if(!group||!safe(group.id,80)||ids.has(group.id)||!safe(group.name,80)||names.has(normalize(group.name))||!['active','agt','leader','age','committee','manual'].includes(group.source)||typeof group.enabled!=='boolean'||typeof group.general!=='boolean'||!Array.isArray(group.keywords)||group.keywords.length>200||!Array.isArray(group.memberIds)||group.memberIds.length>500||group.memberIds.some(id=>!safe(id,200))||new Set(group.memberIds).size!==group.memberIds.length)throw Error('Gruppenname, Kennzeichen oder Mitgliederauswahl ungültig oder doppelt.');
    if(group.yearColor!==undefined&&group.yearColor!==null&&(typeof group.yearColor!=='string'||!/^#[0-9a-f]{6}$/i.test(group.yearColor)))throw Error('Ungültige Jahresplanfarbe der Gruppe.');
+   if(group.yearAbbreviation!==undefined&&group.yearAbbreviation!==null&&(!safe(group.yearAbbreviation,16)||/\x7f/.test(group.yearAbbreviation)))throw Error('Jahresplankürzel: höchstens 16 Zeichen, ohne Sondersteuerzeichen.');
    if(group.attendanceRequired!==undefined&&typeof group.attendanceRequired!=='boolean')throw Error('Ungültige Anwesenheitseinstellung der Gruppe.');
    if(group.trainerIds!==undefined&&(!Array.isArray(group.trainerIds)||group.trainerIds.length>50||new Set(group.trainerIds).size!==group.trainerIds.length||group.trainerIds.some(id=>!safe(id,200))))throw Error('Ungültige Fitnesstrainer-Zuordnung.');
    if(group.trainerIds?.length&&normalize(group.name)!=='fitness')throw Error('Fitnesstrainer sind ausschließlich der Fitnessgruppe zugeordnet.');
@@ -20738,7 +20744,7 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
    ids.add(group.id);names.add(normalize(group.name));
    const keywords=group.keywords.map(word=>{const key=normalize(word);if(!safe(word,80)||!key||words.has(key))throw Error('Schlagwort ungültig oder mehrfach vergeben: '+String(word).slice(0,80));words.add(key);return word.trim();});
    total+=keywords.length;if(total>2000)throw Error('Höchstens 2000 Schlagwörter insgesamt erlaubt.');
-   return {id:group.id,name:group.name.trim(),source:group.source,enabled:group.enabled,general:group.general,keywords,memberIds:[...group.memberIds],...(group.yearColor!==undefined?{yearColor:group.yearColor===null?null:group.yearColor.toUpperCase()}:{}),...(group.attendanceRequired!==undefined?{attendanceRequired:group.attendanceRequired}:{}),...(group.trainerIds!==undefined?{trainerIds:[...group.trainerIds]}:{}),...(group.minimumParticipation!==undefined?{minimumParticipation:group.minimumParticipation}:{}),...(group.maximumParticipation!==undefined?{maximumParticipation:group.maximumParticipation}:{})};
+   return {id:group.id,name:group.name.trim(),source:group.source,enabled:group.enabled,general:group.general,keywords,memberIds:[...group.memberIds],...(group.yearColor!==undefined?{yearColor:group.yearColor===null?null:group.yearColor.toUpperCase()}:{}),...(group.yearAbbreviation!==undefined?{yearAbbreviation:group.yearAbbreviation===null?null:group.yearAbbreviation.trim()}:{}),...(group.attendanceRequired!==undefined?{attendanceRequired:group.attendanceRequired}:{}),...(group.trainerIds!==undefined?{trainerIds:[...group.trainerIds]}:{}),...(group.minimumParticipation!==undefined?{minimumParticipation:group.minimumParticipation}:{}),...(group.maximumParticipation!==undefined?{maximumParticipation:group.maximumParticipation}:{})};
   });
  }
  function members(group,roster){const selected=group.source==='manual'?new Set(group.memberIds):null;return (roster?.members||[]).filter(m=>group.source==='manual'?selected.has(m.id):m.fitnessTrainer===true?false:group.source==='agt'?m.agt===true:group.source==='leader'?m.leader===true:group.source==='committee'?m.committeeMember===true:group.source==='age'?m.ageDepartment===true:m.ageDepartment!==true).map(m=>m.id);}
@@ -23634,12 +23640,12 @@ g.PortalHydrants={schema,route};
   if(path.startsWith('/portal/theater/')||path.startsWith('/admin/portal/theater/'))return g.TheaterService.route(path,data,env,admin,record,roster);
   if(path==='/admin/portal/groups'){
    const current=await audienceGroups(env);
-   if(data.groups===undefined)return {...current,attendanceModeVersion:1,yearColorVersion:1,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer})=>({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer}))};
+   if(data.groups===undefined)return {...current,attendanceModeVersion:1,yearColorVersion:1,yearAbbreviationVersion:1,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer})=>({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer}))};
    if(!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion!==current.version)fail('Gruppen wurden inzwischen geändert. Bitte neu laden.');
    let groups;try{groups=g.PortalGroups.validate(data.groups);}catch(e){fail(e.message,400);}
    // Old clients that do not yet edit colours may still save group attendance
    // and membership. Only an explicit null restores the annual-plan default.
-   for(const group of groups){const prior=current.groups.find(item=>item.id===group.id);if(group.yearColor===undefined&&prior?.yearColor!==undefined)group.yearColor=prior.yearColor;}
+   for(const group of groups){const prior=current.groups.find(item=>item.id===group.id);if(group.yearColor===undefined&&prior?.yearColor!==undefined)group.yearColor=prior.yearColor;if(group.yearAbbreviation===undefined&&prior?.yearAbbreviation!==undefined)group.yearAbbreviation=prior.yearAbbreviation;}
    for(const group of groups)if(group.trainerIds?.some(id=>!roster?.members.some(person=>person.id===id)))fail('Bitte nur vorhandene Mitglieder als Trainer zuordnen.',400);
    const oldIds=new Set(current.groups.flatMap(group=>group.memberIds));
    if(groups.some(group=>group.memberIds.some(id=>!roster?.members.some(m=>m.id===id)&&!oldIds.has(id))))fail('Mitglied nicht mehr vorhanden. Bitte neu laden.',400);
@@ -24535,7 +24541,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"59a13ec1efb817dce9cc786243ac3aece69ba9a6089b6a19b7537db1152e7600",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"d9657fb8e6b4461c7ac8845847eb96f32a696f5ea4685ec5fdcf71c9d4ec705e",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

@@ -74,7 +74,7 @@
       const time=e.allDay?'Ganztägig':starts<key?'Fortsetzung':clock;
       const groups=g.CalendarPresentation.yearGroupStyles(e.yearGroups,false,e.yearGroupColors),stripe=groups.map((group,i)=>group.color+' '+(i*100/groups.length)+'% '+((i+1)*100/groups.length)+'%').join(', ');
       details.style.setProperty('--event-stripe','linear-gradient(to bottom,'+stripe+(groups.length===1?','+groups[0].color:'')+')');
-      details.style.setProperty('--event-bg',groups.length===1?groups[0].color+'16':'#f3f6f8');details.dataset.yearGroups=(e.yearGroups||groups.map(group=>group.id).filter(Boolean)).join(',');details.dataset.yearGroupColors=JSON.stringify(groups.map(({label,color})=>({label,color})));
+      details.style.setProperty('--event-bg',groups.length===1?groups[0].color+'16':'#f3f6f8');details.dataset.yearGroups=(e.yearGroups||groups.map(group=>group.id).filter(Boolean)).join(',');details.dataset.yearGroupColors=JSON.stringify(groups.map(({label,color,paletteKey})=>({label,color,...(paletteKey?{paletteKey}:{})})));
       details.setAttribute('aria-label',groups.map(group=>group.label).join(' / ')+': '+e.title);
       const summary=node('summary',time+' · '+e.title);details.append(summary);
       if(groups.length>1){const groupLabel=node('small',groups.map(group=>group.label).join(' · '));groupLabel.className='year-plan-event-groups';summary.append(groupLabel);}

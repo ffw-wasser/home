@@ -15,37 +15,42 @@
  function yearGroupKeys(names){
   const found=new Set();
   for(const name of names||[]){
-   const word=String(name).toLocaleLowerCase('de-DE').trim().match(/^(or|seg|abc|fitness)(?:$|[\s(/-])/);
-   found.add(word?word[1]:'wasser');
+   const word=String(name).toLocaleLowerCase('de-DE').trim().match(/^(ortschaftsrat|or|seg|abc|fitness)(?:$|[\s(/-])/);
+   found.add(word?(word[1]==='ortschaftsrat'?'or':word[1]):'wasser');
   }
   return yearGroups.filter(group=>group.id!=='birthday'&&found.has(group.id)).map(group=>group.id);
  }
  const validYearColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ // The full group name and the calendar abbreviation share one legend entry.
+ const yearGroupLabel=name=>/^(?:or|ortschaftsrat)$/i.test(String(name).trim())?'OR':name;
  function yearGroupStyles(keys,birthday=false,custom){
   if(birthday)return [yearGroups.at(-1)];
   if(Array.isArray(custom)){
-   const safe=custom.filter(group=>group&&validYearColor(group.color)&&typeof group.label==='string'&&group.label.trim()&&group.label.length<=80&&!/[\x00-\x1f<>]/.test(group.label)).map(group=>({label:group.label,color:group.color.toUpperCase()}));
+   const safe=custom.filter(group=>group&&validYearColor(group.color)&&typeof group.label==='string'&&group.label.trim()&&group.label.length<=80&&!/[\x00-\x1f<>]/.test(group.label)).map(group=>({label:yearGroupLabel(group.label),color:group.color.toUpperCase(),...(yearGroups.some(base=>base.id===group.paletteKey&&base.id!=='birthday')?{paletteKey:group.paletteKey}:{})}));
    if(safe.length)return [...new Map(safe.map(group=>[group.label+'|'+group.color,group])).values()];
   }
   const found=yearGroups.filter(group=>group.id!=='birthday'&&Array.isArray(keys)&&keys.includes(group.id));
   return found.length?found:[yearGroups[0]];
  }
  function yearGroupDesign(group){
-  const base=yearGroupStyles(yearGroupKeys([group.name]))[0];
-  return validYearColor(group.yearColor)?{label:group.name,color:group.yearColor.toUpperCase()}:base;
+  const base=yearGroupStyles(yearGroupKeys([group.name]))[0],customColor=validYearColor(group.yearColor),abbreviation=typeof group.yearAbbreviation==='string'&&group.yearAbbreviation.trim()&&group.yearAbbreviation.length<=16&&!/[\x00-\x1f\x7f<>]/.test(group.yearAbbreviation)?group.yearAbbreviation.trim():null;
+  if(!customColor&&!abbreviation)return base;
+  const label=yearGroupLabel(abbreviation||(customColor?group.name:base.label));
+  return {label,color:customColor?group.yearColor.toUpperCase():base.color,...(label!==base.label&&(base.id!=='wasser'||group.general===true)?{paletteKey:base.id}:{})};
  }
  function yearGroupColors(groups){
-  return [...new Map(groups.map(yearGroupDesign).map(({label,color})=>[label+'|'+color,{label,color}])).values()];
+  return [...new Map(groups.map(yearGroupDesign).map(({label,color,paletteKey})=>[label+'|'+color,{label,color,...(paletteKey?{paletteKey}:{})}])).values()];
  }
  function yearLegendStyles(events,includeBirthdays=true){
-  const actual=new Map();
+  const actual=new Map(),covered=new Set();
   for(const event of events)for(const group of yearGroupStyles(event.yearGroups,event.birthday||event.kind==='birthday',event.yearGroupColors)){
    if(!includeBirthdays&&(event.birthday||event.kind==='birthday'))continue;
+   if(group.paletteKey)covered.add(group.paletteKey);
    if(!actual.has(group.label))actual.set(group.label,new Map());
    actual.get(group.label).set(group.color,group);
   }
   const defaults=yearGroups.filter(group=>includeBirthdays||group.id!=='birthday');
-  return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
+  return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:covered.has(group.id)?[]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
  }
  function plain(value,max=4000){
   const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
