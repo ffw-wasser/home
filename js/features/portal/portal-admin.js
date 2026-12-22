@@ -109,17 +109,23 @@
     const form=node('div');form.className='portal-group-editor';
     const field=(label,control)=>{const line=node('label',label);line.append(control);form.append(line);return control;};
     const name=field('Gruppenname',node('input'));name.className='text-input';name.maxLength=80;name.value=group.name;
-    let syncColor=refreshColor;
+    let syncColor=refreshColor,abbreviation;
+    if(groupSnapshot.yearAbbreviationVersion===1){
+     abbreviation=field('Kürzel im Jahresplan (optional)',node('input'));abbreviation.type='text';abbreviation.className='text-input';abbreviation.maxLength=16;abbreviation.value=group.yearAbbreviation??'';
+     abbreviation.placeholder=g.CalendarPresentation.yearGroupDesign({...group,yearAbbreviation:null}).label;
+     const changeAbbreviation=()=>{group.yearAbbreviation=abbreviation.value.trim()||null;mark();};abbreviation.oninput=abbreviation.onchange=changeAbbreviation;
+    }
+
     if(groupSnapshot.yearColorVersion===1){
     const color=field('Farbe im Jahresplan',node('input'));color.type='color';color.className='portal-group-color-input';color.parentElement.className='portal-group-color-field';color.setAttribute('aria-label','Farbe im Jahresplan');
     const resetColor=node('button','Standardfarbe verwenden');resetColor.type='button';resetColor.className='outline-button';form.append(resetColor);
     syncColor=()=>{color.value=g.CalendarPresentation.yearGroupDesign(group).color;resetColor.hidden=group.yearColor==null;refreshColor();};
     syncColor();
-    color.oninput=()=>{group.yearColor=color.value.toUpperCase();mark();syncColor();};
+    const rememberColor=()=>{group.yearColor=color.value.toUpperCase();mark();syncColor();};color.oninput=rememberColor;color.onchange=()=>{if(color.value.toUpperCase()!==g.CalendarPresentation.yearGroupDesign(group).color)rememberColor();};
     resetColor.onclick=()=>{group.yearColor=null;mark();syncColor();};
-    form.append(node('p','Die gewählte Farbe und der Gruppenname erscheinen bei sichtbaren Terminen im Jahresplan.'));
+    form.append(node('p','Kürzel und Farbe gelten nur für Jahresplan und PDF. Der Gruppenname bleibt für Google bestehen.'));
     }
-    name.oninput=()=>{group.name=name.value;mark();heading.textContent=name.value||'Neue Gruppe';syncColor();};
+    name.oninput=()=>{group.name=name.value;mark();heading.textContent=name.value||'Neue Gruppe';if(abbreviation)abbreviation.placeholder=g.CalendarPresentation.yearGroupDesign({...group,yearAbbreviation:null}).label;syncColor();};
     const source=field('Personen zuordnen über',node('select'));source.className='text-input';for(const [value,label] of Object.entries(groupSources)){const opt=node('option',label);opt.value=value;source.append(opt);}source.value=group.source;
     const manual=node('div');manual.className='portal-recipient-list';manual.hidden=group.source!=='manual';
     for(const person of sortedPeople(groupSnapshot.members)){
