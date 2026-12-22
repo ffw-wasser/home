@@ -5,7 +5,7 @@
  const $=id=>document.getElementById('year-plan-'+id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const format=(ms,options)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',...options}).format(new Date(ms));
  const dayKey=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
- let year=Number(dayKey(Date.now()).slice(0,4)),events=[],generation=0,privateData=false,loaded=false,loadedYear=null,source='',message='',colors=g.CalendarPresentation.defaults(),returnPage='deckel-more';
+ let year=Number(dayKey(Date.now()).slice(0,4)),events=[],generation=0,privateData=false,loaded=false,loadedYear=null,source='',message='',returnPage='deckel-more';
  function authorized(){return portal?g.H2OPortal?.hasAccess()===true:typeof oneDriveAdministrationReady==='function'&&oneDriveAdministrationReady();}
  function accessCurrent(){return authorized()&&(portal||source===g.DrinksStore.sourceKey());}
  function render(){
@@ -15,6 +15,7 @@
   if($('birthdays'))$('birthdays').disabled=!privateData;
   $('status').textContent=message;
   $('holiday-status').textContent=g.SchoolHolidays.complete(year)?'Landesweite Ferien für '+year+' vollständig erfasst.':'Für '+year+' liegen keine vollständigen Feriendaten vor. Einzelne bekannte Zeiträume werden angezeigt.';
+  const observances=new Map();for(const item of g.PublicHolidays.observancesForYear(year)){if(!observances.has(item.date))observances.set(item.date,[]);observances.get(item.date).push(item.name);}
   const today=dayKey(Date.now()),filter=$('filter').value,showBirthdays=portal&&$('birthdays')?.checked&&privateData;
   const visible=(portal?events:g.PortalCalendar.withoutDeleted(events,g.DrinksStore.sourceKey())).filter(e=>e.kind==='birthday'?showBirthdays:filter==='all'||e.kind===filter);
   const next=events.filter(e=>e.kind==='probe'&&e.end>Date.now()).sort((a,b)=>a.start-b.start)[0];
@@ -42,11 +43,16 @@
      const date=node('span',day+' '+format(noon,{weekday:'short'}));date.className='year-plan-date';const content=node('div');row.append(date,content);card.append(row);
      if($('holidays').checked)for(const holiday of g.SchoolHolidays.forDay(key)){row.classList.add('is-holiday');if(holiday.start===key||key===year+'-01-01'){const label=node('small',holiday.name);label.className='year-plan-holiday';label.dataset.holidayStart='true';content.append(label);}}
      for(const holiday of g.PublicHolidays.forDay(key)){row.classList.add('is-public-holiday');const label=node('small',holiday.name);label.className='year-plan-public-holiday';content.append(label);}
+     for(const name of observances.get(key)||[]){const label=node('small',name);label.className='year-plan-observance';content.append(label);}
      for(const {event:e,starts,time:clock} of byDay.get(key)||[]){
       const details=node('details');details.className='year-plan-event '+(e.kind==='birthday'?'is-birthday':e.kind==='probe'?'is-probe':'is-other');
       const time=e.allDay?'Ganztägig':starts<key?'Fortsetzung':clock;
-      const style=g.CalendarPresentation.style(e,colors);details.style.setProperty('--event-accent',style.accent);details.style.setProperty('--event-bg',style.background);details.dataset.eventType=g.CalendarPresentation.key(e);details.dataset.googleColor=e.googleColor||'';
+      const groups=g.CalendarPresentation.yearGroupStyles(e.yearGroups,e.kind==='birthday'),stripe=groups.map((group,i)=>group.color+' '+(i*100/groups.length)+'% '+((i+1)*100/groups.length)+'%').join(', ');
+      details.style.setProperty('--event-stripe','linear-gradient(to bottom,'+stripe+(groups.length===1?','+groups[0].color:'')+')');
+      details.style.setProperty('--event-bg',groups.length===1?groups[0].color+'16':'#f3f6f8');details.dataset.yearGroups=groups.map(group=>group.id).join(',');
+      details.setAttribute('aria-label',groups.map(group=>group.label).join(' / ')+': '+e.title);
       const summary=node('summary',(e.kind==='birthday'?'🎂 ':'')+time+' · '+e.title);details.append(summary);
+      if(groups.length>1){const groupLabel=node('small',groups.map(group=>group.label).join(' · '));groupLabel.className='year-plan-event-groups';summary.append(groupLabel);}
       if(e.id===next?.id){details.classList.add('is-next');summary.append(node('small',' · Nächster Termin'));}
       if(e.kind!=='birthday'){for(const value of [e.location,e.clothing,e.note].filter(Boolean))details.append(node('p',value));}details.dataset.note=e.note||'';
       content.append(details);
@@ -100,7 +106,7 @@
    if(epoch!==generation)return;
    if(result.year!==selected||!Array.isArray(result.events))throw Error('Für den Jahresplan bitte den aktualisierten Kalenderdienst bereitstellen.');
    const apply=result=>{
-    colors=result.colors||g.CalendarPresentation.defaults();events=(portal?result.events:g.PortalCalendar.withoutDeleted(result.events,source)).filter(e=>Number.isFinite(e.start)&&Number.isFinite(e.end));privateData=privateAccess;loaded=true;loadedYear=selected;
+    events=(portal?result.events:g.PortalCalendar.withoutDeleted(result.events,source)).filter(e=>Number.isFinite(e.start)&&Number.isFinite(e.end));privateData=privateAccess;loaded=true;loadedYear=selected;
     message=!result.configured?'Google-Kalender noch nicht eingerichtet.':(result.stale?'Kalenderstand veraltet. ':'')+(portal?'Deine freigegebenen Proben, Kalenderinformationen und dein Geburtstag. ':'Vollständiger Jahresplan für das Gerätehaus. ')+(result.fetchedAt?'Stand: '+format(result.fetchedAt,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'');
     render();
    };
@@ -127,8 +133,8 @@
  async function openPdf(){
    if(privateData&&!accessCurrent())return lock();
    if(!loaded||!privateData)return;
-   const epoch=generation,months=[...$('months').querySelectorAll('.year-plan-month')].map(month=>({title:month.querySelector('h2').textContent.replace(' · aktuell',''),days:[...month.querySelectorAll('.year-plan-day')].map(row=>({date:row.querySelector('.year-plan-date').textContent,sunday:row.classList.contains('is-sunday'),holiday:row.classList.contains('is-holiday'),publicHoliday:row.classList.contains('is-public-holiday'),birthday:Boolean(row.querySelector('.is-birthday')),holidays:[...row.querySelectorAll('.year-plan-holiday,.year-plan-public-holiday')].map(n=>n.textContent),compactHolidays:[...row.querySelectorAll('.year-plan-public-holiday,.year-plan-holiday[data-holiday-start="true"]')].map(n=>n.textContent),events:[...row.querySelectorAll('.year-plan-event')].map(event=>({title:event.querySelector('summary').firstChild.textContent.replace('🎂 ',''),details:[...event.querySelectorAll('p')].map(n=>n.textContent).filter(t=>t!==event.dataset.note).join(' · '),note:event.dataset.note||'',type:event.dataset.eventType,googleColor:event.dataset.googleColor,birthday:event.classList.contains('is-birthday')}))}))}));
-   return g.YearPlanPdf.open({year,months,colors,includeBirthdays:portal,isCurrent:()=>epoch===generation&&loaded&&privateData&&accessCurrent()});
+   const epoch=generation,months=[...$('months').querySelectorAll('.year-plan-month')].map(month=>({title:month.querySelector('h2').textContent.replace(' · aktuell',''),days:[...month.querySelectorAll('.year-plan-day')].map(row=>({date:row.querySelector('.year-plan-date').textContent,sunday:row.classList.contains('is-sunday'),holiday:row.classList.contains('is-holiday'),publicHoliday:row.classList.contains('is-public-holiday'),birthday:Boolean(row.querySelector('.is-birthday')),holidays:[...row.querySelectorAll('.year-plan-holiday,.year-plan-public-holiday')].map(n=>n.textContent),compactHolidays:[...row.querySelectorAll('.year-plan-public-holiday,.year-plan-holiday[data-holiday-start="true"]')].map(n=>n.textContent),observances:[...row.querySelectorAll('.year-plan-observance')].map(n=>n.textContent),events:[...row.querySelectorAll('.year-plan-event')].map(event=>({title:event.querySelector('summary').firstChild.textContent.replace('🎂 ',''),details:[...event.querySelectorAll('p')].map(n=>n.textContent).filter(t=>t!==event.dataset.note).join(' · '),note:event.dataset.note||'',yearGroups:event.dataset.yearGroups.split(','),birthday:event.classList.contains('is-birthday')}))}))}));
+   return g.YearPlanPdf.open({year,months,includeBirthdays:portal,isCurrent:()=>epoch===generation&&loaded&&privateData&&accessCurrent()});
 
  }
  function init(){
