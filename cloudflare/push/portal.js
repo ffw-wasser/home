@@ -176,18 +176,26 @@
     recipientIds:[...new Set(activeGroups.flatMap(group=>g.PortalGroups.members(group,roster)))],
     groupIds:activeGroups.map(group=>group.id)
    }:resolveAudience(['Fitness','Veranstaltung'].includes(auto.attendanceType)?auto.attendanceType:e.title);
-   if(kind==='probe'&&fields.group!==undefined){
+   if((kind==='probe'||kind==='info')&&fields.group!==undefined){
     const enabled=groups.groups.filter(group=>group.enabled),find=name=>enabled.find(group=>g.PortalGroups.normalize(group.name)===g.PortalGroups.normalize(name));
     const exact=find(fields.group),names=exact?[fields.group]:fields.group.split(';').map(value=>value.trim()),selected=names.map(find);
     if(!roster||selected.some(group=>!group)){issues.push('Gruppe unbekannt, deaktiviert oder Mitgliederstand fehlt: '+fields.group);automaticAudience={recipientIds:[],groupIds:[]};}
     else automaticAudience={recipientIds:[...new Set(selected.flatMap(group=>g.PortalGroups.members(group,roster)))],groupIds:selected.map(group=>group.id)};
    }
    const recipientMode=rule?(rule.recipientMode||'legacy'):'automatic',meta=display.get(e.id)||{};
+   // Information is not an appointment. A Google release requires an explicit,
+   // resolvable group (never the default audience). Existing local visibility
+   // decisions continue to take precedence, including an explicit hidden state.
+   const infoFromGoogle=kind==='info'&&(meta.infoVisible===undefined||meta.infoVisible===null);
+   if(kind==='info'&&g.CalendarPresentation.isInfo(e.title)&&fields.type!=null&&fields.type!=='info')issues.push('INFO-Titel und Terminart widersprechen sich.');
+   if(infoFromGoogle&&fields.release===true&&fields.group===undefined)issues.push('Für die Informationsfreigabe in Google bitte eine Gruppe angeben.');
+   const infoVisible=kind==='info'&&(infoFromGoogle?fields.release===true&&fields.group!==undefined&&issues.length===0&&automaticAudience.recipientIds.length>0:meta.infoVisible===true);
+
    let groupRecipients=[];if(recipientMode==='groups')try{groupRecipients=g.PortalGroups.selection(rule.groupIds,rule.includeIds||[],rule.excludeIds||[],groups.groups,roster);}catch{issues.push('Gruppen-Auswahl bitte erneut prüfen.');}
    const individual=recipientMode==='individual';
    const selectedGroupIds=recipientMode==='groups'?rule.groupIds:individual?[]:automaticAudience.groupIds;
    const selectedIndividuals=individual?(rule.recipientIds||[]).filter(id=>roster?.members.some(member=>member.id===id&&member.fitnessTrainer!==true)):null;
-   const recipientIds=individual?selectedIndividuals:kind==='info'?(meta.recipientIds??null):kind!=='probe'?null:recipientMode==='groups'?groupRecipients:recipientMode==='automatic'?(rule&&((rule.groupsVersion>0&&!groups.version)||!roster)?[]:automaticAudience.recipientIds):Array.isArray(rule?.recipientIds)?rule.recipientIds:null;
+   const recipientIds=kind==='info'?(infoFromGoogle?automaticAudience.recipientIds:(meta.recipientIds??null)):individual?selectedIndividuals:kind!=='probe'?null:recipientMode==='groups'?groupRecipients:recipientMode==='automatic'?(rule&&((rule.groupsVersion>0&&!groups.version)||!roster)?[]:automaticAudience.recipientIds):Array.isArray(rule?.recipientIds)?rule.recipientIds:null;
    if(!rule&&fields.release!==false&&kind==='probe'&&!automaticAudience.recipientIds.length)issues.push('Keine Mitglieder für die Freigabe zugeordnet.');
    const clothingValue=rule?.clothing??fields.clothing??(kind==='probe'?(sessionType==='Fitness'?'Sportkleidung':sessionType==='Probe'?'Einsatzkleidung':'Tagesdienst'):'');
    const attendanceType=kind==='probe'?(rule?.attendanceType||auto.attendanceType||(sessionType==='Probe'?'Allgemeine Probe':'Sonderprobe')):null;
@@ -204,7 +212,7 @@
    const attendanceRequired=attendanceRequiredOverride??groupAttendanceRequired;
    const staffingRequirements=kind==='probe'&&attendanceType!=='Fitness'?rule?.staffingRequirements??null:null;
    const organizerId=kind==='probe'&&attendanceType!=='Fitness'&&roster?.members.some(member=>member.id===rule?.organizerId&&member.leader===true&&member.fitnessTrainer!==true)?rule.organizerId:null;
-   return {...e,...(includeYearGroups?{yearGroups:g.CalendarPresentation.yearGroupKeys(groups.groups.filter(group=>selectedGroupIds.includes(group.id)).map(group=>group.name)),yearGroupColors:g.CalendarPresentation.yearGroupColors(groups.groups.filter(group=>selectedGroupIds.includes(group.id)))}:{}),...(kind==='probe'?{attendanceRequired,attendanceRequiredOverride}:{}),staffingRequirements,tacticalStaffing,organizerId,...(fitness?{minimumParticipation,maximumParticipation}:{}),observerIds:kind==='probe'&&!individual?(groups.observerIds||[]).filter(id=>roster?.members.some(member=>member.id===id&&member.fitnessTrainer!==true)):[],completedAt:meta.completedStart===e.start&&Number.isSafeInteger(meta.completedAt)?meta.completedAt:null,remindedAt:reminded.get(e.id)||null,...(googleColors.colors.get(g.GoogleCalendarColors.eventKey(e))?{googleColor:googleColors.colors.get(g.GoogleCalendarColors.eventKey(e)).color}:{}),description:source.note,note:g.CalendarPresentation.plain(meta.note??source.note),noteOverride:meta.note!=null,displayVersion:meta.version||0,infoVisible:kind==='info'&&meta.infoVisible===true,location:kind==='info'?'':rule?.location??(e.location||'GH Wasser'),kind,sessionType:kind==='probe'&&['Fitness','Veranstaltung'].includes(rule?.attendanceType||auto.attendanceType)?(rule?.attendanceType||auto.attendanceType):sessionType,clothing:clothingValue==='Tagdienst'?'Tagesdienst':clothingValue==='Einsatz'?'Einsatzkleidung':clothingValue,automatic:!rule,googleManaged:!rule,googleIssues:issues,approved:kind==='probe'&&(rule?rule.kind==='probe'&&rule.approved===true:fields.release!==false&&!issues.length),memberId:kind==='birthday'?(rule?rule.memberId||null:auto.memberId):null,recipientIds,recipientMode,groupIds:selectedGroupIds,...(recipientMode==='groups'?{includeIds:rule.includeIds||[],excludeIds:rule.excludeIds||[]}:{}),automaticRecipientIds:automaticAudience.recipientIds,attendanceType};
+   return {...e,...(includeYearGroups?{yearGroups:g.CalendarPresentation.yearGroupKeys(groups.groups.filter(group=>selectedGroupIds.includes(group.id)).map(group=>group.name)),yearGroupColors:g.CalendarPresentation.yearGroupColors(groups.groups.filter(group=>selectedGroupIds.includes(group.id)))}:{}),...(kind==='probe'?{attendanceRequired,attendanceRequiredOverride}:{}),staffingRequirements,tacticalStaffing,organizerId,...(fitness?{minimumParticipation,maximumParticipation}:{}),observerIds:kind==='probe'&&!individual?(groups.observerIds||[]).filter(id=>roster?.members.some(member=>member.id===id&&member.fitnessTrainer!==true)):[],completedAt:meta.completedStart===e.start&&Number.isSafeInteger(meta.completedAt)?meta.completedAt:null,remindedAt:reminded.get(e.id)||null,...(googleColors.colors.get(g.GoogleCalendarColors.eventKey(e))?{googleColor:googleColors.colors.get(g.GoogleCalendarColors.eventKey(e)).color}:{}),description:source.note,note:g.CalendarPresentation.plain(meta.note??source.note),noteOverride:meta.note!=null,displayVersion:meta.version||0,infoVisible,...(kind==='info'?{infoVisibilityMode:infoFromGoogle?'google':'manual'}:{}),location:kind==='info'?'':rule?.location??(e.location||'GH Wasser'),kind,sessionType:kind==='probe'&&['Fitness','Veranstaltung'].includes(rule?.attendanceType||auto.attendanceType)?(rule?.attendanceType||auto.attendanceType):sessionType,clothing:clothingValue==='Tagdienst'?'Tagesdienst':clothingValue==='Einsatz'?'Einsatzkleidung':clothingValue,automatic:!rule,googleManaged:!rule,googleIssues:issues,approved:kind==='probe'&&(rule?rule.kind==='probe'&&rule.approved===true:fields.release!==false&&!issues.length),memberId:kind==='birthday'?(rule?rule.memberId||null:auto.memberId):null,recipientIds,recipientMode,groupIds:selectedGroupIds,...(recipientMode==='groups'?{includeIds:rule.includeIds||[],excludeIds:rule.excludeIds||[]}:{}),automaticRecipientIds:automaticAudience.recipientIds,attendanceType};
   })};
  }
  async function calendarColors(env,data={}){
@@ -218,12 +226,13 @@
  async function saveCalendarDisplay(env,data,cal,roster){
   const event=cal.events.find(e=>e.id===data.eventId);if(!event)fail('Kalendereintrag nicht mehr vorhanden.',404);if(cal.stale)fail('Kalenderstand bitte zuerst aktualisieren.',503);
   if(data.note!==null&&(typeof data.note!=='string'||data.note.length>4000))fail('Zusatzinfo darf höchstens 4000 Zeichen enthalten.',400);
-  if(typeof data.infoVisible!=='boolean'||event.kind!=='info'&&data.infoVisible)fail('Ungültige Informationsfreigabe.',400);
+  const googleInfo=event.kind==='info'&&data.infoVisible===null;
+  if((typeof data.infoVisible!=='boolean'&&!googleInfo)||event.kind!=='info'&&data.infoVisible||googleInfo&&data.recipientIds!==null)fail('Ungültige Informationsfreigabe.',400);
   if(data.recipientIds!==null&&(!Array.isArray(data.recipientIds)||data.recipientIds.length>500||new Set(data.recipientIds).size!==data.recipientIds.length||data.recipientIds.some(id=>!roster?.members.some(m=>m.id===id))))fail('Bitte gültige Mitglieder wählen.',400);
   if(event.kind==='info'&&data.infoVisible&&Array.isArray(data.recipientIds)&&!data.recipientIds.length)fail('Bitte mindestens eine Person wählen oder die H2O-Anzeige ausschalten.',400);
   const row=await env.DB.prepare('SELECT * FROM portal_calendar_display WHERE event=?').bind(event.id).first();if(data.expectedVersion!==(row?.version||0))fail('Zusatzinfo wurde inzwischen geändert. Bitte neu laden.');
   const before=await open(env,row,'calendar-display:'+event.id)||{};
-  const value={...before,note:data.note===null?null:g.CalendarPresentation.plain(data.note),infoVisible:event.kind==='info'&&data.infoVisible,recipientIds:event.kind==='info'?data.recipientIds:null},payload=await L.seal(env,value,'calendar-display:'+event.id);
+  const value={...before,note:data.note===null?null:g.CalendarPresentation.plain(data.note),...(event.kind==='info'?{infoVisible:data.infoVisible,recipientIds:data.recipientIds}:{})},payload=await L.seal(env,value,'calendar-display:'+event.id);
   const saved=row?await env.DB.prepare('UPDATE portal_calendar_display SET payload=?,version=version+1 WHERE event=? AND version=?').bind(payload,event.id,row.version).run():await env.DB.prepare('INSERT OR IGNORE INTO portal_calendar_display(event,payload) VALUES(?,?)').bind(event.id,payload).run();
   if(!saved.meta.changes)fail('Zusatzinfo wurde gleichzeitig geändert. Bitte neu laden.');return {...value,version:(row?.version||0)+1};
  }

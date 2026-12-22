@@ -17,6 +17,37 @@ test('INFO bleibt standardmäßig privat und wird nur ausdrücklich ausgewählte
  assert.equal((await f.call('display',{...data,expectedVersion:1,recipientIds:[]},null,true)).status,400);
  const response=await f.c.worker.fetch(new Request('https://test.example/calendar/public?year=2026'),f.env);assert.ok(!JSON.stringify(await response.json()).includes('Google Hinweis'));
 });
+function infoIcs(description,title='Testcontainer'){
+ return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:info-google-test\r\nDTSTART;VALUE=DATE:20260713\r\nDTEND;VALUE=DATE:20260724\r\nSUMMARY:'+title+'\r\nDESCRIPTION:'+description.replace(/\n/g,'\\n')+'\r\nEND:VEVENT\r\nEND:VCALENDAR';
+}
+const googleInfoDescription='Terminart: Information\nKleidung: Einsatzkleidung\nGruppen: Atemschutz\nFreigabe: Ja';
+async function explicitInfoFixture(description=googleInfoDescription,title){
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});
+ await f.call('roster',{members:f.people.map((p,i)=>({id:p.memberId,name:'Testperson '+(i+1),leader:i===0,agt:i<2,committeeMember:i===2}))},null,true);
+ f.raw(infoIcs(description,title));await f.call('list',{force:true},null,true);return f;
+}
+test('Ganztägige Google-Information mit Gruppe und Freigabe Ja erscheint nur für diese Gruppe im Jahresplan',async()=>{
+ const f=await explicitInfoFixture(),year=(await f.call('year',{year:2026},null,true)).value,e=year.events[0];
+ assert.equal(e.kind,'info');assert.equal(e.approved,false);assert.equal(e.infoVisible,true);assert.equal(e.infoVisibilityMode,'google');assert.deepEqual(e.recipientIds,['member-1','member-2']);assert.equal(e.allDay,true);assert.equal(e.end-e.start,11*86400000);
+ for(const person of f.people.slice(0,2)){const list=(await f.call('year',{year:2026},person)).value.events;assert.equal(list.length,1);assert.equal(list[0].title,'Testcontainer');assert.equal(list[0].kind,'info');assert.equal(list[0].allDay,true);assert.ok(!('recipientIds' in list[0]));assert.ok(!('groupIds' in list[0]));assert.equal((await f.call('list',{},person)).value.events.length,0);}
+ assert.equal((await f.call('year',{year:2026},f.people[2])).value.events.length,0);
+ assert.equal((await f.call('reply',{eventId:e.id,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()})).status,404);
+ await f.c.PortalService.scheduled(f.env);assert.equal(f.sends.length,0);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_replies').get().n,0);
+});
+test('Google-Informationen bleiben ohne explizite gültige Gruppe und Freigabe vertraulich',async()=>{
+ for(const description of ['Terminart: Information\nFreigabe: Ja','Terminart: Information\nGruppen: Unbekannt\nFreigabe: Ja','Terminart: Information\nGruppen: Atemschutz\nFreigabe: Nein','Terminart: Information\nGruppen: Atemschutz','Terminart: Information\nGruppen: Atemschutz\nGruppen: Ausschuss\nFreigabe: Ja']){
+  const f=await explicitInfoFixture(description),admin=(await f.call('year',{year:2026},null,true)).value;assert.equal(admin.events[0].infoVisible,false,description);assert.equal((await f.call('year',{year:2026})).value.events.length,0,description);
+ }
+});
+test('Manuelle INFO-Sichtbarkeit gewinnt; Wie in Google stellt Gruppe und Freigabe wieder her',async()=>{
+ const f=await explicitInfoFixture(),event=(await f.call('list',{},null,true)).value.events[0];
+ const post=(infoVisible,recipientIds,expectedVersion)=>f.call('display',{eventId:event.id,note:null,infoVisible,recipientIds,expectedVersion},null,true);
+ assert.equal((await post(false,null,0)).status,200);assert.equal((await f.call('year',{year:2026})).value.events.length,0);
+ assert.equal((await post(true,['member-3'],1)).status,200);assert.equal((await f.call('year',{year:2026})).value.events.length,0);assert.equal((await f.call('year',{year:2026},f.people[2])).value.events.length,1);
+ assert.equal((await post(null,['member-3'],2)).status,400);
+ assert.equal((await post(null,null,2)).status,200);assert.equal((await f.call('year',{year:2026})).value.events.length,1);assert.equal((await f.call('year',{year:2026},f.people[2])).value.events.length,0);
+ f.raw(infoIcs(googleInfoDescription.replace('Freigabe: Ja','Freigabe: Nein')));assert.equal((await f.call('year',{year:2026,force:true})).value.events.length,0);
+});
 test('Zentrale Terminfarben sind streng validiert, versioniert und rein gestalterisch',async()=>{
  const f=await fixture(),before=f.sql.prepare('SELECT * FROM portal_rules').get(),design=(await f.call('colors',{},null,true)).value;assert.ok(!('einsatz' in design.colors));const colors={...design.colors,general:'#aabbcc'};assert.equal((await f.call('colors',{colors,expectedVersion:0},null,true)).value.colors.general,'#AABBCC');assert.equal((await f.call('colors',{colors,expectedVersion:0},null,true)).status,409);assert.equal((await f.call('colors',{colors:{...colors,info:'red'},expectedVersion:1},null,true)).status,400);assert.deepEqual(f.sql.prepare('SELECT * FROM portal_rules').get(),before);assert.equal((await f.call('year',{year:2026})).value.colors.general,'#AABBCC');
 });
