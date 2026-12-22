@@ -743,6 +743,16 @@
   };
   list.append(jump);
  }
+ // One action for the whole agenda, independent of the scrolling month headings.
+ const tools=node('div');tools.className='portal-agenda-tools';
+ const jumpToday=node('button','Heute');jumpToday.type='button';jumpToday.className='portal-agenda-jump-today';
+ jumpToday.setAttribute('aria-label','Zu heute springen');
+ jumpToday.onclick=()=>{
+  const todayRow=list.querySelector('.portal-agenda-day-row[data-today="true"]');
+  todayRow?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+  todayRow?.focus({preventScroll:true});
+ };
+ tools.append(jumpToday);list.append(tools);
  let monthGroup,monthKey;
  for(const {day,stamp,events} of agendaDayGroups(upcoming,today)){
   if(day.slice(0,7)!==monthKey){
@@ -754,14 +764,7 @@
    const heading=node('h2',agendaMonthFormat.format(stamp));
    heading.id='portal-agenda-month-'+monthKey;panel.setAttribute('aria-labelledby',heading.id);
    const bar=node('div');bar.className='portal-agenda-month-bar';
-   const jumpToday=node('button','Heute');jumpToday.type='button';jumpToday.className='portal-agenda-jump-today';
-   jumpToday.setAttribute('aria-label','Zu heute springen');
-   jumpToday.onclick=()=>{
-    const todayRow=list.querySelector('.portal-agenda-day-row[data-today="true"]');
-    todayRow?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
-    todayRow?.focus({preventScroll:true});
-   };
-   bar.append(heading,jumpToday);panel.append(bar,monthGroup);list.append(panel);
+   bar.append(heading);panel.append(bar,monthGroup);list.append(panel);
   }
   const {row,content,date}=agendaDayRow(day,stamp,day===today,events.length>0,result.stale);
   monthGroup.append(row);
