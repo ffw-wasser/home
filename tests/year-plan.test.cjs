@@ -86,6 +86,19 @@ test('Feuerrot ist die neue Standardfarbe im Jahresplan, gespeicherte Farben ble
  assert.deepEqual((await year()).yearGroupColors,[{label:'Abt. Wasser',color:'#A72920'}]);
  assert.equal(f.c.CalendarPresentation.yearGroupDesign({name:'OR'}).color,'#86552F');
 });
+test('Persönliche Terminkarte erhält dieselben Gruppenfarben wie der Jahresplan, ohne Gruppendaten',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
+ let state=await get();for(const [id,name,color] of [['council','Ortschaftsrat','#00AA77'],['seg','SEG','#123456']])state.groups.push({id,name,keywords:[],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:color});
+ const save=async state=>f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true);assert.equal((await save(state)).status,200);
+ f.raw(ics(['BEGIN:VEVENT\r\nUID:or-term\r\nDTSTART:20260616T180000Z\r\nDTEND:20260616T190000Z\r\nSUMMARY:OR Sitzung\r\nDESCRIPTION:Gruppen: Ortschaftsrat; SEG\r\nEND:VEVENT']));
+ await f.call('list',{force:true},null,true);
+ const member=(await f.call('list',{},f.people[0])).value,annual=(await f.call('year',{year:2026},f.people[0])).value;
+ assert.deepEqual(member.events[0].calendarAccentColors,annual.events[0].yearGroupColors.map(g=>g.color));assert.deepEqual(member.events[0].calendarAccentColors,['#00AA77','#123456']);assert.equal(member.yearLegendColors,undefined);
+ for(const field of ['yearGroups','yearGroupColors','groupIds','recipientIds'])assert.equal(member.events[0][field],undefined);
+ assert.equal((await f.call('list',{},f.people[1])).value.events.length,0);
+ state=await get();state.groups.find(g=>g.id==='council').yearColor='#AA00BB';assert.equal((await save(state)).status,200);
+ assert.deepEqual((await f.call('list',{},f.people[0])).value.events[0].calendarAccentColors,['#AA00BB','#123456']);
+});
 test('OR-Legende nutzt die gespeicherte Farbe auch ohne sichtbaren OR-Termin, Titelkürzel bleiben reine Darstellung',async()=>{
  const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
  let state=await get();state.groups.push({id:'council',name:'Ortschaftsrat',keywords:[],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#00aa77'});
