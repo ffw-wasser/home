@@ -11,7 +11,7 @@ wird in H₂O automatisch für **Alle aktiven Mitglieder** mit **Freigabe: Ja**
 übernommen. Gäste und Alterskameraden gehören nicht zu dieser Standardgruppe.
 Die Verwaltung kann die Zuordnung später am Computer ändern. Ausdrückliche
 Gruppen, `Freigabe: Nein` und H₂O-Einzelanpassungen haben weiterhin Vorrang.
-Informationen mit ausdrücklicher Gruppe und `Freigabe: Ja` erscheinen für diese Gruppe im H₂O-Jahresplan, ohne Anmeldung. Ohne gültige Gruppe bleiben sie im Gerätehaus. Manuell eingestellte Sichtbarkeit hat Vorrang; „Wie in Google“ stellt die automatische Auswahl wieder her. Geburtstage behalten ihre getrennte Zuordnung.
+Informationen mit ausdrücklicher Gruppe und `Freigabe: Ja` erscheinen für diese Gruppe und die zentral ausgewählten Beobachter im H₂O-Jahresplan, ohne Anmeldung. Ohne gültige Gruppe bleiben sie im Gerätehaus. Manuell eingestellte Sichtbarkeit (auch eine ausdrücklich beschränkte Personenauswahl) hat Vorrang; „Wie in Google“ stellt die automatische Auswahl wieder her. Geburtstage behalten ihre getrennte Zuordnung.
 Ohne gültigen Mitgliederstand oder bei fehlerhaften Angaben erfolgt keine Freigabe.
 
 Die Mindestteilnahme wird in der Verwaltung unter **Gruppen → Fitness → Gruppe bearbeiten**
