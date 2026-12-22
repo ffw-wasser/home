@@ -48,6 +48,7 @@ const root=path.resolve(__dirname,'..');
    await page.evaluate(()=>document.querySelector('#deckel-main').scrollTo(0,0));
    assert.equal(await page.locator('#year-plan-filter').selectOption('probe').then(()=>page.locator('.year-plan-info-bar').count()),0);
    await page.locator('#year-plan-filter').selectOption('all');await range.waitFor({state:'attached'});
+   assert.match(await page.locator('.year-plan-event',{hasText:'Testübung'}).evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/rgb\(167, 41, 32\)/,'standard RAL 3000 approximation');
    assert.equal(await colored.count(),1);assert.match(await colored.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/rgb\(170, 0, 187\).*rgb\(23, 105, 173\)/);
    assert.equal(await colored.locator('.year-plan-event-groups').textContent(),'OR · SEG');
    assert.equal(await page.locator('.year-plan-observance',{hasText:'Rosenmontag'}).count(),1);

@@ -81,7 +81,7 @@ const root=path.resolve(__dirname,'..');
   await groups.getByRole('button',{name:'Neue Gruppe',exact:true}).click();const custom=groupCard('Neue Gruppe');
   assert.equal(await custom.locator('textarea').count(),0,'Group creation needs no keywords');await custom.locator('.portal-recipient-list input').nth(1).check();await custom.getByLabel('Gruppenname',{exact:true}).fill('Maschinisten');
   const maschinisten=groupCard('Maschinisten');
-  const groupColor=maschinisten.getByLabel('Farbe im Jahresplan',{exact:true});assert.equal(await groupColor.inputValue(),'#000000');await groupColor.fill('#6a3d8e');
+  const groupColor=maschinisten.getByLabel('Farbe im Jahresplan',{exact:true});assert.equal(await groupColor.inputValue(),'#a72920');await groupColor.fill('#6a3d8e');
   assert.equal(await maschinisten.locator('.portal-group-color-preview').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(106, 61, 142)');
   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/admin/portal/groups')&&!!r.request().postDataJSON()?.groups),maschinisten.getByRole('button',{name:'Gruppe speichern',exact:true}).click()]);
   await maschinisten.getByRole('button',{name:'Gruppe bearbeiten'}).waitFor();

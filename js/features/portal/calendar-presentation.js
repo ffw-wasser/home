@@ -10,7 +10,8 @@
   return {accent:e.googleColor?color.toUpperCase():hex(v.map(n=>Math.min(n,175))),background:hex(v.map(n=>255*.9+n*.1)),text:'#18344C',label:['Fitness','Veranstaltung'].includes(e.attendanceType)?e.attendanceType:types.find(t=>t.id===key(e)).label};
  }
  // The annual plan has its own palette, independent of appointment type and Google.
- const yearGroups=[['wasser','Abt. Wasser','#000000'],['or','OR','#86552F'],['seg','SEG','#1769AD'],['abc','ABC','#278046'],['fitness','Fitness','#F5CA30'],['birthday','Geburtstag','#AF526F']].map(([id,label,color])=>({id,label,color}));
+ // Wasser uses an sRGB approximation of RAL 3000 (Feuerrot).
+ const yearGroups=[['wasser','Abt. Wasser','#A72920'],['or','OR','#86552F'],['seg','SEG','#1769AD'],['abc','ABC','#278046'],['fitness','Fitness','#F5CA30'],['birthday','Geburtstag','#AF526F']].map(([id,label,color])=>({id,label,color}));
  function yearGroupKeys(names){
   const found=new Set();
   for(const name of names||[]){

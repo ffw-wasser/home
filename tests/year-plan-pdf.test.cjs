@@ -26,7 +26,7 @@ test('Gruppenfarben haben Vorrang vor Terminart und Google; mehrere Gruppen blei
  const data=months();data[0].days[0].events=[{title:'Unterricht Funk',type:'lesson',googleColor:'#FF00FF',yearGroups:['or','seg','abc','fitness']}];
  const result=await fixture().build({year:2026,months:data}),doc=await PDFLib.PDFDocument.load(result.bytes),raw=rawPage(doc,0);
  assert.ok(raw.includes(hex('Unterricht Funk')));assert.doesNotMatch(raw,/1 0 1 rg/,'Google magenta is ignored');assert.match(raw,/0\.08 0\.18 0\.26 rg/,'dark text');
- assert.match(raw,/0 0 0 rg/,'Black is in the legend');assert.ok(raw.includes(hex('SEG')));assert.ok(raw.includes(hex('Fitness')));
+ assert.ok(raw.includes([167,41,32].map(n=>n/255).join(' ')+' rg'),'Feuerrot is in the legend');assert.ok(raw.includes(hex('SEG')));assert.ok(raw.includes(hex('Fitness')));
 });
 test('Eigene Gruppenfarbe erscheint mit der Gruppenbezeichnung in der PDF-Legende',async()=>{
  const data=months();data[0].days[0].events=[{title:'Übung',yearGroupColors:[{label:'Neue Gruppe',color:'#FF00FF'}],yearGroups:['wasser']}];
