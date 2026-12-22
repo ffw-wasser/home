@@ -9,6 +9,21 @@
   const color=/^#[0-9a-f]{6}$/i.test(e.googleColor||'')?e.googleColor:colors[key(e)]||defaults()[key(e)],v=color.slice(1).match(/../g).map(s=>parseInt(s,16)),hex=values=>'#'+values.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('');
   return {accent:e.googleColor?color.toUpperCase():hex(v.map(n=>Math.min(n,175))),background:hex(v.map(n=>255*.9+n*.1)),text:'#18344C',label:['Fitness','Veranstaltung'].includes(e.attendanceType)?e.attendanceType:types.find(t=>t.id===key(e)).label};
  }
+ // The annual plan has its own palette, independent of appointment type and Google.
+ const yearGroups=[['wasser','Abt. Wasser','#000000'],['or','OR','#86552F'],['seg','SEG','#1769AD'],['abc','ABC','#278046'],['fitness','Fitness','#F5CA30'],['birthday','Geburtstag','#AF526F']].map(([id,label,color])=>({id,label,color}));
+ function yearGroupKeys(names){
+  const found=new Set();
+  for(const name of names||[]){
+   const word=String(name).toLocaleLowerCase('de-DE').trim().match(/^(or|seg|abc|fitness)(?:$|[\s(/-])/);
+   found.add(word?word[1]:'wasser');
+  }
+  return yearGroups.filter(group=>group.id!=='birthday'&&found.has(group.id)).map(group=>group.id);
+ }
+ function yearGroupStyles(keys,birthday=false){
+  if(birthday)return [yearGroups.at(-1)];
+  const found=yearGroups.filter(group=>group.id!=='birthday'&&Array.isArray(keys)&&keys.includes(group.id));
+  return found.length?found:[yearGroups[0]];
+ }
  function plain(value,max=4000){
   const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
   return String(value||'').replace(/<\s*(script|style)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,'').replace(/<\s*(?:br|\/p|\/div|\/li)\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(all,k)=>{if(k[0]!=='#')return entities[k.toLowerCase()]||all;const n=parseInt(k.slice(k[1]?.toLowerCase()==='x'?2:1),k[1]?.toLowerCase()==='x'?16:10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):'';}).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'').replace(/\r\n?/g,'\n').trim().slice(0,max);
@@ -116,5 +131,5 @@
   const preferred=first?.canReply===false&&upcoming.find(event=>event.canReply===true&&event.start<first.end&&event.end>first.start);
   return (preferred?[preferred,...upcoming.filter(event=>event!==preferred)]:upcoming).slice(0,3);
  }
- g.CalendarPresentation={staffingRoles,crewRoleLabel,crewAssignmentParts,crewAssignmentLabel,ownRoleText,widgetEvents,participationText,reminderResult,responseLink,withResponseLink,types,defaults,validate,key,style,plain,instructions,isInfo:title=>/^\s*INFO\s*:/i.test(String(title||''))};
+ g.CalendarPresentation={staffingRoles,crewRoleLabel,crewAssignmentParts,crewAssignmentLabel,ownRoleText,widgetEvents,participationText,reminderResult,responseLink,withResponseLink,types,defaults,validate,key,style,yearGroups,yearGroupKeys,yearGroupStyles,plain,instructions,isInfo:title=>/^\s*INFO\s*:/i.test(String(title||''))};
 })(globalThis);

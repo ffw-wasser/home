@@ -57,6 +57,24 @@ test('Persönlicher Jahresplan wahrt Empfängergrenzen und zeigt ausschließlich
  f.sql.prepare('DELETE FROM portal_roster').run();assert.equal((await f.call('year',{year:2026})).status,403);
 });
 
+test('Fastnacht und Zeitumstellung sind jahresabhängige Kalenderhinweise, keine gesetzlichen Feiertage',()=>{
+ const c=vm.createContext({});vm.runInContext(fs.readFileSync('js/features/portal/public-holidays.js','utf8'),c);const h=c.PublicHolidays;
+ const dates=year=>Object.fromEntries(h.observancesForYear(year).map(p=>[p.name,p.date]));
+ assert.equal(h.observancesForYear(2027).length,9);
+ assert.equal(dates(2027)['Schmutziger Donnerstag'],'2027-02-04');assert.equal(dates(2027).Rosenmontag,'2027-02-08');assert.equal(dates(2027).Aschermittwoch,'2027-02-10');
+ assert.equal(dates(2027)['Sommerzeit (+1 Std.)'],'2027-03-28');assert.equal(dates(2027)['Winterzeit (−1 Std.)'],'2027-10-31');
+ assert.equal(dates(2026).Rosenmontag,'2026-02-16');assert.equal(h.forDay('2027-02-08').length,0);
+});
+test('Jahresansicht liefert nur feste Farbgruppen der freigegebenen Termine; keine Gruppen-IDs',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});
+ const groups=(await f.call('groups',{},null,true)).value;
+ for(const [id,name] of [['custom-or','OR'],['custom-seg','SEG'],['custom-abc','ABC']])groups.groups.push({id,name,keywords:[name],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false});
+ assert.equal((await f.call('groups',{groups:groups.groups,expectedVersion:groups.version},null,true)).status,200);
+ f.raw(ics(['BEGIN:VEVENT\r\nUID:or-term\r\nDTSTART:20260616T180000Z\r\nDTEND:20260616T190000Z\r\nSUMMARY:Unterricht\r\nDESCRIPTION:Gruppen: OR; SEG; ABC\r\nEND:VEVENT']));
+ const admin=(await f.call('year',{year:2026},null,true)).value,own=(await f.call('year',{year:2026})).value;
+ assert.deepEqual(admin.events[0].yearGroups,['or','seg','abc']);assert.deepEqual(own.events[0].yearGroups,['or','seg','abc']);assert.equal(own.events[0].groupIds,undefined);assert.equal(own.events[0].recipientIds,undefined);
+ assert.equal((await f.call('year',{year:2026},f.people[1])).value.events.length,0);
+});
 test('Alte jährliche Geburtstage benötigen nur einen Zeitzonenformatierer und behalten Schaltjahre',()=>{
  let constructed=0;const c=vm.createContext({Date,Intl:{DateTimeFormat:class extends Intl.DateTimeFormat{constructor(...args){super(...args);constructed++;}}}});
  for(const file of ['js/vendor/ical.js','js/features/portal/calendar-model.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);

@@ -1,24 +1,22 @@
 /* Shared A4 annual PDF layout; each authorized view supplies its own events. */
 (function(g){
  'use strict';
- async function build({year,months,colors=g.CalendarPresentation?.defaults(),includeBirthdays=true}){
+ async function build({year,months,includeBirthdays=true}){
   const {PDFDocument,StandardFonts,rgb}=g.PDFLib,pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-  const safe=value=>[...String(value||'').replace(/[\r\n\t]+/g,' ').replace(/[–—]/g,'-')].map(c=>{try{regular.encodeText(c);return c;}catch{return '?';}}).join('');
+  const safe=value=>[...String(value||'').replace(/[\r\n\t]+/g,' ').replace(/[–—−]/g,'-')].map(c=>{try{regular.encodeText(c);return c;}catch{return '?';}}).join('');
   function wrap(value,size,width){const lines=[];let line='';for(const word of safe(value).split(/\s+/)){if(!word)continue;if(line&&bold.widthOfTextAtSize(line+' '+word,size)<=width){line+=' '+word;continue;}if(line){lines.push(line);line='';}for(const char of word){if(line&&bold.widthOfTextAtSize(line+char,size)>width){lines.push(line);line='';}line+=char;}}if(line)lines.push(line);return lines;}
-  const W=841.89,H=595.28,M=18,gap=5,col=(W-M*2-gap*5)/6,offset=25,width=col-offset-4,top=H-88,ink=rgb(.08,.18,.26),pages=[];
+  const W=841.89,H=595.28,M=18,gap=5,col=(W-M*2-gap*5)/6,offset=29,width=col-offset-4,top=H-88,ink=rgb(.08,.18,.26),pages=[];
   let condensed=false,bottom=66,available=top-bottom;
   const text=(page,value,x,y,size=8,strong=false,color=ink)=>page.drawText(safe(value),{x,y,size,font:strong?bold:regular,color});
-  const palette=(raw,native=false)=>{const channels=raw.slice(1).match(/../g).map(v=>parseInt(v,16));return {color:native?ink:rgb(...channels.map(v=>Math.min(v,175)/255)),accent:native?rgb(...channels.map(v=>v/255)):null,background:rgb(...channels.map(v=>(229.5+v*.1)/255))};};
-  const allEvents=months.flatMap(month=>month.days.flatMap(day=>day.events||[])),native=allEvents.some(event=>event.googleColor),types=(g.CalendarPresentation?.types||[]).filter(type=>includeBirthdays||type.id!=='birthday'),used=new Map();
-  if(native){for(const event of allEvents){const type=types.find(type=>type.id===(event.type||(event.birthday?'birthday':'other')))||types.find(type=>type.id==='other'),raw=event.googleColor||colors?.[type.id]||type.color,key=(event.googleColor?'google:':'app:')+raw.toUpperCase();if(!used.has(key))used.set(key,{raw,native:!!event.googleColor,labels:new Set()});used.get(key).labels.add(type.label);}}
-  const combined=new Map();for(const entry of used.values()){const label=[...entry.labels].sort((a,b)=>a.localeCompare(b,'de')).join(' / ');if(!combined.has(label))combined.set(label,{label,swatches:[]});combined.get(label).swatches.push(palette(entry.raw,entry.native));}
-  const legend=[{label:'Ferien',background:rgb(1,1,.8)},{label:'Sonntag',background:rgb(1,.8,.6)},{label:'Feiertag',background:rgb(.89,.96,.87)},...(native?[...combined.values()]:types.map(type=>({label:type.label,...palette(colors?.[type.id]||type.color)})))];
+  const palette=raw=>{const channels=raw.slice(1).match(/../g).map(v=>parseInt(v,16));return {color:ink,accent:rgb(...channels.map(v=>v/255)),background:rgb(...channels.map(v=>(229.5+v*.1)/255))};};
+  const legend=[{label:'Ferien',background:rgb(1,1,.8)},{label:'Sonntag',background:rgb(1,.8,.6)},{label:'Feiertag',background:rgb(.89,.96,.87)},...g.CalendarPresentation.yearGroups.filter(group=>includeBirthdays||group.id!=='birthday').map(group=>({label:group.label,...palette(group.color)}))];
   const legendSlots=[];let legendX=M+40,legendRow=0;
   for(const entry of legend){const width=regular.widthOfTextAtSize(safe(entry.label),7.5)+(entry.swatches?.length||1)*15+12;if(legendX+width>W-M){legendX=M+40;legendRow++;}legendSlots.push({...entry,x:legendX,row:legendRow});legendX+=width;}
   bottom=Math.max(bottom,66+legendRow*13);available=top-bottom;
   const clipped=(value,size,width)=>{let s=safe(value);while(s&&bold.widthOfTextAtSize(s+' ...',size)>width)s=s.slice(0,-1);return s+' ...';};
   function rows(month,size){return month.days.map(row=>{const lines=[];for(const holiday of (row.compactHolidays??row.holidays)||[])for(const line of wrap(holiday,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.22,.36,.2)});
-   for(const event of row.events||[]){const raw=event.googleColor||colors?.[event.type]||(event.birthday?'#AF526F':'#326A9B'),{color,accent,background}=palette(raw,!!event.googleColor);for(const line of wrap(String(event.title||'').replace(/^Ganztägig\s*[·-]\s*/,'').replace(/ Uhr\s*·/,' ·'),size,width))lines.push({line,size,strong:true,color,accent,background});}
+   for(const label of row.observances||[])for(const line of wrap(label,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.39,.30,.20)});
+   for(const event of row.events||[]){const groups=g.CalendarPresentation.yearGroupStyles(event.yearGroups,event.birthday),styles=groups.map(group=>palette(group.color)),background=styles.length===1?styles[0].background:rgb(.95,.96,.97);for(const line of wrap(String(event.title||'').replace(/^Ganztägig\s*[·-]\s*/,'').replace(/ Uhr\s*·/,' ·'),size,width))lines.push({line,size,strong:true,color:ink,accents:styles.map(style=>style.accent),background});}
    return {...row,lines};});}
   const height=(row,leading)=>Math.max(11,row.lines.length*leading+4),total=(data,leading)=>data.reduce((sum,row)=>sum+height(row,leading),0);
   for(let half=0;half<2;half++){
@@ -35,12 +33,12 @@
     }
     if((month.days||[]).some(r=>(r.events||[]).some(e=>(e.note||'').length>100)))condensed=true;
     const extra=Math.max(0,(available-total(data,leading))/Math.max(1,data.length));let y=top;
-    for(const row of data){const h=height(row,leading)+extra,bg=row.holiday?rgb(1,1,.8):row.publicHoliday?rgb(.89,.96,.87):row.sunday?rgb(1,.8,.6):rgb(1,1,1);page.drawRectangle({x,y:y-h,width:col,height:h,color:bg,borderColor:rgb(.79,.84,.87),borderWidth:.4});text(page,row.date,x+3,y-9,6.8,true);row.lines.forEach((line,n)=>{if(line.background){page.drawRectangle({x:x+offset-3,y:y-12-n*leading,width:col-offset+2,height:leading,color:line.background});page.drawRectangle({x:x+offset-3,y:y-12-n*leading,width:2,height:leading,color:line.accent||line.color});}text(page,line.line,x+offset,y-9-n*leading,line.size,line.strong,line.color);});y-=h;}
+    for(const row of data){const h=height(row,leading)+extra,bg=row.sunday?rgb(1,.8,.6):row.holiday?rgb(1,1,.8):row.publicHoliday?rgb(.89,.96,.87):rgb(1,1,1);page.drawRectangle({x,y:y-h,width:col,height:h,color:bg,borderColor:rgb(.79,.84,.87),borderWidth:.4});text(page,row.date,x+3,y-9,6.8,true);row.lines.forEach((line,n)=>{if(line.background){page.drawRectangle({x:x+offset-3,y:y-12-n*leading,width:col-offset+2,height:leading,color:line.background});line.accents.forEach((accent,i)=>page.drawRectangle({x:x+offset-3,y:y-12-n*leading+i*leading/line.accents.length,width:2,height:leading/line.accents.length,color:accent}));}text(page,line.line,x+offset,y-9-n*leading,line.size,line.strong,line.color);});y-=h;}
    });
   }
   pages.forEach((page,i)=>{
    const topY=48+legendRow*13;text(page,'Farben:',M,topY,7.5,true);
-   for(const entry of legendSlots){const y=topY-entry.row*13,swatches=entry.swatches||[entry];swatches.forEach((swatch,n)=>{const x=entry.x+n*15;page.drawRectangle({x,y:y-1,width:12,height:8,color:swatch.background,borderColor:rgb(.65,.7,.74),borderWidth:.4});if(swatch.color)page.drawRectangle({x,y:y-1,width:swatch.accent?12:3,height:8,color:swatch.accent||swatch.color});});text(page,entry.label,entry.x+swatches.length*15+1,y,7.5);}
+   for(const entry of legendSlots){const y=topY-entry.row*13,swatches=entry.swatches||[entry];swatches.forEach((swatch,n)=>{const x=entry.x+n*15;page.drawRectangle({x,y:y-1,width:12,height:8,color:swatch.background,borderColor:rgb(.65,.7,.74),borderWidth:.4});if(swatch.color)page.drawRectangle({x,y:y-1,width:3,height:8,color:swatch.accent||swatch.color});});text(page,entry.label,entry.x+swatches.length*15+1,y,7.5);}
    text(page,'DIN A4 quer · Alle Tage · Zusatzangaben und umfangreiche Tage: vollständige Angaben im Kalender.',M,18,6.8);text(page,'Seite '+(i+1)+' / 2',W-78,18,7);
   });pdf.setTitle('Jahresprobenplan '+year);pdf.setAuthor('Feuerwehr Wasser');return {bytes:await pdf.save(),pageCount:2,condensed};
  }
