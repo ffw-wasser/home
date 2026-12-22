@@ -86,6 +86,22 @@ test('Feuerrot ist die neue Standardfarbe im Jahresplan, gespeicherte Farben ble
  assert.deepEqual((await year()).yearGroupColors,[{label:'Abt. Wasser',color:'#A72920'}]);
  assert.equal(f.c.CalendarPresentation.yearGroupDesign({name:'OR'}).color,'#86552F');
 });
+test('OR-Legende nutzt die gespeicherte Farbe auch ohne sichtbaren OR-Termin, Titelkürzel bleiben reine Darstellung',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
+ let state=await get();state.groups.push({id:'council',name:'Ortschaftsrat',keywords:[],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#00aa77'});
+ assert.equal((await f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true)).status,200);
+ f.raw(ics([event('or-private','20260618','OR Sitzung','DESCRIPTION:Gruppen: Ortschaftsrat'),event('water','20260620','Probe Wasser')]));
+ const personal=(await f.call('year',{year:2026},f.people[1])).value;assert.equal(personal.events.some(e=>e.title==='OR Sitzung'),false);assert.equal(personal.yearLegendColors.or,'#00AA77');
+ assert.ok(!JSON.stringify(personal.yearLegendColors).includes('Ortschaftsrat'));assert.ok(!JSON.stringify(personal.yearLegendColors).includes('council'));
+ assert.equal(f.c.CalendarPresentation.yearLegendStyles(personal.events,false,personal.yearLegendColors).find(g=>g.label==='OR').color,'#00AA77');
+ const admin=(await f.call('year',{year:2026},null,true)).value;assert.equal(admin.yearLegendColors.or,'#00AA77');
+ const publicResult=await f.c.worker.fetch(new Request('https://test.example/calendar/public?year=2026'),f.env);assert.equal((await publicResult.json()).yearLegendColors,undefined);
+ f.raw(ics([event('or-title','20260620','OR Sitzung'),event('water','20260621','Probe Wasser')]));
+ const updated=(await f.call('year',{year:2026,force:true},f.people[1])).value,or=updated.events.find(e=>e.title==='OR Sitzung');assert.ok(or);assert.equal(or.canReply,true,'display-only fallback must never change existing recipients');assert.deepEqual(or.yearGroupColors,[{label:'OR',color:'#00AA77'}]);
+ assert.deepEqual(updated.events.find(e=>e.title==='Probe Wasser').yearGroupColors,[{label:'Abt. Wasser',color:'#A72920'}]);
+ state=await get();state.groups.at(-1).yearColor='#123456';assert.equal((await f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true)).status,200);
+ const refreshed=(await f.call('year',{year:2026},f.people[1])).value;assert.equal(refreshed.yearLegendColors.or,'#123456');assert.equal(refreshed.events.find(e=>e.title==='OR Sitzung').yearGroupColors[0].color,'#123456');
+});
 test('Ortschaftsrat verwendet OR und die konfigurierte Farbe in Jahresplan und Legende',async()=>{
  const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
  let state=await get();state.groups.push({id:'council',name:'Ortschaftsrat',keywords:[],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#00aa77'});
