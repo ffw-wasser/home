@@ -102,7 +102,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.deepEqual(errors,[]);await page.close();
  // Real portal layout: the QR action is a separate navigation item.
  const portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let submissions=0,statusReads=0;portal.on('pageerror',e=>portalErrors.push(e.message));
- const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0};let layoutLeader=false,layoutSecond=false,layoutGuest=false,layoutSameDay=false;
+ const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0,calendarAccentColors:['#00AA77']};let layoutLeader=false,layoutSecond=false,layoutGuest=false,layoutSameDay=false;
  await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSameDay?[event,{...event,id:'qr-layout-same-day',start:event.start+1}]:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-entry').first().waitFor();
@@ -136,7 +136,7 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   const bounds=await cardGeometry(entry);
   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({viewport,bounds}));
   assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
-  assert.deepEqual(await entry.evaluate(n=>{const s=getComputedStyle(n);return [s.borderTopWidth,s.borderTopColor];}),['3px','rgb(120, 43, 60)'],'ordinary appointments have a subtle bordeaux top stripe');
+  assert.deepEqual(await entry.evaluate(n=>{const s=getComputedStyle(n);return [s.borderTopWidth,s.borderTopColor];}),['3px','rgb(0, 170, 119)'],'ordinary appointments use the saved annual group colour on the top edge');
   const information=await entry.evaluate(card=>{
    const clock=card.querySelector('.portal-agenda-timing').getBoundingClientRect();
    const place=card.querySelector('.portal-agenda-place').getBoundingClientRect();
@@ -318,7 +318,12 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.deepEqual(await both.locator('.portal-agenda-day-mark').allTextContents(),['1. Weihnachtsfeiertag','Weihnachtsferien']);
  const featured=both.locator('.portal-agenda-featured');
  assert.equal(await featured.count(),1,'upcoming appointment on today is still highlighted');
- assert.equal(await featured.evaluate(n=>getComputedStyle(n).borderTopColor),'rgb(121, 40, 59)');
+ assert.deepEqual(await featured.evaluate(n=>{const s=getComputedStyle(n);return [s.borderTopWidth,s.borderTopColor];}),['5px','rgb(0, 170, 119)']);
+ event.calendarAccentColors=['#00AA77','#123456'];await reloadAppointments();
+ assert.match(await featured.evaluate(n=>getComputedStyle(n).backgroundImage),/rgb\(0, 170, 119\).*rgb\(18, 52, 86\)/);assert.equal(await featured.evaluate(n=>getComputedStyle(n).borderTopColor),'rgba(0, 0, 0, 0)');
+ if(process.env.QA_OUTPUT){fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await featured.screenshot({path:path.join(process.env.QA_OUTPUT,'terminkarte-farbverlauf.png')});}
+ delete event.calendarAccentColors;await reloadAppointments();assert.equal(await featured.evaluate(n=>getComputedStyle(n).borderTopColor),'rgb(167, 41, 32)','older responses use default Feuerrot');
+ if(process.env.QA_OUTPUT)await featured.screenshot({path:path.join(process.env.QA_OUTPUT,'terminkarte-feuerrot.png')});
  // Scroll through an event-free month, then jump back to an event-free today.
  await portal.clock.setFixedTime(new Date('2026-12-30T12:00:00Z'));
  event.start=Date.parse('2027-02-24T18:00:00Z');event.end=event.start+3600000;

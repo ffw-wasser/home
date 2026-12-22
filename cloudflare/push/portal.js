@@ -542,7 +542,7 @@
   const guest=roster?.members.find(person=>person.id===memberId)?.fitnessTrainer===true;
   return {manages,visible:event=>manages(event)||(guest?guestRecipient(event,memberId):canView(event,memberId))};
  }
- function memberEvent(event,memberId){const {staffingRequirements,tacticalStaffing,organizerId,observerIds,recipientIds,automaticRecipientIds,groupIds,includeIds,excludeIds,googleUid,googleOccurrence,recipientMode,googleIssues,googleManaged,...visible}=event;return {...visible,audienceRestricted:Array.isArray(recipientIds),...(memberId?{canReply:isRecipient(event,memberId),observerOnly:!isRecipient(event,memberId)&&isObserver(event,memberId),...(organizerId===memberId?{organizes:true}:{})}:{})};}
+ function memberEvent(event,memberId){const {staffingRequirements,tacticalStaffing,organizerId,observerIds,recipientIds,automaticRecipientIds,groupIds,includeIds,excludeIds,googleUid,googleOccurrence,recipientMode,googleIssues,googleManaged,yearGroups,yearGroupColors,...visible}=event;return {...visible,audienceRestricted:Array.isArray(recipientIds),...(memberId?{canReply:isRecipient(event,memberId),observerOnly:!isRecipient(event,memberId)&&isObserver(event,memberId),...(organizerId===memberId?{organizes:true}:{})}:{})};}
  async function classify(env,data,cal,roster){
   if(data.sessionType!==undefined&&!['Probe','Sonderprobe','Fitness','Veranstaltung'].includes(data.sessionType))fail('Ungültige Terminart.',400);if(!['probe','birthday','other'].includes(data.kind)||typeof data.approved!=='boolean'||!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion<0)fail('Ungültige Terminfreigabe.',400);const event=cal.events.find(e=>e.id===data.eventId);if(!event)fail('Termin nicht mehr verfügbar.',404);if(cal.stale)fail('Kalender konnte nicht aktuell geprüft werden.',503);
   if(event.kind==='info')fail('INFO-Einträge sind reine Kalenderinformationen. Bitte nur Darstellung und Sichtbarkeit bearbeiten.',400);
@@ -1144,18 +1144,20 @@
   // A manual administration reload must bypass the saved snapshot. Normal and
   // annual imports share the same in-flight Google download via sourceProjection.
   // Optional colours run in the background for administration reads as well.
-  const cal=await decorate(env,await (path==='/admin/portal/list'&&data.force===true?calendar(env,true):['/portal/list','/admin/portal/list','/portal/reply','/portal/overview','/portal/widget-status','/admin/portal/replies'].includes(path)?cachedCalendar(env,15*60*1000,path==='/portal/list',ctx):calendar(env)),undefined,ctx,path!=='/portal/reply'&&path!=='/portal/widget-status');
+  const cal=await decorate(env,await (path==='/admin/portal/list'&&data.force===true?calendar(env,true):['/portal/list','/admin/portal/list','/portal/reply','/portal/overview','/portal/widget-status','/admin/portal/replies'].includes(path)?cachedCalendar(env,15*60*1000,path==='/portal/list',ctx):calendar(env)),undefined,ctx,path!=='/portal/reply'&&path!=='/portal/widget-status',path==='/portal/list');
   if(path==='/admin/portal/complete')return completeAttendance(env,data,cal);
   if(path==='/admin/portal/display')return saveCalendarDisplay(env,data,cal,roster);
   if(path==='/admin/portal/classify')return classify(env,data,cal,roster);
   if(path==='/portal/list'){
    const ownBirthday=!guest&&cal.events.some(e=>e.kind==='birthday'&&e.memberId===record.memberId&&berlinDay(e.start)===berlinDay(Date.now())),birthdayRow=ownBirthday?await env.DB.prepare('SELECT * FROM portal_birthdays WHERE member=? AND year=?').bind(record.memberId,Number(berlinDay(Date.now()).slice(0,4))).first():null,birthday=ownBirthday?{today:true,awarded:!!birthdayRow,awardUnits:birthdayRow?(await open(env,birthdayRow,'birthday:'+record.memberId+':'+berlinDay(Date.now()).slice(0,4))).awardUnits:(await birthdayPolicy(env)).value.awardUnits}:null;const replies=(await env.DB.prepare('SELECT * FROM portal_replies WHERE member=?').bind(record.memberId).all()).results,map=new Map();for(const row of replies)map.set(row.event,{status:(await open(env,row,'portal-reply:'+row.event+':'+record.memberId)).status,version:row.version,updatedAt:row.updated_at||null});const requestedId=typeof data.eventId==='string'&&/^[A-Za-z0-9_-]{43}$/.test(data.eventId)?data.eventId:null;const requestedEvent=requestedId?cal.events.find(e=>e.id===requestedId):null;const eventLinkStatus=!requestedId?null:!requestedEvent?.completedAt&&requestedEvent?.approved&&requestedEvent.kind==='probe'&&requestedEvent.end>Date.now()?(visibleEvent(requestedEvent)?null:'not-relevant'):'unavailable';const now=Date.now(),events=cal.events.filter(e=>!e.completedAt&&e.approved&&e.kind==='probe'&&e.end>now&&visibleEvent(e));
    const participation=await eventParticipation(env,events,roster,now,{memberId:record.memberId,includeCounts:true,personalSource:m.source});
-   const result={...cal,eventLinkStatus,memberName:roster?.members.find(m=>m.id===record.memberId)?.name||'',uncertainReplies:true,birthday:guest?null:birthday,fitnessTrainer:guest,leader,events:events.map(event=>{
+   const {yearLegendColors,...listCalendar}=cal;
+   const result={...listCalendar,eventLinkStatus,memberName:roster?.members.find(m=>m.id===record.memberId)?.name||'',uncertainReplies:true,birthday:guest?null:birthday,fitnessTrainer:guest,leader,events:events.map(event=>{
     const stats=participation.get(event.id),recipient=isRecipient(event,record.memberId),organizes=event.organizerId===record.memberId,manage=canManage(event);
     const showCount=recipient||organizes||manage;
     const showParticipation=hasParticipationRules(event)&&(!stats.minimum||showCount);
-    return {...memberEvent(event,record.memberId),...(showCount?{confirmedCount:stats.confirmed}:{}),
+    const calendarAccentColors=[...new Set(g.CalendarPresentation.yearGroupStyles(event.yearGroups,false,event.yearGroupColors,yearLegendColors).map(group=>group.color))];
+    return {...memberEvent(event,record.memberId),calendarAccentColors,...(showCount?{confirmedCount:stats.confirmed}:{}),
      ...(showParticipation?{participation:stats}:{}),canReply:recipient&&stats.state!=='cancelled',canManage:manage,
      calendarManaged:false,calendarLinkOnly:true,...(recipient&&map.get(event.id)||{status:'open',version:0})};
    })};

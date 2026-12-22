@@ -70,6 +70,9 @@
   const entry=node('div');
   entry.className=featured?'portal-agenda-entry portal-agenda-featured':'portal-agenda-entry';
   entry.dataset.eventId=event.id;
+  // Use only validated presentation colours; reply states keep their own colours.
+  const accents=[...new Set((Array.isArray(event.calendarAccentColors)?event.calendarAccentColors:[]).filter(color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)).map(color=>color.toUpperCase()))];
+  if(accents.length){entry.style?.setProperty('--agenda-group-accent',accents[0]);if(accents.length>1){entry.dataset.groupColors='multiple';entry.style?.setProperty('--agenda-group-stripe','linear-gradient(to right,'+accents.map((color,i)=>color+' '+(i*100/accents.length)+'% '+((i+1)*100/accents.length)+'%').join(', ')+')');}}
   const summary=node('div');
   summary.className='portal-agenda-summary';
   const content=node('span');
