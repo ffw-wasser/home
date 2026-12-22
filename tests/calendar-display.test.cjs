@@ -34,9 +34,36 @@ test('Ganztägige Google-Information mit Gruppe und Freigabe Ja erscheint nur f�
  assert.equal((await f.call('reply',{eventId:e.id,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()})).status,404);
  await f.c.PortalService.scheduled(f.env);assert.equal(f.sends.length,0);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_replies').get().n,0);
 });
+async function setInfoObservers(f,ids){
+ const state=(await f.call('groups',{},null,true)).value;
+ assert.equal((await f.call('groups',{groups:state.groups,observerIds:ids,expectedVersion:state.version},null,true)).status,200);
+}
+test('Globale Beobachter sehen freigegebene Google-Informationen nur im persönlichen Jahresplan',async()=>{
+ const f=await explicitInfoFixture(),observer=f.people[2];
+ await setInfoObservers(f,[observer.memberId]);
+ const admin=(await f.call('year',{year:2026},null,true)).value.events[0];assert.deepEqual(admin.recipientIds,['member-1','member-2']);assert.deepEqual(admin.observerIds,[observer.memberId]);
+ const visible=(await f.call('year',{year:2026},observer)).value.events;assert.equal(visible.length,1);assert.equal(visible[0].kind,'info');assert.equal(visible[0].title,'Testcontainer');assert.equal(visible[0].allDay,true);
+ for(const field of ['recipientIds','observerIds','groupIds','canReply','approved'])assert.equal(visible[0][field],undefined);
+ assert.equal((await f.call('year',{year:2026},f.people[3])).value.events.length,0);
+ const list=(await f.call('list',{widget:true},observer)).value;assert.equal(list.events.length,0);assert.equal(list.widgetReply,null);
+ assert.equal((await f.call('reply',{eventId:admin.id,status:'yes',expectedVersion:0,requestId:crypto.randomUUID()},observer)).status,404);
+ const pub=await f.c.worker.fetch(new Request('https://test.example/calendar/public?year=2026'),f.env);assert.doesNotMatch(JSON.stringify(await pub.json()),/Testcontainer/);
+ await f.c.PortalService.scheduled(f.env);assert.equal(f.sends.length,0);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM portal_replies').get().n,0);
+ await setInfoObservers(f,[]);assert.equal((await f.call('year',{year:2026},observer)).value.events.length,0);
+ assert.equal((await f.call('year',{year:2026},f.people[0])).value.events.length,1);
+});
+test('Manuell eingeschränkte oder ausgeblendete Informationen bleiben auch für Beobachter verborgen',async()=>{
+ const f=await explicitInfoFixture(),observer=f.people[2];await setInfoObservers(f,[observer.memberId]);
+ const event=(await f.call('list',{},null,true)).value.events[0];
+ const save=(infoVisible,recipientIds,expectedVersion)=>f.call('display',{eventId:event.id,note:null,infoVisible,recipientIds,expectedVersion},null,true);
+ assert.equal((await save(false,null,0)).status,200);assert.equal((await f.call('year',{year:2026},observer)).value.events.length,0);
+ assert.equal((await save(true,['member-1'],1)).status,200);assert.equal((await f.call('year',{year:2026},observer)).value.events.length,0);
+ assert.equal((await save(null,null,2)).status,200);assert.equal((await f.call('year',{year:2026},observer)).value.events.length,1);
+ f.raw(infoIcs(googleInfoDescription.replace('Freigabe: Ja','Freigabe: Nein')));assert.equal((await f.call('year',{year:2026,force:true},observer)).value.events.length,0);
+});
 test('Google-Informationen bleiben ohne explizite gültige Gruppe und Freigabe vertraulich',async()=>{
  for(const description of ['Terminart: Information\nFreigabe: Ja','Terminart: Information\nGruppen: Unbekannt\nFreigabe: Ja','Terminart: Information\nGruppen: Atemschutz\nFreigabe: Nein','Terminart: Information\nGruppen: Atemschutz','Terminart: Information\nGruppen: Atemschutz\nGruppen: Ausschuss\nFreigabe: Ja']){
-  const f=await explicitInfoFixture(description),admin=(await f.call('year',{year:2026},null,true)).value;assert.equal(admin.events[0].infoVisible,false,description);assert.equal((await f.call('year',{year:2026})).value.events.length,0,description);
+  const f=await explicitInfoFixture(description);await setInfoObservers(f,[f.people[2].memberId]);const admin=(await f.call('year',{year:2026},null,true)).value;assert.equal(admin.events[0].infoVisible,false,description);assert.deepEqual(admin.events[0].observerIds,[],description);assert.equal((await f.call('year',{year:2026})).value.events.length,0,description);assert.equal((await f.call('year',{year:2026},f.people[2])).value.events.length,0,description);
  }
 });
 test('Manuelle INFO-Sichtbarkeit gewinnt; Wie in Google stellt Gruppe und Freigabe wieder her',async()=>{
