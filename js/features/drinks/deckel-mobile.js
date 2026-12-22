@@ -1,6 +1,6 @@
 /* Separate portal screens. Personal credentials remain in the URL fragment. */
 (function(g){
- 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},pendingStartFocus=false,hasStartedToday=false;
+ 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},pendingStartFocus=false;
  const moreGroups={
   'more-training':'more-group-knowledge-tiles','more-regulations':'more-group-knowledge-tiles',
   'more-hydrants':'more-group-operations-tiles','more-water':'more-group-operations-tiles',
@@ -45,16 +45,19 @@
   if(!value)pendingStartFocus=false;
   else if(!wasVisible&&current==='portal-section')pendingStartFocus=true;
   visible=Boolean(value);g.H2OIdentity?.setPortalVisible?.(visible);if($('deckel-nav'))$('deckel-nav').hidden=!visible;sync();
-  if(!g.DeckelStartup?.isActive?.()||hasStartedToday&&!$('deckel-main')?.inert)finishStart();
+  if(!g.DeckelStartup?.isActive?.())finishStart();
   if(resumeSecurity)g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:current,previousPage:current}}));
  }
  function finishStart(){
-  if(!pendingStartFocus||!visible||current!=='portal-section'||document.hidden)return;
-  if(/(?:^|[?&])event=/.test(g.location?.search||'')||(!hasStartedToday&&g.H2OPortal?.hasFocusedEvent?.())){pendingStartFocus=false;return;}
+  if(!visible||current!=='portal-section'||document.hidden||$('deckel-main')?.inert||g.DeckelStartup?.isActive?.())return;
+  // A native link can arrive during an already-started app's privacy reload.
+  // Complete it after the splash, never replace it with the default Today jump.
+  if(g.H2OPortal?.finishLinkedEvent?.()||g.H2OPortal?.hasFocusedEvent?.()){pendingStartFocus=false;return;}
+  if(!pendingStartFocus)return;
   const today=$('portal-events')?.querySelector?.('.portal-agenda-day-row[data-today="true"]');
   if(!today&&g.H2OPortal?.hasAccess?.()){$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});return;}
-  pendingStartFocus=false;hasStartedToday=true;
-  if(today){today.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});today.focus?.({preventScroll:true});}
+  pendingStartFocus=false;
+  if(today){today.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});today.dataset.agendaAutoFocus='true';today.focus?.({preventScroll:true});}
   else{$('deckel-main')?.scrollTo?.({top:0,left:0,behavior:'instant'});$('portal-menu-title')?.focus?.({preventScroll:true});}
  }
  function init(){if(g.H2OFeatures?.rewards===false)document.querySelectorAll('[data-portal-tile="portal-points"]').forEach(n=>n.remove());const nav=$('deckel-nav');if(!nav)return;const main=$('deckel-main'),grid=$('portal-more-grid'),tileHeadings=new Map();

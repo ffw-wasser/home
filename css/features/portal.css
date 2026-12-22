@@ -806,6 +806,8 @@ body.h2o-portal.portal-terms-header > #deckel-main {
 }
 #portal-events .portal-agenda-jump-today:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 #portal-events .portal-agenda-day-row[data-today="true"] { scroll-margin-block-start: calc(var(--agenda-month-bar-height) + .35rem + 8px); }
+/* Automatic opening focus is an accessibility anchor, not a selection. */
+#portal-events .portal-agenda-day-row[data-agenda-auto-focus="true"]:focus { outline: none; }
 .portal-agenda-month {
   --agenda-row-gap: .3rem;
   --agenda-card-row-gap: max(8px, .5rem);
