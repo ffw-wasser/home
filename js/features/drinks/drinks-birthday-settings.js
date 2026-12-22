@@ -61,7 +61,7 @@
  }
  function initAssignments(){
   const page=document.getElementById(VIEW);if(!page)return;
-  const box=document.createElement('article');box.className='panel';box.innerHTML='<h3>Geburtstage zuordnen</h3><p>Für Jahresplan und einmalige Treuepunktegutschrift. Die Google-Kalenderquelle bleibt bestehen.</p><button class="outline-button" type="button" id="birthday-assignments-load">Zuordnungen laden</button><p id="birthday-assignments-status" role="status" aria-live="polite"></p><div id="birthday-assignments-list"></div>';
+  const box=document.createElement('article');box.className='panel';box.innerHTML='<h3>Geburtstage zuordnen</h3><p>Für die einmalige Treuepunktegutschrift. Die Google-Kalenderquelle bleibt bestehen.</p><button class="outline-button" type="button" id="birthday-assignments-load">Zuordnungen laden</button><p id="birthday-assignments-status" role="status" aria-live="polite"></p><div id="birthday-assignments-list"></div>';
   page.append(box);document.getElementById('birthday-assignments-load').onclick=()=>loadAssignments();
   g.addEventListener('beforeunload',e=>{if(assignmentsDirty||assignmentsSaving){e.preventDefault();e.returnValue='';}});
  }

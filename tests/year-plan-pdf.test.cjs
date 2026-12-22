@@ -20,7 +20,7 @@ const rawPage=(doc,page)=>doc.getPage(page).node.Contents().asArray().map(ref=>B
 const hex=s=>Buffer.from(s,'latin1').toString('hex').toUpperCase();
 test('Beide PDF-Fußleisten erklären die Gruppenfarben statt der Terminarten',async()=>{
  const data=months(),result=await fixture().build({year:2026,months:data}),doc=await PDFLib.PDFDocument.load(result.bytes);
- for(const i of [0,1]){const raw=rawPage(doc,i);for(const label of ['Farben:','Ferien','Sonntag','Feiertag','Abt. Wasser','OR','SEG','ABC','Fitness','Geburtstag'])assert.ok(raw.includes(hex(label)),label);assert.ok(!raw.includes(hex('Allgemeine Probe')));}
+ for(const i of [0,1]){const raw=rawPage(doc,i);for(const label of ['Farben:','Ferien','Sonntag','Feiertag','Abt. Wasser','OR','SEG','ABC','Fitness'])assert.ok(raw.includes(hex(label)),label);assert.ok(!raw.includes(hex('Allgemeine Probe')));}
 });
 test('Gruppenfarben haben Vorrang vor Terminart und Google; mehrere Gruppen bleiben unterscheidbar',async()=>{
  const data=months();data[0].days[0].events=[{title:'Unterricht Funk',type:'lesson',googleColor:'#FF00FF',yearGroups:['or','seg','abc','fitness']}];
@@ -56,4 +56,12 @@ test('H₂O und Hauptanwendung verwenden dieselben PDF-Maße und Ferienbeschrift
  }
 });
 
-test('Hauptanwendungs-PDF enthält keine Geburtstagslegende; persönliche PDF behält sie',async()=>{for(const includeBirthdays of [false,true]){const result=await fixture().build({year:2026,months:months(),includeBirthdays}),doc=await PDFLib.PDFDocument.load(result.bytes);for(const page of doc.getPages()){const raw=page.node.Contents().asArray().map(ref=>Buffer.from(PDFLib.decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1')).join(' ');assert.equal(raw.includes(Buffer.from('Geburtstag','latin1').toString('hex').toUpperCase()),includeBirthdays);}}});
+test('Jahres-PDF enthält auch bei alten Modellen weder eigene noch fremde Geburtstage oder Geburtstagslegende',async()=>{
+ const data=months();data[5].days[17].events=[{title:'Dein Geburtstag',birthday:true},{title:'Geburtstag Testperson',kind:'birthday'},{title:'Probe Wasser',yearGroups:['wasser']}];
+ for(const includeBirthdays of [false,true]){const result=await fixture().build({year:2026,months:data,includeBirthdays}),doc=await PDFLib.PDFDocument.load(result.bytes);for(const i of [0,1]){const raw=rawPage(doc,i);assert.ok(!raw.includes(hex('Geburtstag')));assert.ok(!raw.includes(hex('Dein Geburtstag')));assert.ok(!raw.includes(hex('Geburtstag Testperson')));}assert.ok(rawPage(doc,0).includes(hex('Probe Wasser')));}
+});
+
+test('Mehrtagiger INFO-Balken steht durchgehend neben normalen Terminen und erscheint in der Legende',async()=>{
+ const data=months();data[8].ranges=[{title:'Brandcontainer',from:'2026-09-13',to:'2026-09-23',first:13,last:23,lane:0},{title:'Kurzinfo',from:'2026-09-29',to:'2026-10-02',first:29,last:30,lane:0}];data[9].ranges=[{title:'Kurzinfo',from:'2026-09-29',to:'2026-10-02',first:1,last:2,lane:0}];data[8].days[18].events=[{title:'Probe Wasser',yearGroups:['wasser']}];
+ const doc=await PDFLib.PDFDocument.load((await fixture().build({year:2026,months:data})).bytes),raw=rawPage(doc,1);assert.equal(doc.getPageCount(),2);assert.ok(raw.includes(hex('Brandcontainer')));assert.ok(raw.includes(hex('INFO-Zeitraum')));assert.ok(raw.includes(hex('Probe Wasser')));assert.ok(raw.includes(hex('Kurzinfo')));assert.match(raw,/0\.9607843137254902 0\.803921568627451 0\.39215686274509803 rg/);
+});
