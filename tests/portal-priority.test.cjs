@@ -13,7 +13,7 @@ class Node{
 function fixture(search=''){
  const nodes=new Map(),events=new Node(),find=id=>[events,...events.querySelectorAll('details'),...events.querySelectorAll('article')].find(n=>n.id===id)||nodes.get(id);
  for(const id of ['portal-events','portal-birthday','portal-priority','portal-priority-text'])nodes.set(id,id==='portal-events'?events:new Node());
- const c=vm.createContext({latestResult:null,Date,Intl,URL,URLSearchParams,location:{search,href:'https://ffw-wasser.github.io/home/deckel.html'+search+'#example'},history:{state:{portalPage:'portal-section'},replaceState(state,_,url){this.state=state;this.url=url;}},deepLinkDone:false,busy:false,pending:null,$:id=>find('portal-'+id),node:(tag,text)=>new Node(tag,text),document:{getElementById:find}});
+ const c=vm.createContext({latestResult:null,Date,Intl,URL,URLSearchParams,location:{search,href:'https://ffw-wasser.github.io/home/deckel.html'+search+'#example'},history:{state:{portalPage:'portal-section'},replaceState(state,_,url){this.state=state;this.url=url;}},deepLinkDone:false,linkedPaintReady:false,busy:false,pending:null,$:id=>find('portal-'+id),node:(tag,text)=>new Node(tag,text),document:{getElementById:find}});
  vm.runInContext(source.slice(source.indexOf(' const evidenceDate'),source.indexOf(' async function refreshEvidence')),c);
  vm.runInContext(source.slice(source.indexOf(' const date='),source.indexOf(' async function api')),c);
  vm.runInContext(source.slice(source.indexOf(' function responseBadge('),source.indexOf(' async function reply')),c);
@@ -79,6 +79,20 @@ test('Terminlink scrollt zur Terminkarte und lässt sie geschlossen',()=>{
   assert.equal(f.c.history.url,'/home/deckel.html#example');
   assert.equal(f.c.history.state.portalPage,'portal-section');
  }
+});
+test('Widgetlink bleibt bis zur freigegebenen Terminansicht erhalten',()=>{
+ const id='w'.repeat(43),f=fixture('?event='+id),main=new Node();
+ main.inert=true;f.nodes.set('deckel-main',main);
+ f.c.paint({events:[event(id,Date.now()+9*86400000,'yes')]});
+ const card=f.events.querySelector('.portal-agenda-summary');
+ assert.equal(card.scrolled,undefined);
+ assert.equal(f.c.deepLinkDone,false);
+ assert.equal(f.c.history.url,undefined);
+ main.inert=false;
+ assert.equal(f.c.finishLinkedEvent(),true);
+ assert.equal(card.scrolled,true);
+ assert.equal(f.c.deepLinkDone,true);
+ assert.equal(f.c.history.url,'/home/deckel.html#example');
 });
 test('Heutige Termine stehen oben und kommende Termine werden nach Monat gruppiert',()=>{
  const f=fixture(),now=Date.parse('2026-11-28T14:00:00+01:00');

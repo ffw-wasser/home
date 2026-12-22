@@ -20,10 +20,10 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  const f=await fixture(),person=f.people[0],token='z'.repeat(43),expiresAt=Date.now()+86400000;
  f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(createHash('sha256').update('portal-session:'+token).digest('base64url'),person.alias,person.revision,'fixture-'+person.alias,Date.now(),expiresAt);
  const signed=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});signed.on('pageerror',e=>errors.push(e.message));await signed.addInitScript(identity=>localStorage.setItem('h2o-portal-identity-v1',JSON.stringify(identity)),{scope:'portal',token,alias:person.alias,revision:person.revision,expiresAt});
- let snapshot=gate(),snapshotStarted=gate(),calendar=gate(),calendarStarted=gate(),evidence=gate(),calendarRequests=0,snapshotRequests=0,snapshotFail=true,offline=false;
+ let snapshot=gate(),snapshotStarted=gate(),calendar=gate(),calendarStarted=gate(),evidence=gate(),calendarRequests=0,snapshotRequests=0,snapshotFail=true,offline=false,answeredWidgetId=null;
  await signed.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(u.hostname.endsWith('workers.dev')){
   if(offline)return route.abort();if(u.pathname==='/central/snapshot'){snapshotRequests++;snapshotStarted.release();await snapshot.promise;if(snapshotFail)return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':new URL(base).origin},json:{error:'Kontodienst im Test nicht verfügbar.'}});}if(u.pathname==='/portal/list'){calendarRequests++;calendarStarted.release();await calendar.promise;}if(u.pathname==='/portal/evidence')await evidence.promise;
-  const response=await f.c.worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),...(req.method()==='POST'?{body:req.postData()}: {})}),f.env);let body=await response.text();if(u.pathname==='/portal/list'&&calendarRequests===1){const data=JSON.parse(body);data.stale=true;body=JSON.stringify(data);}return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
+  const response=await f.c.worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),...(req.method()==='POST'?{body:req.postData()}: {})}),f.env);let body=await response.text();if(u.pathname==='/portal/list'&&(calendarRequests===1||answeredWidgetId)){const data=JSON.parse(body);if(calendarRequests===1)data.stale=true;if(answeredWidgetId){for(const event of data.events){event.status='yes';if(event.id===answeredWidgetId){event.start=Date.now()+9*86400000;event.end=event.start;}}}body=JSON.stringify(data);}return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
  }return local(route);});
  await signed.goto(base+'deckel.html');
  await wait(snapshotStarted.promise);await wait(calendarStarted.promise);
@@ -81,6 +81,33 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  await startReply.waitFor();await signed.keyboard.press('Escape');
  assert.equal(await signed.evaluate(()=>document.activeElement?.dataset.today==='true'),false,'closing a widget response does not jump to Today');
  assert.equal(new URL(signed.url()).searchParams.has('event'),false,'fresh calendar consumes the handled destination');
+ // iOS may deliver the widget link while the portal is still privacy-hidden.
+ // This is a later, already answered appointment, so there is no reply dialog.
+ answeredWidgetId=nextId.replace('portal-event-','');
+ calendar=gate();calendarStarted=gate();
+ await signed.evaluate(id=>{
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  H2OPortal.openEvent(id);
+  Object.defineProperty(document,'hidden',{configurable:true,value:false});
+  document.dispatchEvent(new Event('visibilitychange'));
+ },answeredWidgetId);
+ await wait(calendarStarted.promise);calendar.release();
+ await signed.locator('#h2oStartup').waitFor({state:'hidden',timeout:7000});
+ await signed.waitForFunction(()=>!DeckelReload.isLoading());
+ const linked=signed.locator('.portal-agenda-entry').filter({has:signed.locator('#'+nextId)}).locator('.portal-agenda-summary');
+ const inView=()=>linked.evaluate(n=>{const r=n.getBoundingClientRect(),m=document.getElementById('deckel-main').getBoundingClientRect();return r.top>=m.top&&r.bottom<=m.bottom;});
+ assert.equal(await inView(),true,'an answered widget appointment stays in view after the resume screen is released');
+ assert.equal(await signed.evaluate(()=>document.activeElement?.dataset.today==='true'),false,'no focus on the unrelated Today row');
+ // A second calendar paint (such as the visibility refresh) must not scroll back.
+ await signed.evaluate(()=>DeckelReload({checkUpdate:false}));
+ assert.equal(await inView(),true,'calendar refresh preserves widget position');
+ // Normal resume without a widget still returns to today, without the blue outline.
+ await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
+ await signed.locator('#h2oStartup').waitFor({state:'hidden'});
+ await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');
+ assert.equal(await signed.locator('[data-today=true]').evaluate(n=>getComputedStyle(n).outlineStyle),'none','automatic Today focus is unobtrusive');
+ answeredWidgetId=null;
  // A cold start via a link to the same unanswered next appointment also prompts.
  await signed.goto(base+'deckel.html?event='+nextId.replace('portal-event-',''));
  await startReply.waitFor();await signed.keyboard.press('Escape');
