@@ -28,6 +28,11 @@ test('Gruppenfarben haben Vorrang vor Terminart und Google; mehrere Gruppen blei
  assert.ok(raw.includes(hex('Unterricht Funk')));assert.doesNotMatch(raw,/1 0 1 rg/,'Google magenta is ignored');assert.match(raw,/0\.08 0\.18 0\.26 rg/,'dark text');
  assert.ok(raw.includes([167,41,32].map(n=>n/255).join(' ')+' rg'),'Feuerrot is in the legend');assert.ok(raw.includes(hex('SEG')));assert.ok(raw.includes(hex('Fitness')));
 });
+test('PDF-Legende übernimmt OR-Farbe direkt aus Gruppenpalette ohne OR-Termine',async()=>{
+ const data=months();data[0].days[0].events=[{title:'Probe Wasser',yearGroups:['wasser']}];
+ const doc=await PDFLib.PDFDocument.load((await fixture().build({year:2026,months:data,legendColors:{or:'#00AA77'}})).bytes);
+ for(const i of [0,1]){const raw=rawPage(doc,i);assert.ok(raw.includes(hex('OR')));assert.ok(raw.includes([0,170,119].map(n=>n/255).join(' ')+' rg'));assert.ok(!raw.includes([134,85,47].map(n=>n/255).join(' ')+' rg'));}
+});
 test('Ortschaftsrat-Farbe erscheint im PDF unter OR statt einer doppelten Standardlegende',async()=>{
  const data=months();data[0].days[0].events=[{title:'OR Sitzung',yearGroups:['or'],yearGroupColors:[{label:'Ortschaftsrat',color:'#00AA77'}]}];
  const doc=await PDFLib.PDFDocument.load((await fixture().build({year:2026,months:data})).bytes),raw=rawPage(doc,0);

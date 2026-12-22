@@ -23,14 +23,24 @@
  const validYearColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
  // The full group name and the calendar abbreviation share one legend entry.
  const yearGroupLabel=name=>/^(?:or|ortschaftsrat)$/i.test(String(name).trim())?'OR':name;
- function yearGroupStyles(keys,birthday=false,custom){
+ // Only fixed, already visible palette keys are returned independently of events.
+ // No configured group names, member IDs or membership information are exported.
+ function yearLegendColors(groups){
+  const colors={};for(const base of yearGroups.filter(group=>group.id!=='birthday')){
+   const matches=groups.filter(group=>group.enabled&&(base.id==='wasser'?group.general===true:yearGroupKeys([group.name])[0]===base.id));
+   const distinct=[...new Set(matches.map(group=>yearGroupDesign(group).color))];
+   if(distinct.length===1)colors[base.id]=distinct[0];
+  }return colors;
+ }
+ function configuredYearGroups(overrides){return yearGroups.map(group=>group.id!=='birthday'&&validYearColor(overrides?.[group.id])?{...group,color:overrides[group.id].toUpperCase()}:group);}
+ function yearGroupStyles(keys,birthday=false,custom,overrides){
   if(birthday)return [yearGroups.at(-1)];
   if(Array.isArray(custom)){
    const safe=custom.filter(group=>group&&validYearColor(group.color)&&typeof group.label==='string'&&group.label.trim()&&group.label.length<=80&&!/[\x00-\x1f<>]/.test(group.label)).map(group=>({label:yearGroupLabel(group.label),color:group.color.toUpperCase(),...(yearGroups.some(base=>base.id===group.paletteKey&&base.id!=='birthday')?{paletteKey:group.paletteKey}:{})}));
    if(safe.length)return [...new Map(safe.map(group=>[group.label+'|'+group.color,group])).values()];
   }
-  const found=yearGroups.filter(group=>group.id!=='birthday'&&Array.isArray(keys)&&keys.includes(group.id));
-  return found.length?found:[yearGroups[0]];
+  const palette=configuredYearGroups(overrides),found=palette.filter(group=>group.id!=='birthday'&&Array.isArray(keys)&&keys.includes(group.id));
+  return found.length?found:[palette[0]];
  }
  function yearGroupDesign(group){
   const base=yearGroupStyles(yearGroupKeys([group.name]))[0],customColor=validYearColor(group.yearColor),abbreviation=typeof group.yearAbbreviation==='string'&&group.yearAbbreviation.trim()&&group.yearAbbreviation.length<=16&&!/[\x00-\x1f\x7f<>]/.test(group.yearAbbreviation)?group.yearAbbreviation.trim():null;
@@ -41,15 +51,15 @@
  function yearGroupColors(groups){
   return [...new Map(groups.map(yearGroupDesign).map(({label,color,paletteKey})=>[label+'|'+color,{label,color,...(paletteKey?{paletteKey}:{})}])).values()];
  }
- function yearLegendStyles(events,includeBirthdays=true){
+ function yearLegendStyles(events,includeBirthdays=true,overrides){
   const actual=new Map(),covered=new Set();
-  for(const event of events)for(const group of yearGroupStyles(event.yearGroups,event.birthday||event.kind==='birthday',event.yearGroupColors)){
+  for(const event of events)for(const group of yearGroupStyles(event.yearGroups,event.birthday||event.kind==='birthday',event.yearGroupColors,overrides)){
    if(!includeBirthdays&&(event.birthday||event.kind==='birthday'))continue;
    if(group.paletteKey)covered.add(group.paletteKey);
    if(!actual.has(group.label))actual.set(group.label,new Map());
    actual.get(group.label).set(group.color,group);
   }
-  const defaults=yearGroups.filter(group=>includeBirthdays||group.id!=='birthday');
+  const defaults=configuredYearGroups(overrides).filter(group=>includeBirthdays||group.id!=='birthday');
   return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:covered.has(group.id)?[]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
  }
  function plain(value,max=4000){
@@ -159,5 +169,5 @@
   const preferred=first?.canReply===false&&upcoming.find(event=>event.canReply===true&&event.start<first.end&&event.end>first.start);
   return (preferred?[preferred,...upcoming.filter(event=>event!==preferred)]:upcoming).slice(0,3);
  }
- g.CalendarPresentation={staffingRoles,crewRoleLabel,crewAssignmentParts,crewAssignmentLabel,ownRoleText,widgetEvents,participationText,reminderResult,responseLink,withResponseLink,types,defaults,validate,key,style,yearGroups,yearGroupKeys,yearGroupStyles,yearGroupDesign,yearGroupColors,yearLegendStyles,plain,instructions,isInfo:title=>/^\s*INFO\s*:/i.test(String(title||''))};
+ g.CalendarPresentation={staffingRoles,crewRoleLabel,crewAssignmentParts,crewAssignmentLabel,ownRoleText,widgetEvents,participationText,reminderResult,responseLink,withResponseLink,types,defaults,validate,key,style,yearGroups,yearGroupKeys,yearGroupStyles,yearGroupDesign,yearGroupColors,yearLegendColors,yearLegendStyles,plain,instructions,isInfo:title=>/^\s*INFO\s*:/i.test(String(title||''))};
 })(globalThis);

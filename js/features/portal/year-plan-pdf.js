@@ -1,7 +1,7 @@
 /* Shared A4 annual PDF layout; each authorized view supplies its own events. */
 (function(g){
  'use strict';
- async function build({year,months}){
+ async function build({year,months,legendColors}){
   // Annual PDF export never includes birthdays, even with an older planner model.
   months=months.map(month=>({...month,days:month.days.map(day=>({...day,events:(day.events||[]).filter(event=>event.kind!=='birthday'&&event.birthday!==true)}))}));
   const {PDFDocument,StandardFonts,rgb,degrees}=g.PDFLib,pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -12,7 +12,7 @@
   const infoFill=rgb(245/255,205/255,100/255),infoInk=rgb(.27,.21,.07),infoWidth=10;
   const text=(page,value,x,y,size=8,strong=false,color=ink)=>page.drawText(safe(value),{x,y,size,font:strong?bold:regular,color});
   const palette=raw=>{const channels=raw.slice(1).match(/../g).map(v=>parseInt(v,16));return {color:ink,accent:rgb(...channels.map(v=>v/255)),background:rgb(...channels.map(v=>(229.5+v*.1)/255))};};
-  const legend=[{label:'Ferien',background:rgb(1,1,.8)},{label:'Sonntag',background:rgb(1,.8,.6)},{label:'Feiertag',background:rgb(.89,.96,.87)},...g.CalendarPresentation.yearLegendStyles(months.flatMap(month=>month.days.flatMap(day=>day.events||[])),false).map(group=>({label:group.label,...palette(group.color)})),...(months.some(month=>month.ranges?.length)?[{label:'INFO-Zeitraum',background:infoFill}]:[])];
+  const legend=[{label:'Ferien',background:rgb(1,1,.8)},{label:'Sonntag',background:rgb(1,.8,.6)},{label:'Feiertag',background:rgb(.89,.96,.87)},...g.CalendarPresentation.yearLegendStyles(months.flatMap(month=>month.days.flatMap(day=>day.events||[])),false,legendColors).map(group=>({label:group.label,...palette(group.color)})),...(months.some(month=>month.ranges?.length)?[{label:'INFO-Zeitraum',background:infoFill}]:[])];
   const legendSlots=[];let legendX=M+40,legendRow=0;
   for(const entry of legend){const label=entry.label.length>36?entry.label.slice(0,33)+' ...':entry.label,width=regular.widthOfTextAtSize(safe(label),7.5)+(entry.swatches?.length||1)*15+12;if(legendX+width>W-M){legendX=M+40;legendRow++;}if(legendRow>2){legendRow=3;legendSlots.push({label:'Weitere Gruppen im Kalender',x:M+40,row:3,background:rgb(1,1,1)});break;}legendSlots.push({...entry,label,x:legendX,row:legendRow});legendX+=width;}
   bottom=Math.max(bottom,66+legendRow*13);available=top-bottom;
@@ -20,7 +20,7 @@
   function rows(month,size){return month.days.map((row,index)=>{const lines=[];for(const holiday of (row.compactHolidays??row.holidays)||[])for(const line of wrap(holiday,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.22,.36,.2)});
    for(const label of row.observances||[])for(const line of wrap(label,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.39,.30,.20)});
    for(const range of month.ranges||[]){if(range.first===index+1&&range.pdfLabelInDay)for(const line of wrap(range.title+' · bis '+range.to.slice(8,10)+'.'+range.to.slice(5,7)+'.',6.8,width))lines.push({line,size:6.8,strong:true,color:infoInk});}
-   for(const event of row.events||[]){const groups=g.CalendarPresentation.yearGroupStyles(event.yearGroups,false,event.yearGroupColors),styles=groups.map(group=>palette(group.color)),background=styles.length===1?styles[0].background:rgb(.95,.96,.97);for(const line of wrap(String(event.title||'').replace(/^Ganztägig\s*[·-]\s*/,'').replace(/ Uhr\s*·/,' ·'),size,width))lines.push({line,size,strong:true,color:ink,accents:styles.map(style=>style.accent),background});}
+   for(const event of row.events||[]){const groups=g.CalendarPresentation.yearGroupStyles(event.yearGroups,false,event.yearGroupColors,legendColors),styles=groups.map(group=>palette(group.color)),background=styles.length===1?styles[0].background:rgb(.95,.96,.97);for(const line of wrap(String(event.title||'').replace(/^Ganztägig\s*[·-]\s*/,'').replace(/ Uhr\s*·/,' ·'),size,width))lines.push({line,size,strong:true,color:ink,accents:styles.map(style=>style.accent),background});}
    return {...row,lines};});}
   const height=(row,leading)=>Math.max(11,row.lines.length*leading+4),total=(data,leading)=>data.reduce((sum,row)=>sum+height(row,leading),0);
   for(let half=0;half<2;half++){

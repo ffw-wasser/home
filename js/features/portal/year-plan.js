@@ -5,7 +5,7 @@
  const $=id=>document.getElementById('year-plan-'+id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const format=(ms,options)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',...options}).format(new Date(ms));
  const dayKey=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
- let year=Number(dayKey(Date.now()).slice(0,4)),events=[],generation=0,privateData=false,loaded=false,loadedYear=null,source='',message='',returnPage='deckel-more';
+ let year=Number(dayKey(Date.now()).slice(0,4)),events=[],legendColors={},generation=0,privateData=false,loaded=false,loadedYear=null,source='',message='',returnPage='deckel-more';
  function authorized(){return portal?g.H2OPortal?.hasAccess()===true:typeof oneDriveAdministrationReady==='function'&&oneDriveAdministrationReady();}
  function accessCurrent(){return authorized()&&(portal||source===g.DrinksStore.sourceKey());}
  // Clip all-day INFO periods to each month; keep three independent lanes.
@@ -29,7 +29,7 @@
   const today=dayKey(Date.now()),filter=$('filter').value;
   const visible=(portal?events:g.PortalCalendar.withoutDeleted(events,g.DrinksStore.sourceKey())).filter(e=>e.kind!=='birthday'&&(filter==='all'||e.kind===filter));
   const legend=document.querySelector('.year-plan-legend');
-  if(legend){legend.replaceChildren(node('span','Ferien hellgelb · Sonntage orange · Feiertage grün'),node('strong','Gruppenfarben:'));for(const group of g.CalendarPresentation.yearLegendStyles(visible,false)){const chip=node('span',group.label),swatch=node('i');swatch.style.backgroundColor=group.color;swatch.setAttribute('aria-hidden','true');chip.className='year-plan-legend-chip';chip.prepend(swatch);legend.append(chip);}}
+  if(legend){legend.replaceChildren(node('span','Ferien hellgelb · Sonntage orange · Feiertage grün'),node('strong','Gruppenfarben:'));for(const group of g.CalendarPresentation.yearLegendStyles(visible,false,legendColors)){const chip=node('span',group.label),swatch=node('i');swatch.style.backgroundColor=group.color;swatch.setAttribute('aria-hidden','true');chip.className='year-plan-legend-chip';chip.prepend(swatch);legend.append(chip);}}
   const next=events.filter(e=>e.kind==='probe'&&e.end>Date.now()).sort((a,b)=>a.start-b.start)[0];
   // Index each event once; mobile must not format every event for every day.
   const byDay=new Map(),ranges=[],first=year+'-01-01',last=year+'-12-31';
@@ -72,7 +72,7 @@
      for(const {event:e,starts,time:clock} of byDay.get(key)||[]){
       const details=node('details');details.className='year-plan-event '+(e.kind==='probe'?'is-probe':'is-other');
       const time=e.allDay?'Ganztägig':starts<key?'Fortsetzung':clock;
-      const groups=g.CalendarPresentation.yearGroupStyles(e.yearGroups,false,e.yearGroupColors),stripe=groups.map((group,i)=>group.color+' '+(i*100/groups.length)+'% '+((i+1)*100/groups.length)+'%').join(', ');
+      const groups=g.CalendarPresentation.yearGroupStyles(e.yearGroups,false,e.yearGroupColors,legendColors),stripe=groups.map((group,i)=>group.color+' '+(i*100/groups.length)+'% '+((i+1)*100/groups.length)+'%').join(', ');
       details.style.setProperty('--event-stripe','linear-gradient(to bottom,'+stripe+(groups.length===1?','+groups[0].color:'')+')');
       details.style.setProperty('--event-bg',groups.length===1?groups[0].color+'16':'#f3f6f8');details.dataset.yearGroups=(e.yearGroups||groups.map(group=>group.id).filter(Boolean)).join(',');details.dataset.yearGroupColors=JSON.stringify(groups.map(({label,color,paletteKey})=>({label,color,...(paletteKey?{paletteKey}:{})})));
       details.setAttribute('aria-label',groups.map(group=>group.label).join(' / ')+': '+e.title);
@@ -112,7 +112,7 @@
   if(scroll){const today=dayKey(Date.now());year=Number(today.slice(0,4));if($('month'))$('month').value=Number(today.slice(5,7))-1;}
   const directPdf=portal&&openPdfOnLoad,section=document.getElementById('more-year-plan');section?.classList.toggle('year-plan-opening',directPdf);
   const epoch=++generation,selected=year,keep=loaded&&loadedYear===year&&privateData&&accessCurrent();
-  if(!keep){events=[];privateData=false;loaded=false;}
+  if(!keep){events=[];legendColors={};privateData=false;loaded=false;}
   message=keep?'Vorhandene Termine werden angezeigt · Kalender wird aktualisiert …':'Jahresplan wird geladen …';render();
   if(!portal)jump();
   try{
@@ -139,7 +139,7 @@
    if(epoch!==generation)return;
    if(result.year!==selected||!Array.isArray(result.events))throw Error('Für den Jahresplan bitte den aktualisierten Kalenderdienst bereitstellen.');
    const apply=result=>{
-    events=(portal?result.events:g.PortalCalendar.withoutDeleted(result.events,source)).filter(e=>e.kind!=='birthday'&&Number.isFinite(e.start)&&Number.isFinite(e.end));privateData=privateAccess;loaded=true;loadedYear=selected;
+    legendColors=result.yearLegendColors||{};events=(portal?result.events:g.PortalCalendar.withoutDeleted(result.events,source)).filter(e=>e.kind!=='birthday'&&Number.isFinite(e.start)&&Number.isFinite(e.end));privateData=privateAccess;loaded=true;loadedYear=selected;
     message=!result.configured?'Google-Kalender noch nicht eingerichtet.':(result.stale?'Kalenderstand veraltet. ':'')+(portal?'Deine freigegebenen Proben und Kalenderinformationen. ':'Vollständiger Jahresplan für das Gerätehaus. ')+(result.fetchedAt?'Stand: '+format(result.fetchedAt,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'');
     render();
    };
@@ -152,10 +152,10 @@
     apply(fresh);
    }
   }catch(e){if(epoch!==generation)return;if(!authorized()||!portal&&source!==g.DrinksStore.sourceKey()||[401,403].includes(e.status)){lock();message=g.ConnectionStatus?.message(e)||e.message;render();return;}
-   if(loaded&&loadedYear===selected){message='Aktualisierung nicht möglich · Zuletzt geladene Termine werden angezeigt. '+(g.ConnectionStatus?.message(e)||e.message);$('status').textContent=message;}else{events=[];privateData=false;message=g.ConnectionStatus?.message(e)||e.message;render();if(!portal)jump();}}finally{if(epoch===generation)section?.classList.remove('year-plan-opening');}
+   if(loaded&&loadedYear===selected){message='Aktualisierung nicht möglich · Zuletzt geladene Termine werden angezeigt. '+(g.ConnectionStatus?.message(e)||e.message);$('status').textContent=message;}else{events=[];legendColors={};privateData=false;message=g.ConnectionStatus?.message(e)||e.message;render();if(!portal)jump();}}finally{if(epoch===generation)section?.classList.remove('year-plan-opening');}
  }
  function eventDeleted(){if(!portal&&loaded&&accessCurrent()){events=g.PortalCalendar.withoutDeleted(events,g.DrinksStore.sourceKey());render();}}
- function lock(){document.getElementById('more-year-plan')?.classList.remove('year-plan-opening');generation++;events=[];privateData=false;loaded=false;loadedYear=null;source='';message=portal?'Bitte den persönlichen Portalzugang erneut öffnen.':'Bitte den Jahresplan über die Gerätehaus-Verbindung erneut laden.';render();}
+ function lock(){document.getElementById('more-year-plan')?.classList.remove('year-plan-opening');generation++;events=[];legendColors={};privateData=false;loaded=false;loadedYear=null;source='';message=portal?'Bitte den persönlichen Portalzugang erneut öffnen.':'Bitte den Jahresplan über die Gerätehaus-Verbindung erneut laden.';render();}
  function afterView(view){
   const settings=document.getElementById('settingsView'),tab=document.getElementById('settingsTab');
   if(tab){const active=view.startsWith('settings')||view==='adminLoginView';tab.classList.toggle('active',active);if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
@@ -167,7 +167,7 @@
    if(privateData&&!accessCurrent())return lock();
    if(!loaded||!privateData)return;
    const epoch=generation,months=[...$('months').querySelectorAll('.year-plan-month')].map(month=>({title:month.querySelector('h2').textContent.replace(' · aktuell',''),ranges:JSON.parse(month.dataset.infoRanges||'[]'),days:[...month.querySelectorAll('.year-plan-day')].map(row=>({date:row.querySelector('.year-plan-date').textContent,sunday:row.classList.contains('is-sunday'),holiday:row.classList.contains('is-holiday'),publicHoliday:row.classList.contains('is-public-holiday'),holidays:[...row.querySelectorAll('.year-plan-holiday,.year-plan-public-holiday')].map(n=>n.textContent),compactHolidays:[...row.querySelectorAll('.year-plan-public-holiday,.year-plan-holiday[data-holiday-start="true"]')].map(n=>n.textContent),observances:[...row.querySelectorAll('.year-plan-observance')].map(n=>n.textContent),events:[...row.querySelectorAll('.year-plan-event')].map(event=>({title:event.querySelector('summary').firstChild.textContent,details:[...event.querySelectorAll('p')].map(n=>n.textContent).filter(t=>t!==event.dataset.note).join(' · '),note:event.dataset.note||'',yearGroups:event.dataset.yearGroups.split(','),yearGroupColors:JSON.parse(event.dataset.yearGroupColors||'[]')}))}))}));
-   return g.YearPlanPdf.open({year,months,isCurrent:()=>epoch===generation&&loaded&&privateData&&accessCurrent()});
+   return g.YearPlanPdf.open({year,months,legendColors,isCurrent:()=>epoch===generation&&loaded&&privateData&&accessCurrent()});
 
  }
  function init(){
