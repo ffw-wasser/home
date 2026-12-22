@@ -13,6 +13,7 @@
 .year-plan-day.is-holiday{background:#ffffcc}.year-plan-day.is-sunday{background:#ffcc99}.year-plan-day.is-today{box-shadow:inset 4px 0 #c80000}.year-plan-holiday{font-size:.75rem;color:#604b34;display:block}
 .year-plan-event{margin:2px 0;overflow-wrap:anywhere}.year-plan-event summary{padding:7px 2px;min-height:36px;cursor:pointer;line-height:1.4}.year-plan-event p{font-size:.8rem;margin:2px 0 8px}.year-plan-event.is-probe{color:#0062a3}.year-plan-event.is-other{color:#7030a0}.year-plan-event.is-birthday{background:#ffd9d9;color:#7e2535}.year-plan-event.is-next{font-weight:700;border-left:3px solid #0062a3;padding-left:4px}.year-plan-event summary small{display:block;font-size:.72rem}
 .year-plan-source,.year-plan-legend{font-size:.85rem;color:var(--portal-muted,#465766)}.year-plan-source{padding:16px 0}
+.year-plan-legend{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.year-plan-legend>span:first-child{flex-basis:100%}.year-plan-legend-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere}.year-plan-legend-chip i{display:inline-block;width:14px;height:14px;border:1px solid #8794a0;border-radius:4px;flex:none}
 .year-plan-date{white-space:nowrap}
 #portal-more-grid [data-portal-tile="more-year-plan"] strong{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15;word-break:normal;overflow-wrap:normal}
 /* Both applications use the same annual-plan controls and responsive month grid. */

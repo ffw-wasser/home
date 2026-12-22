@@ -28,6 +28,11 @@ test('Gruppenfarben haben Vorrang vor Terminart und Google; mehrere Gruppen blei
  assert.ok(raw.includes(hex('Unterricht Funk')));assert.doesNotMatch(raw,/1 0 1 rg/,'Google magenta is ignored');assert.match(raw,/0\.08 0\.18 0\.26 rg/,'dark text');
  assert.match(raw,/0 0 0 rg/,'Black is in the legend');assert.ok(raw.includes(hex('SEG')));assert.ok(raw.includes(hex('Fitness')));
 });
+test('Eigene Gruppenfarbe erscheint mit der Gruppenbezeichnung in der PDF-Legende',async()=>{
+ const data=months();data[0].days[0].events=[{title:'Übung',yearGroupColors:[{label:'Neue Gruppe',color:'#FF00FF'}],yearGroups:['wasser']}];
+ const doc=await PDFLib.PDFDocument.load((await fixture().build({year:2026,months:data})).bytes),raw=rawPage(doc,0);
+ assert.ok(raw.includes(hex('Neue Gruppe')));assert.match(raw,/1 0 1 rg/);
+});
 test('Gerätehaus-PDF verwendet genau zwei A4-Querformatseiten und enthält alle 365 Tage',async()=>{
  const result=await fixture().build({year:2026,months:months(),personal:false}),doc=await PDFLib.PDFDocument.load(result.bytes);let dates=0;
  assert.equal(doc.getPageCount(),2);for(const page of doc.getPages()){assert.ok(Math.abs(page.getWidth()-841.89)<.1);assert.ok(Math.abs(page.getHeight()-595.28)<.1);const raw=page.node.Contents().asArray().map(ref=>Buffer.from(PDFLib.decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1')).join(' ');dates+=[...raw.matchAll(/<([A-F0-9]+)> Tj/g)].filter(m=>/^\d{1,2} Mo$/.test(Buffer.from(m[1],'hex').toString('latin1'))).length;}assert.equal(dates,365);

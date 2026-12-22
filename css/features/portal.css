@@ -440,6 +440,9 @@
 #settingsCalendarView .portal-name-list li{min-width:0;padding:5px 0;overflow-wrap:anywhere}
 #settingsCalendarView .portal-group-keywords{font-size:.9375rem;line-height:1.6;margin:8px 0 18px}
 #settingsCalendarView .portal-group-people{border-top:1px solid var(--line);padding-top:16px;margin-top:14px;margin-bottom:14px}
+#settingsCalendarView .portal-group-color-field{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#settingsCalendarView .portal-group-color-input{min-width:80px;min-height:44px;padding:4px;border:1px solid #aeb9c4;border-radius:8px;background:#fff}
+#settingsCalendarView .portal-group-color-preview{display:inline-block;width:14px;height:14px;border:1px solid #8794a0;border-radius:4px;margin-inline-end:6px;vertical-align:middle}
 #settingsCalendarView .portal-group-editor{border-top:1px solid var(--line);padding-top:10px;margin-top:18px}
 #settingsCalendarView .portal-keyword-card>summary{cursor:pointer;min-height:44px;align-content:center;color:var(--text)}
 #settingsCalendarView .portal-keyword-card>summary h4{display:inline;margin:0;font-size:1.05rem}

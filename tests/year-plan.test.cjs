@@ -75,6 +75,18 @@ test('Jahresansicht liefert nur feste Farbgruppen der freigegebenen Termine; kei
  assert.deepEqual(admin.events[0].yearGroups,['or','seg','abc']);assert.deepEqual(own.events[0].yearGroups,['or','seg','abc']);assert.equal(own.events[0].groupIds,undefined);assert.equal(own.events[0].recipientIds,undefined);
  assert.equal((await f.call('year',{year:2026},f.people[1])).value.events.length,0);
 });
+test('Eigene Gruppenfarbe: nur Verwaltung speichert, alte Clients behalten Farbe, persönliche Jahresansicht erhält sichtbare Farbe',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
+ let state=await get();state.groups.push({id:'custom-or',name:'OR',keywords:['OR'],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#aa00bb'});
+ const save=async state=>f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true);
+ assert.equal((await save(state)).status,200);state=await get();assert.equal(state.yearColorVersion,1);assert.equal(state.groups.at(-1).yearColor,'#AA00BB');
+ delete state.groups.at(-1).yearColor;assert.equal((await save(state)).status,200);state=await get();assert.equal(state.groups.at(-1).yearColor,'#AA00BB','old UI must not discard color');
+ state.groups.at(-1).yearColor='not-a-color';assert.equal((await save(state)).status,400);
+ f.raw(ics(['BEGIN:VEVENT\r\nUID:or-term\r\nDTSTART:20260616T180000Z\r\nDTEND:20260616T190000Z\r\nSUMMARY:Übung OR\r\nDESCRIPTION:Gruppe: OR\r\nEND:VEVENT']));
+ const own=(await f.call('year',{year:2026})).value;assert.deepEqual(own.events[0].yearGroupColors,[{label:'OR',color:'#AA00BB'}]);assert.equal((await f.call('year',{year:2026},f.people[1])).value.events.length,0);
+ state=await get();state.groups.at(-1).yearColor=null;assert.equal((await save(state)).status,200);
+ const reverted=(await f.call('year',{year:2026})).value;assert.deepEqual(reverted.events[0].yearGroupColors,[{label:'OR',color:'#86552F'}]);
+});
 test('Alte jährliche Geburtstage benötigen nur einen Zeitzonenformatierer und behalten Schaltjahre',()=>{
  let constructed=0;const c=vm.createContext({Date,Intl:{DateTimeFormat:class extends Intl.DateTimeFormat{constructor(...args){super(...args);constructed++;}}}});
  for(const file of ['js/vendor/ical.js','js/features/portal/calendar-model.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);

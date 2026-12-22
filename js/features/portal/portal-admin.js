@@ -89,7 +89,9 @@
   for(const group of groupDraft){
    const box=node('details');box.className='portal-keyword-card';box.open=expandedGroups.has(group.id)||groupEditing===group.id;box.ontoggle=()=>{if(box.open)expandedGroups.add(group.id);else expandedGroups.delete(group.id);};box.dataset.groupId=group.id;
    const summary=node('summary'),heading=node('h4',group.name),count=node('span'),sourceNote=node('p'),peopleArea=node('div');
-   summary.append(heading,count);count.className='portal-group-count';sourceNote.className='portal-review-meta';
+   const colorPreview=node('span');colorPreview.className='portal-group-color-preview';colorPreview.setAttribute('aria-hidden','true');
+   const refreshColor=()=>{colorPreview.style.backgroundColor=g.CalendarPresentation.yearGroupDesign(group).color;};
+   refreshColor();summary.append(colorPreview,heading,count);count.className='portal-group-count';sourceNote.className='portal-review-meta';
    const namesTitle=node('h5'),search=node('input'),names=node('div'),empty=node('p');
    search.type='search';search.className='text-input';search.placeholder='Person in dieser Gruppe suchen';search.setAttribute('aria-label','Person in '+group.name+' suchen');
    const filter=()=>{let shown=0;const query=search.value.trim().toLocaleLowerCase('de');for(const li of names.querySelectorAll('li')){li.hidden=!li.textContent.toLocaleLowerCase('de').includes(query);if(!li.hidden)shown++;}empty.textContent=query&&!shown?'Keine passenden Personen.':'';empty.hidden=!empty.textContent;};
@@ -107,7 +109,17 @@
     const form=node('div');form.className='portal-group-editor';
     const field=(label,control)=>{const line=node('label',label);line.append(control);form.append(line);return control;};
     const name=field('Gruppenname',node('input'));name.className='text-input';name.maxLength=80;name.value=group.name;
-    name.oninput=()=>{group.name=name.value;mark();heading.textContent=name.value||'Neue Gruppe';};
+    let syncColor=refreshColor;
+    if(groupSnapshot.yearColorVersion===1){
+    const color=field('Farbe im Jahresplan',node('input'));color.type='color';color.className='portal-group-color-input';color.parentElement.className='portal-group-color-field';color.setAttribute('aria-label','Farbe im Jahresplan');
+    const resetColor=node('button','Standardfarbe verwenden');resetColor.type='button';resetColor.className='outline-button';form.append(resetColor);
+    syncColor=()=>{color.value=g.CalendarPresentation.yearGroupDesign(group).color;resetColor.hidden=group.yearColor==null;refreshColor();};
+    syncColor();
+    color.oninput=()=>{group.yearColor=color.value.toUpperCase();mark();syncColor();};
+    resetColor.onclick=()=>{group.yearColor=null;mark();syncColor();};
+    form.append(node('p','Die gewählte Farbe und der Gruppenname erscheinen bei sichtbaren Terminen im Jahresplan.'));
+    }
+    name.oninput=()=>{group.name=name.value;mark();heading.textContent=name.value||'Neue Gruppe';syncColor();};
     const source=field('Personen zuordnen über',node('select'));source.className='text-input';for(const [value,label] of Object.entries(groupSources)){const opt=node('option',label);opt.value=value;source.append(opt);}source.value=group.source;
     const manual=node('div');manual.className='portal-recipient-list';manual.hidden=group.source!=='manual';
     for(const person of sortedPeople(groupSnapshot.members)){

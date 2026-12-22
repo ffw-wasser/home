@@ -19,7 +19,7 @@ const root=path.resolve(__dirname,'..');
     if(url.origin==='https://ffw-wasser.github.io'){const file=path.resolve(root,url.pathname.replace(/^\/home\//,''));if(file.startsWith(root+path.sep)&&fs.existsSync(file))return route.fulfill({path:file});}
     if(url.hostname==='test.example.workers.dev'){
      if(url.pathname==='/portal/evidence')return route.fulfill({json:{evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:Date.now()}});
-     if(url.pathname==='/portal/year'){yearCalls++;if(yearMode==='wait'){enteredYear();await new Promise(resolve=>releaseYear=resolve);}if(yearMode==='offline')return route.abort('failed');const {year}=req.postDataJSON();return route.fulfill({json:{year,configured:true,stale:false,fetchedAt:Date.now(),events:[{id:'long-name',kind:'probe',yearGroups:['or','seg'],googleColor:'#FF00FF',title:'Sonderprobe Atemschutz und Maschinistenausbildung für die gesamte Mannschaft mit ausführlichem Themennamen',start:Date.parse(year+'-01-02T18:30:00Z'),end:Date.parse(year+'-01-02T20:00:00Z'),location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',note:'Google Zusatzinfo mit langem Text. '.repeat(12)+'Anhang Ende'},{id:'birthday',kind:'birthday',title:'Dein Geburtstag',allDay:true,start:Date.parse(year+'-02-02T00:00:00+01:00'),end:Date.parse(year+'-02-03T00:00:00+01:00')}]}});}
+     if(url.pathname==='/portal/year'){yearCalls++;if(yearMode==='wait'){enteredYear();await new Promise(resolve=>releaseYear=resolve);}if(yearMode==='offline')return route.abort('failed');const {year}=req.postDataJSON();return route.fulfill({json:{year,configured:true,stale:false,fetchedAt:Date.now(),events:[{id:'long-name',kind:'probe',yearGroups:['or','seg'],yearGroupColors:[{label:'OR',color:'#AA00BB'},{label:'SEG',color:'#1769AD'}],googleColor:'#FF00FF',title:'Sonderprobe Atemschutz und Maschinistenausbildung für die gesamte Mannschaft mit ausführlichem Themennamen',start:Date.parse(year+'-01-02T18:30:00Z'),end:Date.parse(year+'-01-02T20:00:00Z'),location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',note:'Google Zusatzinfo mit langem Text. '.repeat(12)+'Anhang Ende'},{id:'birthday',kind:'birthday',title:'Dein Geburtstag',allDay:true,start:Date.parse(year+'-02-02T00:00:00+01:00'),end:Date.parse(year+'-02-03T00:00:00+01:00')}]}});}
      return route.fulfill({json:{events:[],configured:true,leader:false,fetchedAt:Date.now(),stale:false}});
     }return route.abort();
    });
@@ -35,7 +35,7 @@ const root=path.resolve(__dirname,'..');
    await page.evaluate(()=>document.documentElement.style.fontSize='100%');
    yearMode='success';releaseYear();await page.locator('#year-plan-print:enabled').waitFor();
    const colored=page.locator('.year-plan-event[data-year-groups="or,seg"]');
-   assert.equal(await colored.count(),1);assert.match(await colored.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/rgb\(134, 85, 47\).*rgb\(23, 105, 173\)/);
+   assert.equal(await colored.count(),1);assert.match(await colored.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/rgb\(170, 0, 187\).*rgb\(23, 105, 173\)/);
    assert.equal(await colored.locator('.year-plan-event-groups').textContent(),'OR · SEG');
    assert.equal(await page.locator('.year-plan-observance',{hasText:'Rosenmontag'}).count(),1);
    assert.equal(await page.locator('.year-plan-observance',{hasText:'Aschermittwoch'}).count(),1);

@@ -19,10 +19,32 @@
   }
   return yearGroups.filter(group=>group.id!=='birthday'&&found.has(group.id)).map(group=>group.id);
  }
- function yearGroupStyles(keys,birthday=false){
+ const validYearColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ function yearGroupStyles(keys,birthday=false,custom){
   if(birthday)return [yearGroups.at(-1)];
+  if(Array.isArray(custom)){
+   const safe=custom.filter(group=>group&&validYearColor(group.color)&&typeof group.label==='string'&&group.label.trim()&&group.label.length<=80&&!/[\x00-\x1f<>]/.test(group.label)).map(group=>({label:group.label,color:group.color.toUpperCase()}));
+   if(safe.length)return [...new Map(safe.map(group=>[group.label+'|'+group.color,group])).values()];
+  }
   const found=yearGroups.filter(group=>group.id!=='birthday'&&Array.isArray(keys)&&keys.includes(group.id));
   return found.length?found:[yearGroups[0]];
+ }
+ function yearGroupDesign(group){
+  const base=yearGroupStyles(yearGroupKeys([group.name]))[0];
+  return validYearColor(group.yearColor)?{label:group.name,color:group.yearColor.toUpperCase()}:base;
+ }
+ function yearGroupColors(groups){
+  return [...new Map(groups.map(yearGroupDesign).map(({label,color})=>[label+'|'+color,{label,color}])).values()];
+ }
+ function yearLegendStyles(events,includeBirthdays=true){
+  const actual=new Map();
+  for(const event of events)for(const group of yearGroupStyles(event.yearGroups,event.birthday||event.kind==='birthday',event.yearGroupColors)){
+   if(!includeBirthdays&&(event.birthday||event.kind==='birthday'))continue;
+   if(!actual.has(group.label))actual.set(group.label,new Map());
+   actual.get(group.label).set(group.color,group);
+  }
+  const defaults=yearGroups.filter(group=>includeBirthdays||group.id!=='birthday');
+  return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
  }
  function plain(value,max=4000){
   const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
@@ -131,5 +153,5 @@
   const preferred=first?.canReply===false&&upcoming.find(event=>event.canReply===true&&event.start<first.end&&event.end>first.start);
   return (preferred?[preferred,...upcoming.filter(event=>event!==preferred)]:upcoming).slice(0,3);
  }
- g.CalendarPresentation={staffingRoles,crewRoleLabel,crewAssignmentParts,crewAssignmentLabel,ownRoleText,widgetEvents,participationText,reminderResult,responseLink,withResponseLink,types,defaults,validate,key,style,yearGroups,yearGroupKeys,yearGroupStyles,plain,instructions,isInfo:title=>/^\s*INFO\s*:/i.test(String(title||''))};
+ g.CalendarPresentation={staffingRoles,crewRoleLabel,crewAssignmentParts,crewAssignmentLabel,ownRoleText,widgetEvents,participationText,reminderResult,responseLink,withResponseLink,types,defaults,validate,key,style,yearGroups,yearGroupKeys,yearGroupStyles,yearGroupDesign,yearGroupColors,yearLegendStyles,plain,instructions,isInfo:title=>/^\s*INFO\s*:/i.test(String(title||''))};
 })(globalThis);
