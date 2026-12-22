@@ -75,6 +75,17 @@ test('Jahresansicht liefert nur feste Farbgruppen der freigegebenen Termine; kei
  assert.deepEqual(admin.events[0].yearGroups,['or','seg','abc']);assert.deepEqual(own.events[0].yearGroups,['or','seg','abc']);assert.equal(own.events[0].groupIds,undefined);assert.equal(own.events[0].recipientIds,undefined);
  assert.equal((await f.call('year',{year:2026},f.people[1])).value.events.length,0);
 });
+test('Feuerrot ist die neue Standardfarbe im Jahresplan, gespeicherte Farben bleiben unverändert',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
+ f.raw(ics(['BEGIN:VEVENT\r\nUID:water-red\r\nDTSTART:20260616T180000Z\r\nDTEND:20260616T190000Z\r\nSUMMARY:Probe\r\nEND:VEVENT']));
+ const year=async()=> (await f.call('year',{year:2026})).value.events[0];
+ assert.deepEqual((await year()).yearGroupColors,[{label:'Abt. Wasser',color:'#A72920'}]);
+ let state=await get();state.groups.find(g=>g.id==='active').yearColor='#000000';assert.equal((await f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true)).status,200);
+ assert.equal((await year()).yearGroupColors[0].color,'#000000','explicit black is not a default and is preserved');
+ state=await get();state.groups.find(g=>g.id==='active').yearColor=null;assert.equal((await f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true)).status,200);
+ assert.deepEqual((await year()).yearGroupColors,[{label:'Abt. Wasser',color:'#A72920'}]);
+ assert.equal(f.c.CalendarPresentation.yearGroupDesign({name:'OR'}).color,'#86552F');
+});
 test('Eigene Gruppenfarbe: nur Verwaltung speichert, alte Clients behalten Farbe, persönliche Jahresansicht erhält sichtbare Farbe',async()=>{
  const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
  let state=await get();state.groups.push({id:'custom-or',name:'OR',keywords:['OR'],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearColor:'#aa00bb'});
