@@ -16,19 +16,31 @@
   const legendSlots=[];let legendX=M+40,legendRow=0;
   for(const entry of legend){const label=entry.label.length>36?entry.label.slice(0,33)+' ...':entry.label,width=regular.widthOfTextAtSize(safe(label),7.5)+(entry.swatches?.length||1)*15+12;if(legendX+width>W-M){legendX=M+40;legendRow++;}if(legendRow>2){legendRow=3;legendSlots.push({label:'Weitere Gruppen im Kalender',x:M+40,row:3,background:rgb(1,1,1)});break;}legendSlots.push({...entry,label,x:legendX,row:legendRow});legendX+=width;}
   bottom=Math.max(bottom,66+legendRow*13);available=top-bottom;
-  function rows(month,size,width){return month.days.map((row,index)=>{const lines=[];for(const holiday of (row.compactHolidays??row.holidays)||[])for(const line of wrap(holiday,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.22,.36,.2)});
+  function makeRow(month,row,index,size,width){const lines=[];for(const holiday of (row.compactHolidays??row.holidays)||[])for(const line of wrap(holiday,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.22,.36,.2)});
    for(const label of row.observances||[])for(const line of wrap(label,6.8,width))lines.push({line,size:6.8,strong:true,color:rgb(.39,.30,.20)});
    for(const range of month.ranges||[]){if(range.first===index+1&&range.pdfLabelInDay)for(const line of wrap(range.title+' · bis '+range.to.slice(8,10)+'.'+range.to.slice(5,7)+'.',6.8,width))lines.push({line,size:6.8,strong:true,color:infoInk});}
    for(const event of row.events||[]){const groups=g.CalendarPresentation.yearGroupStyles(event.yearGroups,false,event.yearGroupColors,legendColors),styles=groups.map(group=>palette(group.color)),background=styles.length===1?styles[0].background:rgb(.95,.96,.97);for(const line of wrap(String(event.title||'').replace(/^Ganztägig\s*[·-]\s*/,'').replace(/ Uhr\s*·/,' ·'),size,width))lines.push({line,size,strong:true,color:ink,accents:styles.map(style=>style.accent),background});}
-   return {...row,lines,day:index+1};});}
+   return {...row,lines,day:index+1,fontSize:size,leading:size+1.4};}
   const columnWidth=count=>(W-M*2-gap*(count-1))/count;
-  const height=(row,leading)=>Math.max(10,row.lines.length*leading+2),total=(data,leading)=>data.reduce((sum,row)=>sum+height(row,leading),0);
+  const height=row=>Math.max(10,row.lines.length*row.leading+2),total=data=>data.reduce((sum,row)=>sum+height(row),0);
   function prepare(month,count,split=false){
    const col=columnWidth(count),ranges=(month.ranges||[]).filter(range=>Number.isInteger(range.first)&&Number.isInteger(range.last)&&range.first>=1&&range.last<=month.days.length&&range.first<=range.last&&Number.isInteger(range.lane)&&range.lane>=-1&&range.lane<3&&typeof range.title==='string'&&typeof range.to==='string').map(range=>({...range,pdfLabelInDay:split||range.lane<0||bold.widthOfTextAtSize(safe(range.title),6.8)>(range.last-range.first+1)*10-4}));
    const lanes=Math.max(0,...ranges.map(range=>range.lane+1)),reserve=lanes*infoWidth,width=col-offset-3-reserve;
-   let leading=9.4,data=rows({...month,ranges},8,width);
-   if(total(data,leading)>available){leading=8.8;data=rows({...month,ranges},7.6,width);}
-   return {title:month.title,ranges,reserve,col,leading,data};
+   const model={...month,ranges},build=(row,index,size)=>makeRow(model,row,index,size,width);
+   const data=month.days.map((row,index)=>build(row,index,row.events.length>=3?7.6:8));
+   // Keep normal days unchanged. First reduce the busiest rows, in small
+   // steps, until the month fits. Never go below the printed date size.
+   let used=total(data);
+   for(const size of [7.6,7.2,6.8]){
+    if(used<=available)break;
+    const candidates=data.flatMap((row,index)=>{
+     if(row.lines.length<2||row.fontSize<=size)return [];
+     const compact=build(month.days[index],index,size),gain=height(row)-height(compact);
+     return gain>0?[{index,compact,gain}]:[];
+    }).sort((a,b)=>b.gain-a.gain||height(data[b.index])-height(data[a.index]));
+    for(const {index,compact,gain} of candidates){if(used<=available)break;data[index]=compact;used-=gain;}
+   }
+   return {title:month.title,ranges,reserve,col,data};
   }
   // Prefer the existing six-month pages. When more room is needed, use wider
   // columns and additional pages rather than dropping any appointment.
@@ -36,19 +48,19 @@
   for(let half=0;half<2;half++){
    const slice=months.slice(half*6,half*6+6);
    const compact=slice.map(month=>prepare(month,6));
-   if(compact.every(m=>total(m.data,m.leading)<=available)){layouts.push({columns:compact});continue;}
+   if(compact.every(m=>total(m.data)<=available)){layouts.push({columns:compact});continue;}
    const columns=[];
    for(const month of slice){
     let m=prepare(month,3);
-    if(total(m.data,m.leading)<=available){columns.push(m);continue;}
+    if(total(m.data)<=available){columns.push(m);continue;}
     m=prepare(month,3,true);
-    const maxLines=Math.max(1,Math.floor((available-2)/m.leading));
     let chunk=[],used=0,part=0;
     const flush=()=>{if(!chunk.length)return;columns.push({...m,title:m.title+(part?' · Fortsetzung':''),data:chunk});part++;chunk=[];used=0;};
     for(const row of m.data){
      // An exceptionally long single day may itself take several columns.
+     const maxLines=Math.max(1,Math.floor((available-2)/row.leading));
      for(let i=0;i<Math.max(1,row.lines.length);i+=maxLines){
-      const piece={...row,lines:row.lines.slice(i,i+maxLines)},h=height(piece,m.leading);
+      const piece={...row,lines:row.lines.slice(i,i+maxLines)},h=height(piece);
       if(used+h>available)flush();
       chunk.push(piece);used+=h;
      }
@@ -59,10 +71,10 @@
   }
   for(const {columns} of layouts){
    const page=pdf.addPage([W,H]);pages.push(page);page.drawRectangle({x:M,y:H-65,width:W-2*M,height:37,color:rgb(.08,.21,.32)});page.drawRectangle({x:M,y:H-65,width:5,height:37,color:rgb(.75,.06,.09)});text(page,'Jahresprobenplan '+year+' - Feuerwehr Wasser',M+12,H-51,16,true,rgb(1,1,1));
-   columns.forEach(({title,ranges,reserve,col,leading,data},i)=>{
+   columns.forEach(({title,ranges,reserve,col,data},i)=>{
     const x=M+i*(col+gap);page.drawRectangle({x,y:top+3,width:col,height:20,color:rgb(.68,.06,.09)});text(page,title,x+5,top+9,10,true,rgb(1,1,1));
-    const extra=Math.max(0,(available-total(data,leading))/Math.max(1,data.length));let y=top;const rowEdges=[top];
-    for(const row of data){const h=height(row,leading)+extra,bg=row.sunday?rgb(1,.8,.6):row.holiday?rgb(1,1,.8):row.publicHoliday?rgb(.89,.96,.87):rgb(1,1,1);page.drawRectangle({x,y:y-h,width:col,height:h,color:bg,borderColor:rgb(.79,.84,.87),borderWidth:.4});text(page,row.date,x+3,y-8,6.8,true);row.lines.forEach((line,n)=>{if(line.background){page.drawRectangle({x:x+offset-3,y:y-1-(n+1)*leading,width:col-offset+2-reserve,height:leading,color:line.background});line.accents.forEach((accent,i)=>page.drawRectangle({x:x+offset-3,y:y-1-(n+1)*leading+i*leading/line.accents.length,width:2,height:leading/line.accents.length,color:accent}));}text(page,line.line,x+offset,y-8-n*leading,line.size,line.strong,line.color);});y-=h;rowEdges.push(y);}
+    const extra=Math.max(0,(available-total(data))/Math.max(1,data.length));let y=top;const rowEdges=[top];
+    for(const row of data){const leading=row.leading,h=height(row)+extra,bg=row.sunday?rgb(1,.8,.6):row.holiday?rgb(1,1,.8):row.publicHoliday?rgb(.89,.96,.87):rgb(1,1,1);page.drawRectangle({x,y:y-h,width:col,height:h,color:bg,borderColor:rgb(.79,.84,.87),borderWidth:.4});text(page,row.date,x+3,y-8,6.8,true);row.lines.forEach((line,n)=>{if(line.background){page.drawRectangle({x:x+offset-3,y:y-1-(n+1)*leading,width:col-offset+2-reserve,height:leading,color:line.background});line.accents.forEach((accent,i)=>page.drawRectangle({x:x+offset-3,y:y-1-(n+1)*leading+i*leading/line.accents.length,width:2,height:leading/line.accents.length,color:accent}));}text(page,line.line,x+offset,y-Math.min(8,leading-.8)-n*leading,line.size,line.strong,line.color);});y-=h;rowEdges.push(y);}
     for(const range of ranges.filter(range=>range.lane>=0)){
      const first=data.findIndex(row=>row.day>=range.first&&row.day<=range.last);
      if(first<0)continue;

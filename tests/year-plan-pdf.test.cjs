@@ -24,8 +24,22 @@ test('Drei Termine am selben Tag stehen mit Uhrzeit und eigener Gruppenfarbe vol
  assert.equal(result.pageCount,2,'a busy ordinary month still fits the two-page overview');
  const drawn=[...raw.matchAll(/<([A-F0-9]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1')).join(' ');for(const line of ['18:00 · Ausschusssitzung','19:00 · Rat Sitzung','20:00 · Testübung'])assert.ok(drawn.includes(line),line);
  assert.equal(raw.split(hex('Februar'))[0].split(hex('11 Mo')).length-1,1);
+ assert.equal(fontSizeOf(raw,'18:00 · Ausschusssitzung'),7.6);assert.equal(fontSizeOf(raw,'20:00 · Indoor Cycling'),8,'ordinary day retains the normal font');
  assert.ok(!raw.includes(hex('Termine - im Kalender')));
  for(const color of [[167,41,32],[0,170,119],[23,105,173]])assert.ok(raw.includes(color.map(n=>n/255).join(' ')+' rg'));
+});
+
+test('Dicht belegter Monat behält eine Spalte mit gezielter Verkleinerung voller Tage',async()=>{
+ const data=months();
+ for(let i=0;i<31;i++){
+  data[0].days[i].events=[{title:'18:00 · Tag'+String(i+1).padStart(2,'0')}];
+  if(i<11)data[0].days[i].events.push({title:'19:00 · Zusatz'+String(i+1).padStart(2,'0')});
+ }
+ const result=await fixture().build({year:2026,months:data}),doc=await PDFLib.PDFDocument.load(result.bytes),raw=rawPage(doc,0);
+ assert.equal(result.pageCount,2);assert.ok(raw.includes(hex('Juni')));assert.ok(!raw.includes(hex('Fortsetzung')));
+ for(let i=1;i<=31;i++){const title='18:00 · Tag'+String(i).padStart(2,'0');assert.ok(raw.includes(hex(title)));if(i>11)assert.equal(fontSizeOf(raw,title),8);}
+ for(let i=1;i<=11;i++){const size=fontSizeOf(raw,'19:00 · Zusatz'+String(i).padStart(2,'0'));assert.ok(size>=6.8&&size<=8);}
+ assert.ok(Array.from({length:11},(_,i)=>fontSizeOf(raw,'19:00 · Zusatz'+String(i+1).padStart(2,'0'))).some(size=>size<8),'busier days become smaller');
 });
 
 test('Lange Zusatzinfos erzeugen keinen zusätzlichen PDF-Anhang',async()=>{
@@ -34,6 +48,7 @@ test('Lange Zusatzinfos erzeugen keinen zusätzlichen PDF-Anhang',async()=>{
 
 const rawPage=(doc,page)=>doc.getPage(page).node.Contents().asArray().map(ref=>Buffer.from(PDFLib.decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1')).join(' ');
 const hex=s=>Buffer.from(s,'latin1').toString('hex').toUpperCase();
+const fontSizeOf=(raw,title)=>{const index=raw.indexOf('<'+hex(title)+'> Tj');assert.ok(index>=0,title);return Number([...raw.slice(Math.max(0,index-240),index).matchAll(/([0-9.]+) Tf/g)].at(-1)?.[1]);};
 test('Beide PDF-Fußleisten erklären die Gruppenfarben statt der Terminarten',async()=>{
  const data=months(),result=await fixture().build({year:2026,months:data}),doc=await PDFLib.PDFDocument.load(result.bytes);
  for(const i of [0,1]){const raw=rawPage(doc,i);for(const label of ['Farben:','Ferien','Sonntag','Feiertag','Abt. Wasser','OR','SEG','ABC','Fitness'])assert.ok(raw.includes(hex(label)),label);assert.ok(!raw.includes(hex('Allgemeine Probe')));}
@@ -69,7 +84,8 @@ test('Gerätehaus-PDF verwendet genau zwei A4-Querformatseiten und enthält alle
  assert.equal(doc.getPageCount(),2);for(const page of doc.getPages()){assert.ok(Math.abs(page.getWidth()-841.89)<.1);assert.ok(Math.abs(page.getHeight()-595.28)<.1);const raw=page.node.Contents().asArray().map(ref=>Buffer.from(PDFLib.decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1')).join(' ');dates+=[...raw.matchAll(/<([A-F0-9]+)> Tj/g)].filter(m=>/^\d{1,2} Mo$/.test(Buffer.from(m[1],'hex').toString('latin1'))).length;}assert.equal(dates,365);
 });
 test('A4 lässt Zusatzbeschreibungen weg und druckt Feriennamen nur bei markiertem Ferienbeginn',async()=>{
- const data=months();for(let n=0;n<5;n++){Object.assign(data[0].days[n],{holiday:true,holidays:['Testferien'],compactHolidays:n===0?['Testferien']:[]});}data[0].days[0].events=[{title:'19:00 Uhr · Probe',details:'Nicht im kompakten PDF',note:'Ausführliche Zusatzinformation'}];const result=await fixture().build({year:2026,months:data,personal:false}),doc=await PDFLib.PDFDocument.load(result.bytes);const raw=doc.getPage(0).node.Contents().asArray().map(ref=>Buffer.from(PDFLib.decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1')).join(' ');const hex=s=>Buffer.from(s,'latin1').toString('hex').toUpperCase();assert.equal(raw.split(hex('Testferien')).length-1,1);assert.ok(!raw.includes(hex('Nicht im kompakten PDF')));assert.ok(!raw.includes(hex('Ausführliche Zusatzinformation')));assert.ok(raw.includes(hex('19:00 · Probe')));
+ const data=months();for(let n=0;n<5;n++){Object.assign(data[0].days[n],{holiday:true,holidays:['Testferien'],compactHolidays:n===0?['Testferien']:[]});}data[0].days[0].events=[{title:'19:00 Uhr · Probe',details:'Nicht im kompakten PDF',note:'Ausführliche Zusatzinformation'}];const result=await fixture().build({year:2026,months:data,personal:false}),doc=await PDFLib.PDFDocument.load(result.bytes);const raw=doc.getPage(0).node.Contents().asArray().map(ref=>Buffer.from(PDFLib.decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1')).join(' ');const hex=s=>Buffer.from(s,'latin1').toString('hex').toUpperCase();
+const fontSizeOf=(raw,title)=>{const index=raw.indexOf('<'+hex(title)+'> Tj');assert.ok(index>=0,title);return Number([...raw.slice(Math.max(0,index-240),index).matchAll(/([0-9.]+) Tf/g)].at(-1)?.[1]);};assert.equal(raw.split(hex('Testferien')).length-1,1);assert.ok(!raw.includes(hex('Nicht im kompakten PDF')));assert.ok(!raw.includes(hex('Ausführliche Zusatzinformation')));assert.ok(raw.includes(hex('19:00 · Probe')));
 });
 
 test('Fastnacht und Zeitumstellung werden als Hinweise dargestellt; Feriensonntage sind orange',async()=>{
