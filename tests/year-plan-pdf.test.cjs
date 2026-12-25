@@ -6,10 +6,26 @@ test('Jahres-PDF umfasst beide Halbjahre im gemeinsamen A4-Querformat',async()=>
  assert.equal(result.pageCount,2);assert.equal(doc.getPageCount(),2);assert.equal(doc.getTitle(),'Jahresprobenplan 2026');
  assert.ok(Math.abs(doc.getPage(0).getWidth()-841.89)<.1);assert.ok(Math.abs(doc.getPage(0).getHeight()-595.28)<.1);
 });
-test('Auch überfüllte Tage bleiben auf zwei Seiten mit ausdrücklicher Kürzungsmarkierung',async()=>{
- const data=months();data[0].days[0].events=Array.from({length:160},(_,i)=>({title:'Probe '+i+' Überprüfung Atemschutzgeräteträger '+('Langwort'.repeat(8))+' 🚒',details:'Gerätehaus Wasser · Einsatzkleidung'}));
- const result=await fixture().build({year:2026,months:data,note:'Nur Testdaten'}),doc=await PDFLib.PDFDocument.load(result.bytes);
- assert.equal(result.pageCount,2);assert.equal(result.condensed,true);assert.equal(doc.getPageCount(),result.pageCount);
+test('Überfüllte Tage erhalten zusätzliche Seiten ohne abgeschnittene Termine',async()=>{
+ const data=months();data[0].days[10].events=Array.from({length:160},(_,i)=>({title:'T'+String(i).padStart(3,'0')+' Probe Überprüfung Atemschutzgeräteträger '+('Langwort'.repeat(8))+' 🚒',details:'Gerätehaus Wasser · Einsatzkleidung'}));
+ const result=await fixture().build({year:2026,months:data}),doc=await PDFLib.PDFDocument.load(result.bytes);
+ assert.ok(result.pageCount>2);assert.equal(result.condensed,true);assert.equal(doc.getPageCount(),result.pageCount);
+ const all=doc.getPages().map((_,i)=>rawPage(doc,i)).join(' ');
+ for(let i=0;i<160;i++){const marker=hex('T'+String(i).padStart(3,'0'));assert.equal(all.split(marker).length-1,1,'each appointment printed exactly once: '+i);}
+ assert.ok(!all.includes(hex('Termine - im Kalender')));
+ for(let i=0;i<result.pageCount;i++)assert.ok(rawPage(doc,i).includes(hex('Seite '+(i+1)+' / '+result.pageCount)));
+});
+
+test('Drei Termine am selben Tag stehen mit Uhrzeit und eigener Gruppenfarbe vollständig im PDF',async()=>{
+ const data=months();
+ for(let i=0;i<31;i++)if(i!==10)data[0].days[i].events=[{title:'20:00 · Indoor Cycling',yearGroups:['fitness']}];
+ data[0].days[10].events=[{title:'18:00 · Ausschusssitzung',yearGroups:['wasser']},{title:'19:00 · Rat Sitzung',yearGroups:['or']},{title:'20:00 · Testübung',yearGroups:['seg']}];
+ const result=await fixture().build({year:2026,months:data,legendColors:{or:'#00AA77'}}),doc=await PDFLib.PDFDocument.load(result.bytes),raw=rawPage(doc,0);
+ assert.equal(result.pageCount,2,'a busy ordinary month still fits the two-page overview');
+ const drawn=[...raw.matchAll(/<([A-F0-9]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1')).join(' ');for(const line of ['18:00 · Ausschusssitzung','19:00 · Rat Sitzung','20:00 · Testübung'])assert.ok(drawn.includes(line),line);
+ assert.equal(raw.split(hex('Februar'))[0].split(hex('11 Mo')).length-1,1);
+ assert.ok(!raw.includes(hex('Termine - im Kalender')));
+ for(const color of [[167,41,32],[0,170,119],[23,105,173]])assert.ok(raw.includes(color.map(n=>n/255).join(' ')+' rg'));
 });
 
 test('Lange Zusatzinfos erzeugen keinen zusätzlichen PDF-Anhang',async()=>{

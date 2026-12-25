@@ -133,10 +133,11 @@ beim aktuellen Monat. Termine sind dort ausschließlich lesbar. Die vollständig
 Jahresansicht bleibt über das Menü erreichbar; „Heute“ springt zum aktuellen
 Monat. Beim Trennen oder Wechseln der Datenquelle werden Kalenderdaten entfernt.
 
-„Als PDF ansehen“ verwendet in Gerätehaus und H₂O denselben Export: A3 quer,
-genau zwei Seiten mit je sechs Monaten. Die Monatsspalten nutzen ihren Platz
-unabhängig. Lange Zusatzinfos und ausnahmsweise überfüllte Tage werden in dieser
-Übersicht erkennbar gekürzt; vollständig bleiben sie in der Kalenderansicht. Die aktive
+„Als PDF ansehen“ verwendet in Gerätehaus und H₂O denselben Export: A4 quer,
+in der Regel zwei Seiten mit je sechs Monaten. Mehrere Termine am selben Tag
+stehen einzeln mit eigener Gruppenfarbe; die Tageszeile wächst. Bei besonders
+vollen Monaten werden breitere Spalten und zusätzliche Seiten genutzt, ohne
+Termine auszublenden. Zusatzinfos bleiben in der Kalenderansicht. Die aktive
 Filterauswahl gilt auch für das PDF. Persönliche PDFs werden beim Abmelden
 geschlossen und ihre lokalen Dateiverweise verworfen.
 
