@@ -139,7 +139,7 @@
     cached=cal;loadedAt=Date.now();if(active())paint(cal,year);if(!archiveVerified&&!archiveLoading)void verifyArchive();
    }
    async function read(year,background,force=false){
-    const snapshot=await g.DrinksPush.request(c,'/admin/portal/year',{source:c.source,year,background,force},35000);
+    const snapshot=await g.DrinksPush.request(c,'/admin/portal/year',{source:c.source,year,background,force,view:'agenda'},35000);
     if(!current())return;
     if(snapshot.year!==year||!Array.isArray(snapshot.events))throw Error('Kalender bitte aktualisieren.');
     snapshots.set(year,snapshot);

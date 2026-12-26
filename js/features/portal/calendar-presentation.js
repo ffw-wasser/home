@@ -25,10 +25,12 @@
  const yearGroupLabel=name=>/^(?:or|ortschaftsrat)$/i.test(String(name).trim())?'OR':name;
  // Only fixed, already visible palette keys are returned independently of events.
  // No configured group names, member IDs or membership information are exported.
- function yearLegendColors(groups){
+ function yearLegendColors(groups,annualPlan=false){
   const colors={};for(const base of yearGroups.filter(group=>group.id!=='birthday')){
-   const matches=groups.filter(group=>group.enabled&&(base.id==='wasser'?group.general===true:yearGroupKeys([group.name])[0]===base.id));
-   const distinct=[...new Set(matches.map(group=>yearGroupDesign(group).color))];
+   const configured=groups.filter(group=>base.id==='wasser'?group.general===true:yearGroupKeys([group.name])[0]===base.id),matches=configured.filter(group=>group.enabled);
+   const visible=annualPlan?matches.filter(g.PortalGroups.yearPlanVisible):matches;
+   if(annualPlan&&((matches.length&&!visible.length)||(!matches.length&&configured.length&&configured.every(group=>!g.PortalGroups.yearPlanVisible(group))))){colors[base.id]=null;continue;}
+   const distinct=[...new Set(visible.map(group=>yearGroupDesign(group).color))];
    if(distinct.length===1)colors[base.id]=distinct[0];
   }return colors;
  }
@@ -59,7 +61,7 @@
    if(!actual.has(group.label))actual.set(group.label,new Map());
    actual.get(group.label).set(group.color,group);
   }
-  const defaults=configuredYearGroups(overrides).filter(group=>includeBirthdays||group.id!=='birthday');
+  const defaults=configuredYearGroups(overrides).filter(group=>(includeBirthdays||group.id!=='birthday')&&overrides?.[group.id]!==null);
   return [...defaults.flatMap(group=>{const used=actual.get(group.label);actual.delete(group.label);return used?[...used.values()]:covered.has(group.id)?[]:[group];}),...[...actual.values()].flatMap(colors=>[...colors.values()])];
  }
  function plain(value,max=4000){

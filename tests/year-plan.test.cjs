@@ -143,6 +143,34 @@ test('Eigene Gruppenfarbe: nur Verwaltung speichert, alte Clients behalten Farbe
  state=await get();state.groups.at(-1).yearColor=null;assert.equal((await save(state)).status,200);
  const reverted=(await f.call('year',{year:2026})).value;assert.deepEqual(reverted.events[0].yearGroupColors,[{label:'OR',color:'#86552F'}]);
 });
+test('Gruppensichtbarkeit filtert nur Jahresplan und PDF, Fitness standardmäßig verborgen',async()=>{
+ const f=await fixture({now:Date.parse('2026-06-15T12:00Z')});const get=async()=>(await f.call('groups',{},null,true)).value;
+ const save=async state=>f.call('groups',{groups:state.groups,expectedVersion:state.version},null,true);
+ let state=await get();assert.equal(state.yearVisibilityVersion,1);
+ const fitness=state.groups.find(g=>g.id==='fitness');fitness.memberIds=[f.people[0].memberId];
+ state.groups.push({id:'council',name:'Ortschaftsrat',keywords:[],source:'manual',memberIds:[f.people[0].memberId],enabled:true,general:false,yearPlanVisible:false});
+ assert.equal((await save(state)).status,200);
+ f.raw(ics([event('fitness','20260618','Indoor Cycling','DESCRIPTION:Terminart: Fitness\\nGruppe: Fitness'),event('legacy','20260619','Fitness Training'),event('water','20260620','Probe Wasser'),event('mixed','20260621','Probe Gemeinsam','DESCRIPTION:Gruppen: Fitness; Alle aktiven Mitglieder'),event('or','20260622','OR Sitzung','DESCRIPTION:Gruppe: Ortschaftsrat')]));
+ await f.call('list',{force:true},null,true);
+ const adminYear=async()=>(await f.call('year',{year:2026},null,true)).value,ownYear=async()=>(await f.call('year',{year:2026})).value;
+ for(const plan of [await adminYear(),await ownYear()]){
+  assert.deepEqual(plan.events.map(e=>e.title),['Probe Wasser','Probe Gemeinsam']);
+  assert.deepEqual(plan.events[1].yearGroups,['wasser']);
+  assert.equal(plan.yearLegendColors.fitness,null);assert.equal(plan.yearLegendColors.or,null);
+  assert.equal(f.c.CalendarPresentation.yearLegendStyles(plan.events,false,plan.yearLegendColors).some(g=>['OR','Fitness'].includes(g.label)),false);
+ }
+ const agenda=(await f.call('year',{year:2026,view:'agenda'},null,true)).value;assert.ok(agenda.events.some(e=>e.title==='Indoor Cycling'));assert.ok(agenda.events.some(e=>e.title==='OR Sitzung'));
+ const normal=(await f.call('list')).value;assert.ok(normal.events.some(e=>e.title==='Indoor Cycling'&&e.canReply));assert.ok(normal.events.some(e=>e.title==='OR Sitzung'));
+ assert.equal((await f.call('fitness-statistics',{year:2026},null,true)).value.totals.offered,2,'fitness statistics are unaffected');
+ state=await get();state.groups.find(g=>g.id==='fitness').yearPlanVisible=true;assert.equal((await save(state)).status,200);
+ assert.ok((await ownYear()).events.some(e=>e.title==='Indoor Cycling'),'settings take effect even with cached raw calendar');
+ state=await get();delete state.groups.find(g=>g.id==='fitness').yearPlanVisible;assert.equal((await save(state)).status,200);assert.equal((await get()).groups.find(g=>g.id==='fitness').yearPlanVisible,true,'old client keeps explicit preference');
+ state=await get();state.groups.find(g=>g.id==='fitness').yearPlanVisible='false';assert.equal((await save(state)).status,400);
+ state=await get();state.groups.find(g=>g.id==='fitness').yearPlanVisible=false;assert.equal((await save(state)).status,200);
+ assert.equal((await ownYear()).events.some(e=>e.title==='Indoor Cycling'),false);
+ assert.equal((await f.call('groups',{},f.people[0])).status,404);
+});
+
 test('Alte jährliche Geburtstage benötigen nur einen Zeitzonenformatierer und behalten Schaltjahre',()=>{
  let constructed=0;const c=vm.createContext({Date,Intl:{DateTimeFormat:class extends Intl.DateTimeFormat{constructor(...args){super(...args);constructed++;}}}});
  for(const file of ['js/vendor/ical.js','js/features/portal/calendar-model.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);

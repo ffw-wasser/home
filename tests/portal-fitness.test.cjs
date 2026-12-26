@@ -22,7 +22,8 @@ test('Fitnessrolle: eigene Termine/Rückmeldungen/Erinnerungen, keine Feuerwehr-
  for(const path of ['gf-breathing','evidence','evidence/report','regulations','regulations/pdf','contacts','hydrants/list','checkin-submit','checkin-status','fitness-statistics','groups'])assert.equal((await f.call(path,{},trainer)).status,403,path);
  assert.equal((await f.call('fitness-statistics',{year:new Date(f.start).getUTCFullYear()},trainer)).status,403);
  assert.notEqual((await f.call('overview',{eventId:f.event.id},f.people[2])).status,200);
- const year=(await f.call('year',{year:new Date(f.start).getUTCFullYear()},trainer)).value;assert.equal(year.events.length,1);assert.equal(year.events[0].attendanceType,'Fitness');
+ const yearNumber=new Date(f.start).getUTCFullYear(),year=(await f.call('year',{year:yearNumber},trainer)).value;assert.equal(year.events.length,0);assert.equal(year.yearLegendColors.fitness,null);
+ const groups=(await f.call('groups',{},null,true)).value;groups.groups.find(g=>g.id==='fitness').yearPlanVisible=true;assert.equal((await f.call('groups',{groups:groups.groups,expectedVersion:groups.version},null,true)).status,200);const shown=(await f.call('year',{year:yearNumber},trainer)).value;assert.equal(shown.events.length,1);assert.equal(shown.events[0].attendanceType,'Fitness');
  const subscription=await f.c.PortalService.personalCalendar(f.env,trainer);assert.equal(subscription.events.length,1);
 });
 test('Fitness-Mindestteilnahme zählt eindeutige, berechtigte Zusagen bis zum Beginn',async()=>{

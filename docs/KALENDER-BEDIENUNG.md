@@ -142,6 +142,13 @@ Spalten und zusätzliche Seiten genutzt, ohne Termine auszublenden. Zusatzinfos 
 Filterauswahl gilt auch für das PDF. Persönliche PDFs werden beim Abmelden
 geschlossen und ihre lokalen Dateiverweise verworfen.
 
+Unter **Kalender & Gruppen → Gruppen → Gruppe bearbeiten** lässt sich
+„Im Jahresplan anzeigen“ je Gruppe ein- oder ausschalten. Fitness ist
+standardmäßig ausgeblendet. Bei gemischten Gruppen bleibt der Termin sichtbar,
+wenn mindestens eine zugeordnete Gruppe angezeigt wird; nur deren Farben
+erscheinen im Jahresplan und PDF. Termine, Rückmeldungen, Abos und Statistik
+bleiben unverändert.
+
 ## Technische Trennung
 
 Darstellung und Informationssichtbarkeit liegen verschlüsselt und versioniert

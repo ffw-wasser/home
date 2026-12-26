@@ -82,11 +82,12 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await custom.locator('textarea').count(),0,'Group creation needs no keywords');await custom.locator('.portal-recipient-list input').nth(1).check();await custom.getByLabel('Gruppenname',{exact:true}).fill('Maschinisten');
   const maschinisten=groupCard('Maschinisten');
   const abbreviation=maschinisten.getByLabel('Kürzel im Jahresplan (optional)',{exact:true});await abbreviation.fill('Masch.');
+  const annualVisibility=maschinisten.getByLabel('Im Jahresplan anzeigen',{exact:true});assert.equal(await annualVisibility.inputValue(),'show');await annualVisibility.selectOption('hide');
   const groupColor=maschinisten.getByLabel('Farbe im Jahresplan',{exact:true});assert.equal(await groupColor.inputValue(),'#a72920');await groupColor.fill('#6a3d8e');
   assert.equal(await maschinisten.locator('.portal-group-color-preview').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(106, 61, 142)');
   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/admin/portal/groups')&&!!r.request().postDataJSON()?.groups),maschinisten.getByRole('button',{name:'Gruppe speichern',exact:true}).click()]);
   await maschinisten.getByRole('button',{name:'Gruppe bearbeiten'}).waitFor();
-  assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).name,'Maschinisten');assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).yearColor,'#6A3D8E');assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).yearAbbreviation,'Masch.');assert.match(await page.locator('#calendar-help-groups').textContent(),/Maschinisten/,'help follows saved groups');assert.equal((await f.call('list',{},null,true)).value.events[0].recipientMode,'manual');
+  assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).name,'Maschinisten');assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).yearColor,'#6A3D8E');assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).yearAbbreviation,'Masch.');assert.equal((await f.call('groups',{},null,true)).value.groups.at(-1).yearPlanVisible,false);assert.match(await page.locator('#calendar-help-groups').textContent(),/Maschinisten/,'help follows saved groups');assert.equal((await f.call('list',{},null,true)).value.events[0].recipientMode,'manual');
   for(const width of [320,390,412,768,1024]){
    await page.setViewportSize({width,height:900});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Group page fits '+width);

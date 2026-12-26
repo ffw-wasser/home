@@ -112,3 +112,8 @@ test('Mehrtagiger INFO-Balken steht durchgehend neben normalen Terminen und ersc
  const data=months();data[8].ranges=[{title:'Brandcontainer',from:'2026-09-13',to:'2026-09-23',first:13,last:23,lane:0},{title:'Kurzinfo',from:'2026-09-29',to:'2026-10-02',first:29,last:30,lane:0}];data[9].ranges=[{title:'Kurzinfo',from:'2026-09-29',to:'2026-10-02',first:1,last:2,lane:0}];data[8].days[18].events=[{title:'Probe Wasser',yearGroups:['wasser']}];
  const doc=await PDFLib.PDFDocument.load((await fixture().build({year:2026,months:data})).bytes),raw=rawPage(doc,1);assert.equal(doc.getPageCount(),2);assert.ok(raw.includes(hex('Brandcontainer')));assert.ok(raw.includes(hex('INFO-Zeitraum')));assert.ok(raw.includes(hex('Probe Wasser')));assert.ok(raw.includes(hex('Kurzinfo')));assert.match(raw,/0\.9607843137254902 0\.803921568627451 0\.39215686274509803 rg/);
 });
+
+test('Ausgeblendete feste Gruppen fehlen auch in der PDF-Legende',async()=>{
+ const doc=await PDFLib.PDFDocument.load((await fixture().build({year:2026,months:months(),legendColors:{fitness:null,or:null}})).bytes);
+ for(let i=0;i<doc.getPageCount();i++){const raw=rawPage(doc,i);assert.ok(!raw.includes(hex('Fitness')));assert.ok(!raw.includes(hex('OR')));assert.ok(raw.includes(hex('Abt. Wasser')));}
+});
