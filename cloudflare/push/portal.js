@@ -87,7 +87,7 @@
   catch(error){return [401,403,404,410].includes(error.googleStatus)?'blocked':'unknown';}
  }
  async function projection(url,range=null,readUrl=url,raw=null){raw=raw??await download(readUrl);const items=g.PortalCalendar.parse(raw,Date.now(),range),events=[],series=new Map();for(const item of items){const {key,seriesKey,...rest}=item;if(!series.has(seriesKey))series.set(seriesKey,await hash('h2o-series/v1:'+url+':'+seriesKey));events.push({id:await hash('h2o-event/v1:'+url+':'+key),seriesId:series.get(seriesKey),...rest});}return events;}
- async function yearCalendar(env,year,ctx,background=false,force=false){
+ async function yearCalendar(env,year,ctx,background=false,force=false,annualDisplay=false){
   if(!Number.isInteger(year)||year<2000||year>2100)fail('Bitte ein Jahr von 2000 bis 2100 wählen.',400);
   const c=await config(env);if(!c)return {year,configured:false,events:[],fetchedAt:null,stale:true};
   const range={from:Date.parse(year+'-01-01T00:00:00+01:00'),to:Date.parse((year+1)+'-01-01T00:00:00+01:00')};
@@ -124,7 +124,7 @@
    }else cal=await pending;
   }else cal=entry.pending?await entry.pending:{events:entry.events,fetchedAt:entry.fetchedAt,stale:false};
   if(sourceKey(await config(env))!==sourceKey(c))fail('Kalenderverbindung wurde geändert. Bitte aktualisieren.');
-  return {year,...await decorate(env,{configured:true,...cal},c,ctx,true,true)};
+  return {year,...await decorate(env,{configured:true,...cal},c,ctx,true,true,annualDisplay)};
  }
  async function calendar(env,force=false,configuration){
   const c=configuration===undefined?await config(env):configuration;if(!c)return {configured:false,events:[],fetchedAt:null,stale:true};
@@ -160,12 +160,12 @@
  }
  async function groupData(env){const current=await audienceGroups(env),row=await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first(),roster=await open(env,row,'portal-roster');return {...current,rosterPayload:row?.payload||null,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name})=>({id,name}))};}
  // Reply validation needs current rules, audiences and completion state, never presentation colours.
- async function decorate(env,cal,configuration,ctx,includeColors=true,includeYearGroups=false){
+ async function decorate(env,cal,configuration,ctx,includeColors=true,includeYearGroups=false,annualDisplay=false){
   const row=await env.DB.prepare('SELECT * FROM portal_rules WHERE id=1').first(),rules=await open(env,row,'portal-rules')||{},roster=await open(env,await env.DB.prepare('SELECT * FROM portal_roster WHERE id=1').first(),'portal-roster'),groups=await audienceGroups(env);
   const reminded=new Map((await env.DB.prepare('SELECT event,reminded_at FROM portal_event_reminders').all()).results.map(r=>[r.event,r.reminded_at]));
   const fitnessGroup=groups.groups.find(group=>g.PortalGroups.normalize(group.name)==='fitness');
   const resolveAudience=g.PortalGroups.resolver(groups.groups,roster),design=includeColors?await calendarColors(env):{colors:{},version:0},googleColors=includeColors?await g.GoogleCalendarColors.read(env,configuration===undefined?await config(env):configuration,cal.events,ctx):{status:'not-requested',colors:new Map()},display=new Map();for(const item of (await env.DB.prepare('SELECT * FROM portal_calendar_display').all()).results)display.set(item.event,{...await open(env,item,'calendar-display:'+item.event),version:item.version});
-  return {...cal,...(includeYearGroups?{yearLegendColors:g.CalendarPresentation.yearLegendColors(groups.groups)}:{}),googleColorStatus:googleColors.status,colors:design.colors,colorVersion:design.version,displayFeatureVersion:1,rulesVersion:row?.version||0,groupsVersion:groups.version,rosterUpdatedAt:roster?.updatedAt||null,events:cal.events.map(e=>{
+  return {...cal,...(includeYearGroups?{yearLegendColors:g.CalendarPresentation.yearLegendColors(groups.groups,annualDisplay)}:{}),googleColorStatus:googleColors.status,colors:design.colors,colorVersion:design.version,displayFeatureVersion:1,rulesVersion:row?.version||0,groupsVersion:groups.version,rosterUpdatedAt:roster?.updatedAt||null,events:cal.events.map(e=>{
    const rule=rules[e.id]||rules[e.seriesId],source=g.CalendarPresentation.instructions(e.description),fields=source.fields,issues=[...source.issues],auto=detected(e,roster);
    const controlled=auto.kind!=='info'&&auto.kind!=='birthday';
    if(controlled&&fields.type){auto.kind=['other','info'].includes(fields.type)?fields.type:'probe';auto.attendanceType=auto.kind==='probe'?fields.type:null;auto.sessionType=auto.kind==='probe'?(['Fitness','Veranstaltung'].includes(fields.type)?fields.type:fields.type==='Allgemeine Probe'?'Probe':'Sonderprobe'):null;}
@@ -212,6 +212,15 @@
    const clothingValue=rule?.clothing??fields.clothing??(kind==='probe'?(sessionType==='Fitness'?'Sportkleidung':sessionType==='Probe'?'Einsatzkleidung':'Tagesdienst'):'');
    const attendanceType=kind==='probe'?(rule?.attendanceType||auto.attendanceType||(sessionType==='Probe'?'Allgemeine Probe':'Sonderprobe')):null;
    const fitness=attendanceType==='Fitness'||sessionType==='Fitness';
+   if(annualDisplay){
+    // Historical Fitness entries without a specific group use the Fitness
+    // display setting; never change their actual recipients or replies.
+    if(fitness&&fitnessGroup&&fields.group===undefined&&recipientMode!=='groups'&&yearAssigned.every(group=>group.general))yearAssigned=[fitnessGroup];
+    if(yearAssigned.length){
+     yearAssigned=yearAssigned.filter(g.PortalGroups.yearPlanVisible);
+     if(!yearAssigned.length)return null;
+    }
+   }
    const configuredMinimum=fitnessGroup?.minimumParticipation??fields.minimumParticipation??DEFAULT_FITNESS_MINIMUM;
    const maximumParticipation=fitnessGroup?.maximumParticipation??Math.max(configuredMinimum,g.PortalGroups.DEFAULT_FITNESS_MAXIMUM);
    const minimumParticipation=Math.min(configuredMinimum,maximumParticipation);
@@ -225,7 +234,7 @@
    const staffingRequirements=kind==='probe'&&attendanceType!=='Fitness'?rule?.staffingRequirements??null:null;
    const organizerId=kind==='probe'&&attendanceType!=='Fitness'&&roster?.members.some(member=>member.id===rule?.organizerId&&member.leader===true&&member.fitnessTrainer!==true)?rule.organizerId:null;
    return {...e,...(includeYearGroups?{yearGroups:g.CalendarPresentation.yearGroupKeys(yearAssigned.map(group=>group.name)),yearGroupColors:g.CalendarPresentation.yearGroupColors(yearAssigned)}:{}),...(kind==='probe'?{attendanceRequired,attendanceRequiredOverride}:{}),staffingRequirements,tacticalStaffing,organizerId,...(fitness?{minimumParticipation,maximumParticipation}:{}),observerIds:(kind==='probe'&&!individual||kind==='info'&&infoFromGoogle&&infoVisible)?(groups.observerIds||[]).filter(id=>roster?.members.some(member=>member.id===id&&member.fitnessTrainer!==true)):[],completedAt:meta.completedStart===e.start&&Number.isSafeInteger(meta.completedAt)?meta.completedAt:null,remindedAt:reminded.get(e.id)||null,...(googleColors.colors.get(g.GoogleCalendarColors.eventKey(e))?{googleColor:googleColors.colors.get(g.GoogleCalendarColors.eventKey(e)).color}:{}),description:source.note,note:g.CalendarPresentation.plain(meta.note??source.note),noteOverride:meta.note!=null,displayVersion:meta.version||0,infoVisible,...(kind==='info'?{infoVisibilityMode:infoFromGoogle?'google':'manual'}:{}),location:kind==='info'?'':rule?.location??(e.location||'GH Wasser'),kind,sessionType:kind==='probe'&&['Fitness','Veranstaltung'].includes(rule?.attendanceType||auto.attendanceType)?(rule?.attendanceType||auto.attendanceType):sessionType,clothing:clothingValue==='Tagdienst'?'Tagesdienst':clothingValue==='Einsatz'?'Einsatzkleidung':clothingValue,automatic:!rule,googleManaged:!rule,googleIssues:issues,approved:kind==='probe'&&(rule?rule.kind==='probe'&&rule.approved===true:fields.release!==false&&!issues.length),memberId:kind==='birthday'?(rule?rule.memberId||null:auto.memberId):null,recipientIds,recipientMode,groupIds:selectedGroupIds,...(recipientMode==='groups'?{includeIds:rule.includeIds||[],excludeIds:rule.excludeIds||[]}:{}),automaticRecipientIds:automaticAudience.recipientIds,attendanceType};
-  })};
+  }).filter(Boolean)};
  }
  async function calendarColors(env,data={}){
   const row=await env.DB.prepare('SELECT * FROM portal_calendar_colors WHERE id=1').first(),current=row?await open(env,row,'calendar-colors'):g.CalendarPresentation.defaults();
@@ -918,12 +927,12 @@
   if(path.startsWith('/portal/theater/')||path.startsWith('/admin/portal/theater/'))return g.TheaterService.route(path,data,env,admin,record,roster);
   if(path==='/admin/portal/groups'){
    const current=await audienceGroups(env);
-   if(data.groups===undefined)return {...current,attendanceModeVersion:1,yearColorVersion:1,yearAbbreviationVersion:1,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer})=>({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer}))};
+   if(data.groups===undefined)return {...current,attendanceModeVersion:1,yearColorVersion:1,yearAbbreviationVersion:1,yearVisibilityVersion:1,rosterUpdatedAt:roster?.updatedAt||null,members:(roster?.members||[]).map(({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer})=>({id,name,agt,leader,ageDepartment,committeeMember,fitnessTrainer}))};
    if(!Number.isSafeInteger(data.expectedVersion)||data.expectedVersion!==current.version)fail('Gruppen wurden inzwischen geändert. Bitte neu laden.');
    let groups;try{groups=g.PortalGroups.validate(data.groups);}catch(e){fail(e.message,400);}
    // Old clients that do not yet edit colours may still save group attendance
    // and membership. Only an explicit null restores the annual-plan default.
-   for(const group of groups){const prior=current.groups.find(item=>item.id===group.id);if(group.yearColor===undefined&&prior?.yearColor!==undefined)group.yearColor=prior.yearColor;if(group.yearAbbreviation===undefined&&prior?.yearAbbreviation!==undefined)group.yearAbbreviation=prior.yearAbbreviation;}
+   for(const group of groups){const prior=current.groups.find(item=>item.id===group.id);if(group.yearColor===undefined&&prior?.yearColor!==undefined)group.yearColor=prior.yearColor;if(group.yearAbbreviation===undefined&&prior?.yearAbbreviation!==undefined)group.yearAbbreviation=prior.yearAbbreviation;if(group.yearPlanVisible===undefined&&prior?.yearPlanVisible!==undefined)group.yearPlanVisible=prior.yearPlanVisible;}
    for(const group of groups)if(group.trainerIds?.some(id=>!roster?.members.some(person=>person.id===id)))fail('Bitte nur vorhandene Mitglieder als Trainer zuordnen.',400);
    const oldIds=new Set(current.groups.flatMap(group=>group.memberIds));
    if(groups.some(group=>group.memberIds.some(id=>!roster?.members.some(m=>m.id===id)&&!oldIds.has(id))))fail('Mitglied nicht mehr vorhanden. Bitte neu laden.',400);
@@ -1064,12 +1073,12 @@
   if(path==='/admin/portal/colors')return calendarColors(env,data);
   if(path==='/admin/portal/event-statistics')return fitnessStatistics(env,data.year,'Veranstaltung');
   if(path==='/admin/portal/fitness-statistics')return fitnessStatistics(env,data.year);
-  if(path==='/admin/portal/year')return yearCalendar(env,data.year,ctx,data.background===true,data.force===true);
+  if(path==='/admin/portal/year')return yearCalendar(env,data.year,ctx,data.background===true,data.force===true,data.view!=='agenda');
   if(path==='/portal/year'){
-   const cal=await yearCalendar(env,data.year,ctx,data.background===true,data.force===true);
+   const cal=await yearCalendar(env,data.year,ctx,data.background===true,data.force===true,true);
    // Preserve the same audience as the personal appointment list. Other people's
    // birthdays, unapproved entries and administration metadata stay private.
-   return {year:cal.year,configured:cal.configured,fetchedAt:cal.fetchedAt,stale:cal.stale,refreshing:cal.refreshing===true,colors:cal.colors,colorVersion:cal.colorVersion,yearLegendColors:guest?{}:cal.yearLegendColors||{},
+   return {year:cal.year,configured:cal.configured,fetchedAt:cal.fetchedAt,stale:cal.stale,refreshing:cal.refreshing===true,colors:cal.colors,colorVersion:cal.colorVersion,yearLegendColors:guest?Object.fromEntries(Object.entries(cal.yearLegendColors||{}).filter(([,color])=>color===null)):cal.yearLegendColors||{},
     events:cal.events.filter(e=>e.kind==='probe'&&e.approved&&visibleEvent(e)||!guest&&e.kind==='birthday'&&e.memberId===record.memberId||!guest&&e.kind==='info'&&e.infoVisible&&(isRecipient(e,record.memberId)||e.observerIds?.includes(record.memberId)===true)).map(e=>({
      id:e.id,calendarManaged:false,calendarLinkOnly:true,title:e.kind==='birthday'?'Dein Geburtstag':e.title,start:e.start,end:e.end,allDay:e.allDay===true,kind:e.kind,yearGroups:e.yearGroups||[],yearGroupColors:e.yearGroupColors||[],...(e.googleColor?{googleColor:e.googleColor}:{}),
      ...(e.kind==='probe'?{canReply:isRecipient(e,record.memberId),observerOnly:!isRecipient(e,record.memberId)&&isObserver(e,record.memberId),sessionType:e.sessionType,attendanceType:e.attendanceType,location:e.location,clothing:e.clothing,note:e.note,approved:true}:e.kind==='info'?{note:e.note}:{})

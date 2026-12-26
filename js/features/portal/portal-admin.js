@@ -99,7 +99,7 @@
    const recount=()=>{
     const ids=g.PortalGroups.members(group,{members:groupSnapshot.members});heading.textContent=group.name;count.textContent=ids.length+' Personen';
     const minimum=group.minimumParticipation??5,maximum=group.maximumParticipation??Math.max(minimum,g.PortalGroups.DEFAULT_FITNESS_MAXIMUM);
-    sourceNote.textContent=(group.enabled?'Aktiv':'Deaktiviert')+' · '+groupSources[group.source]+(groupSnapshot.attendanceModeVersion===1?' · '+(group.attendanceRequired===false?'Nur Rückmeldung':'Anwesenheit erfassen'):'')+(group.general?' · Bei Allgemeinen Proben: Staffel als Mindestbesetzung, Gruppe als Ziel':'')+(g.PortalGroups.normalize(group.name)==='fitness'?' · '+minimum+' bis '+maximum+' Teilnehmende ohne Trainer':'');
+    sourceNote.textContent=(group.enabled?'Aktiv':'Deaktiviert')+' · '+groupSources[group.source]+(groupSnapshot.attendanceModeVersion===1?' · '+(group.attendanceRequired===false?'Nur Rückmeldung':'Anwesenheit erfassen'):'')+(groupSnapshot.yearVisibilityVersion===1&&!g.PortalGroups.yearPlanVisible(group)?' · Jahresplan ausgeblendet':'')+(group.general?' · Bei Allgemeinen Proben: Staffel als Mindestbesetzung, Gruppe als Ziel':'')+(g.PortalGroups.normalize(group.name)==='fitness'?' · '+minimum+' bis '+maximum+' Teilnehmende ohne Trainer':'');
     namesTitle.textContent='Zugeordnete Personen ('+ids.length+')';names.replaceChildren(nameList(ids,groupSnapshot.members));search.hidden=ids.length<8;
     filter();if(!ids.length){empty.hidden=false;empty.textContent='Keine Personen zugeordnet.';}
    };
@@ -110,6 +110,13 @@
     const field=(label,control)=>{const line=node('label',label);line.append(control);form.append(line);return control;};
     const name=field('Gruppenname',node('input'));name.className='text-input';name.maxLength=80;name.value=group.name;
     let syncColor=refreshColor,abbreviation;
+    if(groupSnapshot.yearVisibilityVersion===1){
+     const visibility=field('Im Jahresplan anzeigen',node('select'));visibility.className='text-input';visibility.setAttribute('aria-label','Im Jahresplan anzeigen');
+     for(const [value,label] of [['show','Ja'],['hide','Nein']]){const option=node('option',label);option.value=value;visibility.append(option);}
+     visibility.value=g.PortalGroups.yearPlanVisible(group)?'show':'hide';
+     visibility.onchange=()=>{group.yearPlanVisible=visibility.value==='show';mark();};
+     form.append(node('p','Nur Jahresplan und PDF. Rückmeldungen bleiben unverändert.'));
+    }
     if(groupSnapshot.yearAbbreviationVersion===1){
      abbreviation=field('Kürzel im Jahresplan (optional)',node('input'));abbreviation.type='text';abbreviation.className='text-input';abbreviation.maxLength=16;abbreviation.value=group.yearAbbreviation??'';
      abbreviation.placeholder=g.CalendarPresentation.yearGroupDesign({...group,yearAbbreviation:null}).label;

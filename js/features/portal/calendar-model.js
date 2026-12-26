@@ -69,6 +69,8 @@
  'use strict';
  const normalize=value=>String(value).toLocaleLowerCase('de').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u').replace(/[^a-z0-9]+/g,' ').trim();
  const DEFAULT_FITNESS_MAXIMUM=14;
+ // A display preference only; existing Fitness groups default to hidden.
+ const yearPlanVisible=group=>group.yearPlanVisible??(normalize(group.name)!=='fitness');
  const defaults=()=>[
   {id:'active',name:'Alle aktiven Mitglieder',keywords:['Probe'],source:'active',memberIds:[],enabled:true,general:true},
   {id:'agt',name:'Atemschutz',keywords:['Atemschutz','AGT','AS-Probe'],source:'agt',memberIds:[],enabled:true,general:false},
@@ -86,6 +88,7 @@
    if(!group||!safe(group.id,80)||ids.has(group.id)||!safe(group.name,80)||names.has(normalize(group.name))||!['active','agt','leader','age','committee','manual'].includes(group.source)||typeof group.enabled!=='boolean'||typeof group.general!=='boolean'||!Array.isArray(group.keywords)||group.keywords.length>200||!Array.isArray(group.memberIds)||group.memberIds.length>500||group.memberIds.some(id=>!safe(id,200))||new Set(group.memberIds).size!==group.memberIds.length)throw Error('Gruppenname, Kennzeichen oder Mitgliederauswahl ungültig oder doppelt.');
    if(group.yearColor!==undefined&&group.yearColor!==null&&(typeof group.yearColor!=='string'||!/^#[0-9a-f]{6}$/i.test(group.yearColor)))throw Error('Ungültige Jahresplanfarbe der Gruppe.');
    if(group.yearAbbreviation!==undefined&&group.yearAbbreviation!==null&&(!safe(group.yearAbbreviation,16)||/\x7f/.test(group.yearAbbreviation)))throw Error('Jahresplankürzel: höchstens 16 Zeichen, ohne Sondersteuerzeichen.');
+   if(group.yearPlanVisible!==undefined&&typeof group.yearPlanVisible!=='boolean')throw Error('Ungültige Jahresplan-Sichtbarkeit der Gruppe.');
    if(group.attendanceRequired!==undefined&&typeof group.attendanceRequired!=='boolean')throw Error('Ungültige Anwesenheitseinstellung der Gruppe.');
    if(group.trainerIds!==undefined&&(!Array.isArray(group.trainerIds)||group.trainerIds.length>50||new Set(group.trainerIds).size!==group.trainerIds.length||group.trainerIds.some(id=>!safe(id,200))))throw Error('Ungültige Fitnesstrainer-Zuordnung.');
    if(group.trainerIds?.length&&normalize(group.name)!=='fitness')throw Error('Fitnesstrainer sind ausschließlich der Fitnessgruppe zugeordnet.');
@@ -94,7 +97,7 @@
    ids.add(group.id);names.add(normalize(group.name));
    const keywords=group.keywords.map(word=>{const key=normalize(word);if(!safe(word,80)||!key||words.has(key))throw Error('Schlagwort ungültig oder mehrfach vergeben: '+String(word).slice(0,80));words.add(key);return word.trim();});
    total+=keywords.length;if(total>2000)throw Error('Höchstens 2000 Schlagwörter insgesamt erlaubt.');
-   return {id:group.id,name:group.name.trim(),source:group.source,enabled:group.enabled,general:group.general,keywords,memberIds:[...group.memberIds],...(group.yearColor!==undefined?{yearColor:group.yearColor===null?null:group.yearColor.toUpperCase()}:{}),...(group.yearAbbreviation!==undefined?{yearAbbreviation:group.yearAbbreviation===null?null:group.yearAbbreviation.trim()}:{}),...(group.attendanceRequired!==undefined?{attendanceRequired:group.attendanceRequired}:{}),...(group.trainerIds!==undefined?{trainerIds:[...group.trainerIds]}:{}),...(group.minimumParticipation!==undefined?{minimumParticipation:group.minimumParticipation}:{}),...(group.maximumParticipation!==undefined?{maximumParticipation:group.maximumParticipation}:{})};
+   return {id:group.id,name:group.name.trim(),source:group.source,enabled:group.enabled,general:group.general,keywords,memberIds:[...group.memberIds],...(group.yearColor!==undefined?{yearColor:group.yearColor===null?null:group.yearColor.toUpperCase()}:{}),...(group.yearAbbreviation!==undefined?{yearAbbreviation:group.yearAbbreviation===null?null:group.yearAbbreviation.trim()}:{}),...(group.yearPlanVisible!==undefined?{yearPlanVisible:group.yearPlanVisible}:{}),...(group.attendanceRequired!==undefined?{attendanceRequired:group.attendanceRequired}:{}),...(group.trainerIds!==undefined?{trainerIds:[...group.trainerIds]}:{}),...(group.minimumParticipation!==undefined?{minimumParticipation:group.minimumParticipation}:{}),...(group.maximumParticipation!==undefined?{maximumParticipation:group.maximumParticipation}:{})};
   });
  }
  function members(group,roster){const selected=group.source==='manual'?new Set(group.memberIds):null;return (roster?.members||[]).filter(m=>group.source==='manual'?selected.has(m.id):m.fitnessTrainer===true?false:group.source==='agt'?m.agt===true:group.source==='leader'?m.leader===true:group.source==='committee'?m.committeeMember===true:group.source==='age'?m.ageDepartment===true:m.ageDepartment!==true).map(m=>m.id);}
@@ -121,5 +124,5 @@
   };
  }
  function resolve(title,groups,roster){return resolver(groups,roster)(title);}
- g.PortalGroups={DEFAULT_FITNESS_MAXIMUM,normalize,defaults,validate,members,selection,resolve,resolver};
+ g.PortalGroups={DEFAULT_FITNESS_MAXIMUM,normalize,defaults,validate,yearPlanVisible,members,selection,resolve,resolver};
 })(globalThis);
