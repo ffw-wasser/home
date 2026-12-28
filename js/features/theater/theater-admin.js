@@ -262,8 +262,11 @@
    root.append(node('h2',catalog.title));
    for(const category of [...new Set(catalog.items.map(p=>p.category))]){
     const section=node('section'),grid=node('div');section.className='theater-product-group';section.style.setProperty('--category-color',M.categoryColor(category,catalog.items));grid.className='theater-product-grid';section.append(node('h3',category),grid);
-    for(const p of catalog.items.filter(p=>p.category===category)){
-     const card=node('div'),content=node('div'),presentation=M.itemPresentation(p);card.className='theater-product';card.dataset.available=String(p.active);content.className='theater-product-add';content.append(node('strong',presentation.article));if(!presentation.food){const serving=node('span',[presentation.container||'Gefäß offen',presentation.size||'Größe offen'].join(' · '));serving.className='theater-product-serving';content.append(serving);}content.append(node('span',p.active?M.money(p.cents):'Ausverkauft'));card.append(content);grid.append(card);
+    for(const group of M.servingGroups(catalog.items.filter(p=>p.category===category))){
+     if(group.label){const subheading=node('h4',group.label);subheading.className='theater-serving-heading';grid.append(subheading);}
+     for(const {item:p,presentation} of group.entries){
+     const card=node('div'),content=node('div');card.className='theater-product';card.dataset.available=String(p.active);content.className='theater-product-add';content.append(node('strong',presentation.article));if(!presentation.food){const serving=node('span',[presentation.container||'Gefäß offen',presentation.size||'Größe offen'].join(' · '));serving.className='theater-product-serving';content.append(serving);}content.append(node('span',p.active?M.money(p.cents):'Ausverkauft'));card.append(content);grid.append(card);
+     }
     }root.append(section);
    }
    if(!catalog.items.some(p=>p.active))root.append(node('p','Keine verfügbaren Artikel.'));

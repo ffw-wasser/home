@@ -11,7 +11,7 @@ test('Leere Theaterliste bleibt auch beim wiederholten Laden ein gültiger Leerz
  const f=fixture();for(let n=0;n<2;n++){await f.load();assert.match(f.get('theater-phone-status').textContent,/keine Theater-Veranstaltung geöffnet/);assert.equal(f.get('theater-phone-confirm').disabled,true);}
 });
 const catalog={id:'test-event',version:1,title:'Testveranstaltung',items:[{id:'test-item',name:'Testartikel',category:'Getränke',cents:150,active:true},{id:'food',name:'Testessen',category:'Essen',cents:500,active:true}]};
-const card=f=>f.get('theater-phone-items').children[0].children[1].children[0];
+const card=f=>f.get('theater-phone-items').children[0].children[1].children.find(n=>n.className==='theater-product');
 test('Kachel addiert, Minus stoppt bei null, Suche erhält die Menge',async()=>{
  const f=fixture([catalog]);await f.load();let row=card(f);assert.equal(row.children[1].disabled,true);row.children[1].onclick();assert.equal(row.dataset.state,'empty');
  row.children[0].onclick();row.children[0].onclick();assert.equal(row.children[0].children[3].textContent,'2 ×');
@@ -128,4 +128,27 @@ test('Unklare Übertragung bleibt mit derselben Kennung gesperrt und deutlich ma
  await f.load();card(f).children[0].onclick();await f.get('theater-phone-confirm').onclick();
  assert.match(f.get('theater-phone-status').textContent,/Noch nicht bestätigt/);
  assert.equal(f.get('theater-phone-status').dataset.state,'warning');
+});
+
+test('Getränkebereiche trennen Gefäße, behalten Preise, Artikel und feste Reihenfolge bei',async()=>{
+ const items=[
+  {id:'bottle',name:'Wasser · Flasche · 0,5 l',category:'Getränke',cents:250,active:false},
+  {id:'coffee',name:'Kaffee · Tasse',category:'Getränke',cents:200,active:true},
+  {id:'glass',name:'Wasser · Glas · 0,2 l',category:'Getränke',cents:150,active:true},
+  {id:'other',name:'Saft',category:'Getränke',cents:100,active:true},
+  catalog.items[1]
+ ];
+ const f=fixture([{...catalog,items}]);await f.load();
+ const grid=()=>f.get('theater-phone-items').children[0].children[1].children;
+ const labels=()=>grid().map(n=>n.className==='theater-serving-heading'?n.textContent:n.dataset.item);
+ assert.deepEqual(labels(),['Glas & Tasse','coffee','glass','Flaschen','bottle','Weitere Artikel','other']);
+ assert.equal(grid().find(n=>n.dataset.item==='bottle').children[0].disabled,true);
+ grid().find(n=>n.dataset.item==='glass').children[0].onclick();
+ assert.equal(f.get('theater-phone-total').textContent,'1 Artikel · 1,50 €');
+ f.get('theater-phone-search').value='Flasche';f.get('theater-phone-search').oninput();
+ assert.deepEqual(labels(),['Flaschen','bottle']);
+ f.get('theater-phone-search').value='';f.get('theater-phone-search').oninput();
+ assert.deepEqual(labels(),['Glas & Tasse','coffee','glass','Flaschen','bottle','Weitere Artikel','other']);
+ assert.equal(grid().find(n=>n.dataset.item==='glass').dataset.state,'selected');
+ assert.equal(f.get('theater-phone-items').children[1].children[1].children.length,1);
 });

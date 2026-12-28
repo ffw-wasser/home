@@ -21452,6 +21452,16 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
   const article=full.replace(/\b(glas|flasche|tasse)\b/ig,'').replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|cl|liter|l)\b/ig,'').replace(/\s*·\s*/g,' ').replace(/\(\s*\)/g,'').replace(/\s+/g,' ').trim();
   return {article:article||full,container,size,food:false};
  }
+ // Presentation only: keep the original catalogue order inside each serving group.
+ function servingGroups(items){
+  const groups=[{label:'Glas & Tasse',entries:[]},{label:'Flaschen',entries:[]},{label:'Weitere Artikel',entries:[]}];
+  for(const item of items){
+   const presentation=itemPresentation(item),index=presentation.container==='Glas'||presentation.container==='Tasse'?0:presentation.container==='Flasche'?1:2;
+   groups[index].entries.push({item,presentation});
+  }
+  if(!groups[0].entries.length&&!groups[1].entries.length)groups[2].label='';
+  return groups.filter(group=>group.entries.length);
+ }
  function itemName(article,container,size){return [String(article).trim(),[container,String(size||'').trim()].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');}
  const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
  function catalog(value){
@@ -21469,7 +21479,7 @@ g.RegulationsModel={source,defaults,validate,pdfUrl,bundledPdf,bundledParts,sele
  function summarize(orders){const result=new Map();for(const o of orders)for(const p of o.lines){const key=JSON.stringify([p.id,p.name,p.category,p.cents]);const row=result.get(key)||{...p,quantity:0};row.quantity+=p.quantity;result.set(key,row);}return [...result.values()];}
  function statistics(orders){const by=fn=>{const out=new Map();for(const o of orders){const key=fn(o),r=out.get(key)||{name:key,orders:0,cents:0};r.orders++;r.cents+=total(o.lines);out.set(key,r);}return [...out.values()];};return {count:orders.length,cents:orders.reduce((n,o)=>n+total(o.lines),0),items:summarize(orders),people:by(o=>o.member).map(r=>({...r,member:r.name,name:orders.find(o=>o.member===r.name).name})),hours:by(o=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',hour:'2-digit'}).format(new Date(o.createdAt))),states:by(o=>o.state)};}
  function price(v){const s=String(v??'').trim().replace(/\s|€/g,'').replace(',','.');if(!/^\d+(?:\.\d{1,2})?$/.test(s))throw Error('Ungültiger Preis: '+v);const n=Math.round(Number(s)*100);if(n>100000)throw Error('Preis darf höchstens 1.000 € betragen.');return n;}
- g.TheaterModel={itemPresentation,itemName,palette,categoryName,categoryColor,id,catalog,lines,total,summarize,statistics,price,money:c=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(c/100)};
+ g.TheaterModel={itemPresentation,servingGroups,itemName,palette,categoryName,categoryColor,id,catalog,lines,total,summarize,statistics,price,money:c=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(c/100)};
 })(globalThis);
 
 /* Immutable encrypted orders; reservations claim explicit order IDs in one D1 transaction. */
@@ -24579,7 +24589,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"954717ad640aaf9ba7839880158ccb7b8ea5e45dd98b96c6a3c841e4948dc892",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"13a5ec9802f0397bdce2e720b1e2f7c730726c9d242888e820a5c26cf5497f9d",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

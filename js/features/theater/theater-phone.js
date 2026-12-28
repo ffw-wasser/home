@@ -200,14 +200,13 @@
    tab.type='button';tab.style.setProperty('--category-color',color);tab.setAttribute('aria-controls',section.id);const entry={tab,section};visibleCategories.push(entry);
    tab.onclick=()=>{section.scrollIntoView({block:'start',behavior:'instant'});categoryJump={entry,top:document.getElementById('deckel-main').scrollTop};markCategory(entry,true);};
    nav.append(tab);section.append(heading,grid);
-   for(const servings of pairServings(items)){
-    const row=servings.length===2?node('div'):grid;
-    if(row!==grid){row.className='theater-product-pair';grid.append(row);}
-    for(const {item:p,presentation} of servings){
+   for(const group of M.servingGroups(items)){
+    if(group.label){const subheading=node('h4',group.label);subheading.className='theater-serving-heading';grid.append(subheading);}
+    for(const {item:p,presentation} of group.entries){
      const card=node('div'),add=node('button'),minus=node('button','−'),quantity=node('span'),price=node('span',p.active?M.money(p.cents):'Ausverkauft'),name=node('strong');
      for(const word of presentation.article.trim().split(/\s+/)){const part=node('span',word);part.className='theater-product-word';name.append(part);}
      card.className='theater-product';card.dataset.item=p.id;card.dataset.available=String(p.active);add.type=minus.type='button';add.className='theater-product-add';minus.className='theater-product-minus';price.className='theater-product-price';quantity.className='theater-product-quantity';quantity.setAttribute('aria-live','polite');
-     add.append(name,price,quantity);if(!presentation.food)add.insertBefore(servingTag(presentation,true),price);card.append(add,minus);row.append(card);
+     add.append(name,price,quantity);if(!presentation.food)add.insertBefore(servingTag(presentation,true),price);card.append(add,minus);grid.append(card);
      const update=()=>{const q=counts[p.id]||0;card.dataset.state=q<0?'cancellation':q>0?'selected':'empty';quantity.textContent=q<0?'Storno: '+Math.abs(q):q+' ×';quantity.hidden=q===0;minus.hidden=q===0;minus.disabled=busy||!!pending||q===0;add.disabled=busy||!!pending||!p.active||Math.abs(q)>=99;add.setAttribute('aria-label',p.name+', '+(!p.active?'Ausverkauft':M.money(p.cents)+(cancellation?', ein Stück stornieren':', ein Stück hinzufügen')));minus.setAttribute('aria-label',p.name+': ein vorgemerktes Stück zurücknehmen');};
      const change=remove=>{if(busy||pending||!p.active)return;const q=counts[p.id]||0,direction=q?Math.sign(q):(cancellation?-1:1);previous={...counts};counts[p.id]=remove?q-Math.sign(q):Math.max(-99,Math.min(99,q+direction));if(!counts[p.id])delete counts[p.id];update();summary();tapFeedback(card);try{remember();}catch(e){status(e.message);}};
      add.onclick=()=>change(false);minus.onclick=()=>change(true);update();
