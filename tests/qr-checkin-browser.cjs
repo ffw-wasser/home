@@ -160,6 +160,19 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  for(const entry of await sameDay.all())assert.equal((await cardGeometry(entry)).full,true);
  layoutSameDay=false;
  await reloadAppointments();
+ // A timed appointment without duration is valid throughout the portal, including its calendar action.
+ const previousEnd=event.end;event.end=event.start;
+ await reloadAppointments();
+ const zeroDurationCard=portal.locator('.portal-agenda-entry[data-event-id="qr-layout-test"]');
+ await zeroDurationCard.getByRole('button',{name:/Kalender öffnen/}).click();
+ const calendarDialog=portal.locator('.portal-calendar-dialog');
+ assert.equal(await calendarDialog.isVisible(),true,'calendar dialog opens even with identical start/end');
+ const dayLink=calendarDialog.getByRole('link',{name:'Tag im Kalender öffnen'});
+ const expectedDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(event.start).replaceAll('-','/');
+ assert.equal(await dayLink.getAttribute('href'),'https://calendar.google.com/calendar/u/0/r/day/'+expectedDay);
+ await calendarDialog.getByRole('button',{name:'Schließen',exact:true}).click();
+ assert.equal(await zeroDurationCard.getAttribute('open'),null,'calendar action does not expand the appointment');
+ event.end=previousEnd;await reloadAppointments();
  // The calendar action remains readable and large enough to tap.
  for(const width of [320,390,768])for(const scale of [150,200,250]){
   await portal.setViewportSize({width,height:1024});await portal.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);

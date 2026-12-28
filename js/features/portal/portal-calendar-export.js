@@ -2,7 +2,7 @@
 (function(g){
  'use strict';
  const day=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
- function validate(event){if(!event||!Number.isFinite(event.start)||!Number.isFinite(event.end)||event.end<=event.start||!/^[A-Za-z0-9_-]+$/.test(event.id||''))throw Error('Dieser Kalendertermin ist ungültig.');}
+ function validate(event){if(!event||!Number.isFinite(event.start)||!Number.isFinite(event.end)||(event.end<event.start||(event.allDay&&event.end===event.start))||!/^[A-Za-z0-9_-]+$/.test(event.id||''))throw Error('Dieser Kalendertermin ist ungültig.');}
  function dayLink(event,nav={}){validate(event);const web='https://calendar.google.com/calendar/u/0/r/day/'+day(event.start).replaceAll('-','/');
   if(/iPhone|iPad|iPod/.test(nav.userAgent||'')||nav.platform==='MacIntel'&&nav.maxTouchPoints>1)return 'calshow:'+Math.floor((event.start-Date.UTC(2001,0,1))/1000);
   if(/Android/.test(nav.userAgent||''))return 'intent://com.android.calendar/time/'+Math.floor(event.start)+'#Intent;scheme=content;action=android.intent.action.VIEW;S.browser_fallback_url='+encodeURIComponent(web)+';end';
