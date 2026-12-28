@@ -384,13 +384,12 @@ await page.evaluate(()=>{
 });
 await page.waitForFunction(()=>document.getElementById('theater-phone-title').textContent==='Theaternachmittag');
 if(await page.locator('#theater-phone-catalog-notice').isVisible())await page.locator('#theater-phone-catalog-ack').click();
-const pair=page.locator('#theater-phone-items .theater-product-pair'),quick=page.locator('#theater-phone-quick');
-assert.equal(await pair.count(),1);
-assert.deepEqual(await pair.locator('.theater-product').evaluateAll(nodes=>nodes.map(el=>el.dataset.item)),['water-glass','water-bottle']);
-assert.deepEqual(await pair.locator('.theater-serving-tag').evaluateAll(nodes=>nodes.map(el=>el.dataset.vessel)),['glas','flasche']);
-assert.equal(await pair.locator('[data-vessel=glas] svg[aria-hidden=true]').count(),1);
-assert.equal(await pair.locator('[data-vessel=flasche] svg').count(),0);
-assert.deepEqual(await pair.locator('.theater-serving-volume').allTextContents(),['0,2 l','0,5 l']);
+const drinks=page.locator('#theater-phone-items .theater-product-group').filter({has:page.getByRole('heading',{name:'Getränke',exact:true})}),quick=page.locator('#theater-phone-quick');
+assert.deepEqual(await drinks.locator('.theater-product-grid > *').evaluateAll(nodes=>nodes.map(el=>el.dataset.item||el.textContent)),['Glas & Tasse','coffee','water-glass','Flaschen','water-bottle']);
+assert.deepEqual(await drinks.locator('.theater-serving-tag').evaluateAll(nodes=>nodes.map(el=>el.dataset.vessel)),['tasse','glas','flasche']);
+assert.equal(await drinks.locator('[data-vessel=glas] svg[aria-hidden=true]').count(),1);
+assert.equal(await drinks.locator('[data-vessel=flasche] svg').count(),0);
+assert.deepEqual(await drinks.locator('.theater-serving-volume').allTextContents(),['0,2 l','0,5 l']);
 assert.equal(await quick.locator('[data-vessel=glas] svg').count(),1);
 assert.equal(await quick.locator('[data-vessel=tasse] svg').count(),1);
 assert.equal(await quick.locator('[data-vessel=flasche] svg').count(),0);
@@ -399,18 +398,19 @@ for(const width of [320,390,768]){
  await page.setViewportSize({width,height:844});
  for(const scale of [100,200]){
   await page.evaluate(scale=>{document.documentElement.style.fontSize=scale===100?'':scale+'%';},scale);
-  const items=await pair.locator('.theater-product').evaluateAll(cards=>cards.map(el=>{const box=el.getBoundingClientRect();return {x:box.x,y:box.y,right:box.right};}));
-  assert.ok(items[0].x<items[1].x&&items[0].y===items[1].y&&items[1].right<=width,'paired cards fit side by side');
+  const items=await drinks.locator('.theater-product-grid > *').evaluateAll(nodes=>nodes.map(el=>{const box=el.getBoundingClientRect();return {x:box.x,y:box.y,bottom:box.bottom,right:box.right};}));
+  assert.ok(items[0].bottom<=items[1].y&&items[0].bottom<=items[2].y&&items[3].y>=Math.max(items[1].bottom,items[2].bottom)&&items[3].bottom<=items[4].y,'serving group headings separate cards');
+  assert.ok(items.every(item=>item.right<=width));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  }
 }
 await page.evaluate(()=>document.documentElement.style.fontSize='');
 await page.setViewportSize({width:390,height:844});
 await quick.getByRole('button',{name:/Mineralwasser · Glas/}).click();
-await pair.getByRole('button',{name:/Mineralwasser · Flasche.*hinzufügen/}).click();
+await drinks.getByRole('button',{name:/Mineralwasser · Flasche.*hinzufügen/}).click();
 assert.equal(await page.locator('#theater-phone-total').textContent(),'2 Artikel · 4,00 €');
-if(process.env.CAPTURE_THEATER_HELP){
- await page.evaluate(()=>{document.getElementById('theater-phone-status').textContent='';document.getElementById('theater-phone-section').scrollIntoView({block:'start'});});
+if(process.env.CAPTURE_THEATER_HELP||process.env.CAPTURE_THEATER_GROUP_HELP){
+ await page.evaluate(()=>{document.getElementById('theater-phone-status').textContent='';document.querySelector('#theater-phone-items .theater-product-group').scrollIntoView({block:'start'});});
  await page.mouse.move(0,0);
  await page.screenshot({path:path.join(root,'assets/help/guide/h2o-theater.jpg'),type:'jpeg',quality:86,animations:'disabled'});
 }
@@ -419,7 +419,7 @@ await page.locator('#theater-phone-confirm').click();
 await page.waitForFunction(()=>document.querySelector('#theater-phone-status').textContent.includes('für die Kasse bereit'));
 assert.deepEqual(await page.evaluate(()=>lastPhoneLines.map(x=>[x.id,x.quantity]).sort()),[['water-bottle',1],['water-glass',1]]);
 await page.locator('#theater-phone-search').fill('Flasche');
-assert.equal(await pair.count(),0,'a filtered serving stays orderable without an empty paired card');
+assert.deepEqual(await drinks.locator('.theater-serving-heading').allTextContents(),['Flaschen'],'filter removes empty serving groups');
 assert.equal(await page.locator('#theater-phone-items .theater-product').count(),3);
 await page.locator('#theater-phone-search').fill('');
 const sets=page.locator('#theater-phone-items .theater-product-group').filter({has:page.getByRole('heading',{name:'Getränke Alkohol',exact:true})});
