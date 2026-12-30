@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{webcrypto}=require('node:crypto');
-const {fixture}=require('./helpers/portal-fixture.cjs');
-async function setup(){
- const f=await fixture(),cal=(await f.call('list',{},null,true)).value,e=cal.events[0];
+const {fixture,berlinYear}=require('./helpers/portal-fixture.cjs');
+async function setup(options){
+ const f=await fixture(options),cal=(await f.call('list',{},null,true)).value,e=cal.events[0];
  await f.call('classify',{eventId:e.id,kind:'probe',approved:true,recipientIds:[f.people[1].memberId],expectedVersion:cal.rulesVersion},null,true);
  const state=(await f.call('groups',{},null,true)).value;
  const save=await f.call('groups',{groups:state.groups,observerIds:[f.people[2].memberId],expectedVersion:state.version},null,true);assert.equal(save.status,200);
@@ -31,7 +31,7 @@ test('Teilnahme hat Vorrang vor globalem Beobachten; Widerruf und Mitgliedsentzu
  assert.equal((await f.call('list',{},observer)).value.events.length,0);
 });
 test('Globales Beobachten gilt im persönlichen Kalender und Jahresplan als Information und ist nicht öffentlich',async()=>{
- const f=await setup(),observer=f.people[2],year=new Date(f.event.start).getUTCFullYear();
+ const f=await setup({now:Date.parse('2026-12-30T23:40:00Z')}),observer=f.people[2],year=berlinYear(f.event.start);assert.equal(year,2027);
  const plan=(await f.call('year',{year},observer)).value.events;assert.equal(plan.length,1);assert.equal(plan[0].observerOnly,true);assert.equal(plan[0].canReply,false);assert.equal(plan[0].observerIds,undefined);
  const sub=(await f.call('calendar-subscription',{},observer)).value;
  const response=await f.c.worker.fetch(new Request(sub.subscriptionUrl),f.env);assert.equal(response.status,200);const text=await response.text();assert.match(text,/Nur zur Information/);assert.doesNotMatch(text,/H₂O-Rückmeldung|member-3|observerIds/);

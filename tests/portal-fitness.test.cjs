@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {fixture}=require('./helpers/portal-fixture.cjs');
+const {fixture,berlinYear}=require('./helpers/portal-fixture.cjs');
 const {calendar,event}=require('./helpers/portal-fixture.cjs');
 const ics=stamp=>new Date(stamp).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 const raw=(start,fitness=true)=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:test-event\r\nDTSTART:${ics(start)}\r\nDTEND:${ics(start+3600000)}\r\nSUMMARY:${fitness?'Fitness':'Probe'}\r\nDESCRIPTION:Terminart: ${fitness?'Fitness':'Probe'}\\nGruppe: ${fitness?'Fitness':'Alle aktiven Mitglieder'}\\nFreigabe: Ja\r\nEND:VEVENT\r\nEND:VCALENDAR`;
@@ -15,14 +15,14 @@ async function setup(options){
  return {...f,event:e,roster};
 }
 test('Fitnessrolle: eigene Termine/Rückmeldungen/Erinnerungen, keine Feuerwehr- oder Verwaltungsrechte',async()=>{
- const f=await setup(),trainer=f.people[1];
+ const f=await setup({now:Date.parse('2026-12-30T23:40:00Z')}),trainer=f.people[1];assert.equal(berlinYear(f.start),2027);
  const list=await f.call('list',{},trainer);assert.equal(list.status,200);assert.equal(list.value.fitnessTrainer,true);assert.equal(list.value.leader,false);assert.equal(list.value.events[0].canManage,true);assert.equal(list.value.events[0].attendanceType,'Fitness');
  assert.equal((await f.call('overview',{eventId:f.event.id},trainer)).status,200);
  assert.equal((await f.call('remind',{eventId:f.event.id,requestId:'fitness-remind-1'},trainer)).status,200);
  for(const path of ['gf-breathing','evidence','evidence/report','regulations','regulations/pdf','contacts','hydrants/list','checkin-submit','checkin-status','fitness-statistics','groups'])assert.equal((await f.call(path,{},trainer)).status,403,path);
- assert.equal((await f.call('fitness-statistics',{year:new Date(f.start).getUTCFullYear()},trainer)).status,403);
+ assert.equal((await f.call('fitness-statistics',{year:berlinYear(f.start)},trainer)).status,403);
  assert.notEqual((await f.call('overview',{eventId:f.event.id},f.people[2])).status,200);
- const yearNumber=new Date(f.start).getUTCFullYear(),year=(await f.call('year',{year:yearNumber},trainer)).value;assert.equal(year.events.length,0);assert.equal(year.yearLegendColors.fitness,null);
+ const yearNumber=berlinYear(f.start),year=(await f.call('year',{year:yearNumber},trainer)).value;assert.equal(year.events.length,0);assert.equal(year.yearLegendColors.fitness,null);
  const groups=(await f.call('groups',{},null,true)).value;groups.groups.find(g=>g.id==='fitness').yearPlanVisible=true;assert.equal((await f.call('groups',{groups:groups.groups,expectedVersion:groups.version},null,true)).status,200);const shown=(await f.call('year',{year:yearNumber},trainer)).value;assert.equal(shown.events.length,1);assert.equal(shown.events[0].attendanceType,'Fitness');
  const subscription=await f.c.PortalService.personalCalendar(f.env,trainer);assert.equal(subscription.events.length,1);
 });
@@ -234,7 +234,7 @@ test('Fitnessstatistik: Rückmeldungen getrennt, ausgeschlossene Personen, Monat
  assert.equal((await f.call('fitness-statistics',{year:year-1},null,true)).value.totals.offered,0);
 });
 test('Fitnessstatistik: abgesagte Termine zählen nicht, leere Fitnessgruppe wird nie zur Feuerwehrgruppe',async()=>{
- const f=await setup(),year=new Date(f.start).getUTCFullYear();
+ const f=await setup(),year=berlinYear(f.start);
  const cal=(await f.call('list',{},null,true)).value;await f.call('classify',{eventId:f.event.id,kind:'probe',approved:false,attendanceType:'Fitness',recipientMode:'groups',groupIds:['fitness'],includeIds:[],excludeIds:[],expectedGroupsVersion:cal.groupsVersion,expectedVersion:cal.rulesVersion},null,true);
  assert.equal((await f.call('fitness-statistics',{year},null,true)).value.totals.offered,0);
  const groups=(await f.call('groups',{},null,true)).value;groups.groups.find(g=>g.id==='fitness').memberIds=[];await f.call('groups',{groups:groups.groups,expectedVersion:groups.version},null,true);
