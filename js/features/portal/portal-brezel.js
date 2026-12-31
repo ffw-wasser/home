@@ -22,7 +22,18 @@
   if(key==='Backspace'){const shorter=current.slice(0,-1);return shorter==='-'?'':shorter;}
   if(!/^[0-9]$/.test(key))return current;
   const next=Number((replace?'':current.replace(/^-/,''))+key);
-  return isScore(next)?String(next):null;
+  return Number.isSafeInteger(next)&&next>=0&&next<=300?String(next):null;
+ }
+
+ const diceValues=[0,100,2,3,4,5,60];
+ const validDice=dice=>Array.isArray(dice)&&(dice.length===1&&dice[0]===0||dice.length<=3&&dice.every(n=>Number.isInteger(n)&&n>=1&&n<=6));
+ const diceComplete=dice=>validDice(dice)&&(dice.length===3||dice[0]===0);
+ const diceTotal=dice=>dice.reduce((sum,n)=>sum+diceValues[n],0);
+ function diceAfterKey(dice,key){
+  if(key==='Backspace')return dice.slice(0,-1);
+  if(key==='0')return [0];
+  if(!/^[1-6]$/.test(key)||dice.length===3)return dice;
+  return [...(dice[0]===0?[]:dice),Number(key)];
  }
 
  const setsOf=value=>Number.isInteger(value)&&value>=1&&value<=maxSets?value:1;
@@ -48,9 +59,11 @@
  }
  const complete=game=>game.players.length>0&&game.players.every(p=>p.scores.length===game.rounds&&p.scores.every(isScore));
  const total=player=>player.scores.reduce((sum,n)=>sum+(n??0),0);
+ // A zero-only low set means the player was absent, not a winning throw.
+ const eligible=(order,scores)=>order!=='lowest'||scores.some(value=>isScore(value)&&value!==0);
  const calculation=player=>player.scores.map(n=>n<0?'('+number.format(n)+')':number.format(n)).join(' + ')+' = '+number.format(total(player))+' Punkte';
- function nextGamePlayers(players,rounds){
-  const rotated=players.length>1?[players.at(-1),...players.slice(0,-1)]:players;
+ function nextGamePlayers(players,rounds,forward=false){
+  const rotated=players.length>1?(forward?[...players.slice(1),players[0]]:[players.at(-1),...players.slice(0,-1)]):players;
   return rotated.map(({name})=>({name,scores:scoresOf(null,rounds)}));
  }
  function nextOpenRound(game){
@@ -95,7 +108,7 @@
  }
  function ranking(game){
   if(!game.finished||!complete(game))return [];
-  const sorted=game.players.map(player=>({player,sum:total(player)})).sort((a,b)=>orderFor(game)==='lowest'?a.sum-b.sum:b.sum-a.sum);
+  const sorted=game.players.filter(player=>eligible(orderFor(game),player.scores)).map(player=>({player,sum:total(player)})).sort((a,b)=>orderFor(game)==='lowest'?a.sum-b.sum:b.sum-a.sum);
   let place=0;
   return sorted.map(({player,sum},i)=>{
    if(i===0||sum!==sorted[i-1].sum)place=i+1;
@@ -107,7 +120,7 @@
  }
  function scoreDraft(game,draft){
   if(game.started&&!game.finished&&Number.isInteger(draft?.playerIndex)&&game.players[draft.playerIndex]&&Number.isInteger(draft.round)&&draft.round>=0&&draft.round<game.rounds&&(draft.before===null||isScore(draft.before)))
-   return {playerIndex:draft.playerIndex,round:draft.round,before:draft.before,missed:draft.before===0&&draft.missed===true};
+   return {playerIndex:draft.playerIndex,round:draft.round,before:draft.before,missed:draft.before===0&&draft.missed===true,...(validDice(draft.dice)?{dice:draft.dice.slice()}: {})};
   return null;
  }
  const recordKey=id=>Number.isSafeInteger(id)&&id>0;
@@ -188,6 +201,7 @@
    if(!entry.finished||!complete(entry))continue;
    const order=forcedOrder??orderOf(entry.order);
    for(const player of entry.players){
+    if(!eligible(orderOf(entry.order),player.scores))continue;
     player.scores.forEach((value,i)=>{
      if(player.missed?.includes(i))return;
      let record=best.get(order);
@@ -224,7 +238,7 @@
   const order=orderFor(game);
   const rows=game.players.flatMap((player,playerIndex)=>{
    const scores=confirmedScores(player,playerIndex,draft);
-   return scores.length?[{name:player.name,points:scores.reduce((sum,n)=>sum+n,0),entered:scores.length}]:[];
+   return scores.length&&eligible(order,scores)?[{name:player.name,points:scores.reduce((sum,n)=>sum+n,0),entered:scores.length}]:[];
   }).sort((a,b)=>(order==='lowest'?a.points-b.points:b.points-a.points)||a.name.localeCompare(b.name,'de'));
   return {setIndex:game.setIndex,rounds:game.rounds,order,rows};
  }
@@ -235,6 +249,7 @@
    const mode=modes.get(order);
    players.forEach((player,index)=>{
     const scores=confirmedScores(player,index,pending),key=nameKey(player.name);
+    if(!eligible(order,scores))return;
     const hits=scores.filter(value=>value===celebrationPoints(order)).length;
     if(hits){
      const prior=mode.hits.get(key);
@@ -264,10 +279,11 @@
   const bestRounds=singleRecords(entries).map(({order,value,players})=>({order,points:value,names:players.map(player=>player.name)}));
   const top=entries.some(entry=>orderOf(entry.order)==='lowest')?singleRecords(entries,'highest')[0]:null;
   const highest=top?{points:top.value,names:top.players.map(player=>player.name)}:bestRounds.find(record=>record.order==='highest');
-  return {...selection,day,...(progress?{progress}:{}),...(liveSet?{liveSet}:{}),...(milestones.length?{milestones}:{}),ranking:overallResults(entries).map(({place,name,wins})=>({place,name,pretzels:wins})),
+  const ranked=overallResults(entries);
+  return {...selection,day,...(progress?{progress}:{}),...(entries.length&&!ranked.length?{noEligiblePlayers:true}:{}),...(liveSet?{liveSet}:{}),...(milestones.length?{milestones}:{}),ranking:ranked.map(({place,name,wins})=>({place,name,pretzels:wins})),
    bestRounds,...(highest?{highestRound:{points:highest.points,names:highest.names}}:{})};
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,berlinDay,dailyEntries,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet};
+ if(typeof module!=='undefined'&&module.exports)module.exports={newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,diceAfterKey,diceTotal,diceComplete,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,berlinDay,dailyEntries,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id),root=$('more-brezel');
  if(!root)return;
@@ -275,7 +291,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  const setCountInput=$('brezel-set-count');
  const nextSetActions=$('brezel-next-set-actions'),nextSetChoices=[...nextSetActions.querySelectorAll('button')];
  const roundTitle=$('brezel-round'),roundCount=$('brezel-round-count'),sheetHead=$('brezel-sheet-head'),sheetScroll=$('brezel-sheet-scroll');
- const scoreTargets=new WeakMap();let activeInput=null,replaceDigit=true;
+ const scoreTargets=new WeakMap();let activeInput=null,replaceDigit=true,entryMode='dice';
  const nodes=(tag,text)=>{const n=g.document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  let game=empty(),archive=[],history=[],recordId=null,legacyCleared=false,group=null;
  let today=berlinDay(),gameDay=null,pastDrafts=[],pausedGames=[];
@@ -293,6 +309,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!game.started&&!group)game.step=0;
   gameDay=validDay(data?.gameDay)?data.gameDay:null;
   pendingScore=scoreDraft(game,data?.pendingScore);
+  entryMode=pendingScore?(pendingScore.dice?'dice':'manual'):data?.entryMode==='manual'?'manual':'dice';
   liveShare=gameDay===today&&game.started&&!!group&&data?.liveShare===true;
   pastDrafts=Array.isArray(data?.pastDrafts)?data.pastDrafts:[];
   pausedGames=restorePaused(data?.pausedGames);
@@ -301,7 +318,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
 
   shareRevision=Number.isSafeInteger(data?.shareRevision)&&data.shareRevision>=0?data.shareRevision:0;
   if(group&&data?.shareReceipt?.day===today&&data.shareReceipt.groupId===group.id&&Number.isSafeInteger(data.shareReceipt.revision)&&
-     data.shareReceipt.revision>=0&&data.shareReceipt.revision<=shareRevision)shareReceipt={groupId:group.id,revision:data.shareReceipt.revision,day:today,milestones:data.shareReceipt.milestones===true};
+     data.shareReceipt.revision>=0&&data.shareReceipt.revision<=shareRevision)shareReceipt={groupId:group.id,revision:data.shareReceipt.revision,day:today,milestones:data.shareReceipt.milestones===true,rulesVersion:data.shareReceipt.rulesVersion===1?1:0};
   history=restoreHistory(data?.history);
   recordId=history.some(entry=>entry.id===data?.recordId)?data.recordId:null;
   const recovered=game.finished&&recordId===null;
@@ -328,7 +345,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function persist(nextGame=game,overrides={}){
   try{
-   g.localStorage.setItem(key,JSON.stringify({...nextGame,setupVersion:1,gameDay,pastDrafts,pausedGames,liveShare,pendingScore,history,recordId,legacyCleared,group,shareRevision,shareReceipt,celebrationParty,celebrated:[...celebrated],...overrides}));
+   g.localStorage.setItem(key,JSON.stringify({...nextGame,setupVersion:1,entryMode,gameDay,pastDrafts,pausedGames,liveShare,pendingScore,history,recordId,legacyCleared,group,shareRevision,shareReceipt,celebrationParty,celebrated:[...celebrated],...overrides}));
    status.textContent='';return true;
   }catch{status.textContent='Neue Änderungen konnten nicht dauerhaft gespeichert werden.';return false;}
  }
@@ -457,19 +474,31 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  }
  function focusScore(){
   if(!game.started||game.finished)return;
-  const inputs=scoreInputs(),input=inputs.find(field=>field.value==='')||inputs[0];
+  const inputs=scoreInputs(),input=(pendingScore?.round===game.active?inputs[pendingScore.playerIndex]:null)||inputs.find(field=>field.value==='')||inputs[0];
   if(input)focusScoreInput(input);
  }
  function nextScoreInput(){
   const fields=scoreInputs(),i=fields.indexOf(activeInput);
   return [...fields.slice(i+1),...fields.slice(0,Math.max(0,i))].find(field=>field.value==='');
  }
+ function currentDice(input){
+  const target=input&&scoreTargets.get(input);
+  return pendingScore?.dice&&target?.player===game.players[pendingScore.playerIndex]&&target.round===pendingScore.round?pendingScore.dice:null;
+ }
  function refreshKeyActions(){
-  const current=activeInput?.isConnected?activeInput:null;
-  $('brezel-backspace').disabled=!current||!current.value;
+  const current=activeInput?.isConnected?activeInput:null,dice=currentDice(current);
+  const partial=!!dice&&!diceComplete(dice);
+  const manual=entryMode==='manual';
+  $('brezel-manual-keys').hidden=!manual;$('brezel-dice-keys').hidden=manual;
+  $('brezel-entry-mode').textContent=manual?'Würfel eingeben':'Summe eingeben';
+  const display=$('brezel-dice-progress');
+  display.hidden=manual;
+  display.textContent=dice?(dice[0]===0?'0 · nicht gespielt':dice.length+'/3 Würfel · '+dice.map(n=>diceValues[n]).join(' + ')+(dice.length?' = '+diceTotal(dice):'')):'3 Würfel antippen · 0 = nicht gespielt';
+  for(const button of $('brezel-dice-keys').querySelectorAll('[data-brezel-dice]'))button.disabled=!current||dice?.length===3&&button.dataset.brezelDice!=='0';
+  $('brezel-backspace').disabled=!current||(!current.value&&!dice?.length);
   const advance=$('brezel-next-score'), round=current?nextOpenRound(game):-1, done=current&&complete(game);
   advance.textContent=done?(game.setCount>1?'Satz auswerten':'Auswerten'):round>=0?'Zu Runde '+(round+1):'Weiter';
-  advance.disabled=!current||(!done&&round<0&&!nextScoreInput()&&!pendingScore);
+  advance.disabled=!current||partial||(!done&&round<0&&!nextScoreInput()&&!pendingScore);
  }
  function announceSpecialScore(player,round){
   const target=game.players[player];
@@ -484,10 +513,28 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    if(result?.accepted===true&&celebrationParty===party){celebrated.add(key);save();}
   }).catch(()=>{/* Optional live alert must not interrupt local scoring. */}).finally(()=>pendingCelebrations.delete(id));
  }
+ function setMissed(player,round,missed){
+  const prior=player.missed??[];
+  if(missed&&!prior.includes(round))player.missed=[...prior,round];
+  if(!missed&&prior.includes(round))player.missed=prior.filter(i=>i!==round);
+ }
+ function showScoreField(input,player,round,dice=null){
+  if(!input)return;
+  input.value=dice&&!diceComplete(dice)?(dice.length?String(diceTotal(dice)):''):player.scores[round]??'';
+  const missed=player.missed?.includes(round);
+  input.setAttribute('aria-label','Ergebnis für '+player.name+(missed?' (nicht gespielt)':''));
+  if(missed)input.title='0 Punkte: nicht gespielt';else input.removeAttribute('title');
+ }
  function confirmPendingScore(){
   if(!pendingScore)return false;
-  const {playerIndex,round,before,missed}=pendingScore,player=game.players[playerIndex];
+  const {playerIndex,round,before,missed,dice}=pendingScore,player=game.players[playerIndex];
   pendingScore=null;
+  if(dice&&!diceComplete(dice)){
+   // Leaving an unfinished correction never overwrites the previously confirmed result.
+   player.scores[round]=before;setMissed(player,round,missed);
+   if(round===game.active){const input=scoreInputs()[playerIndex];showScoreField(input,player,round);updateRoundStatus(input&&scoreTargets.get(input)?.row,round);}
+   save();progress();refreshKeyActions();return false;
+  }
   const changed=player.scores[round]!==before||!!player.missed?.includes(round)!==missed;
   if(changed){shareRevision++;announceSpecialScore(playerIndex,round);}
   save();
@@ -520,7 +567,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   const input=activeInput,entry=input&&scoreTargets.get(input);
   if(!entry||entry.round!==game.active)return;
   const value=scoreAfterKey(input.value,key,replaceDigit);
-  if(value===null){status.textContent='Maximal sechs Ziffern pro Ergebnis.';return;}
+  if(value===null){status.textContent='Maximal 300 Punkte pro Wurf.';return;}
   leaveScore(input);
   if(!pendingScore)pendingScore={playerIndex:game.players.indexOf(entry.player),round:entry.round,before:entry.player.scores[entry.round],missed:!!entry.player.missed?.includes(entry.round)};
   replaceDigit=false;input.value=value;
@@ -532,6 +579,27 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   save();progress();updateRoundStatus(entry.row,entry.round);refreshKeyActions();
   input.focus({preventScroll:true});
  }
+ function enterDice(key){
+  if(!/^[0-6]$/.test(key)&&key!=='Backspace')return;
+  if(syncDay()||!game.started||game.finished)return;
+  if(!activeInput?.isConnected)focusScore();
+  const input=activeInput,entry=input&&scoreTargets.get(input);
+  if(!entry||entry.round!==game.active)return;
+  leaveScore(input);
+  if(!pendingScore)pendingScore={playerIndex:game.players.indexOf(entry.player),round:entry.round,before:entry.player.scores[entry.round],missed:!!entry.player.missed?.includes(entry.round)};
+  const dice=diceAfterKey(pendingScore.dice??[],key);
+  pendingScore.dice=dice;replaceDigit=false;
+  entry.player.scores[entry.round]=diceComplete(dice)?diceTotal(dice):null;
+  setMissed(entry.player,entry.round,dice[0]===0);
+  showScoreField(input,entry.player,entry.round,dice);
+  save();progress();updateRoundStatus(entry.row,entry.round);refreshKeyActions();
+  input.focus({preventScroll:true});
+ }
+ function entryKey(key){if(entryMode==='dice')enterDice(key);else enterDigit(key);}
+ $('brezel-entry-mode').addEventListener('click',()=>{
+  if(confirmPendingScore())queueShare();
+  entryMode=entryMode==='dice'?'manual':'dice';replaceDigit=true;save();refreshKeyActions();
+ });
  $('brezel-keypad').addEventListener('pointerdown',event=>{
   // A tap on the onscreen keys must not move native focus away from the score field.
   if(event.button===0&&event.target.closest('button:not(:disabled)'))event.preventDefault();
@@ -539,8 +607,9 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  $('brezel-keypad').addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  if(button.dataset.brezelDigit!==undefined)enterDigit(button.dataset.brezelDigit);
-  else if(button.id==='brezel-backspace')enterDigit('Backspace');
+  if(button.dataset.brezelDigit!==undefined&&entryMode==='manual')enterDigit(button.dataset.brezelDigit);
+  else if(button.dataset.brezelDice!==undefined&&entryMode==='dice')enterDice(button.dataset.brezelDice);
+  else if(button.id==='brezel-backspace')entryKey('Backspace');
   else if(button.id==='brezel-next-score')advanceScore();
  });
 
@@ -588,15 +657,15 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   input.setAttribute('aria-label','Ergebnis für '+player.name+(missed?' (nicht gespielt)':''));
   if(missed)input.title='0 Punkte: nicht gespielt';
   input.setAttribute('aria-describedby','brezel-keypad-hint');
-  input.value=player.scores[round]??'';
   scoreTargets.set(input,{player,round,row});
+  showScoreField(input,player,round,currentDice(input));
   input.addEventListener('focus',()=>selectInput(input));
   input.addEventListener('click',()=>{if(syncDay())return;leaveScore(input);selectInput(input);replaceDigit=true;});
   input.addEventListener('keydown',event=>{
    if(event.isComposing||event.altKey||event.metaKey||event.ctrlKey)return;
    if(event.key==='Enter'){event.preventDefault();advanceScore();return;}
    if(/^[0-9]$/.test(event.key)||event.key==='Backspace'){
-    event.preventDefault();enterDigit(event.key);
+    event.preventDefault();entryKey(event.key);
    }
   });
   return input;
@@ -610,7 +679,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   $('brezel-ranking-title').textContent=game.setCount>1?'Satz '+game.setIndex+' von '+game.setCount+' · Rangliste':'Rangliste';
   const scorecard=game.sheetCleared?lastArchivedSet(history,game,recordId):game;
   const results=scorecard?ranking(scorecard):[],tied=results.filter(item=>item.place===1).length>1;
-  $('brezel-rank-order').textContent=method()+(tied?' Bei Gleichstand auf Platz 1 bekommt jeder eine Brezel.':'');
+  const excluded=scorecard?.players.filter(player=>!eligible(orderFor(scorecard),player.scores))??[];
+  $('brezel-rank-order').textContent=method()+(tied?' Bei Gleichstand auf Platz 1 bekommt jeder eine Brezel.':'')+(excluded.length?' Ohne Wertung (nur 0): '+excluded.map(player=>player.name).join(', ')+'.':'')+(!results.length&&excluded.length?' Keine Brezel vergeben.':'');
   for(const player of results){
    const row=nodes('li'),heading=nodes('span'),detail=nodes('details'),summary=nodes('summary'),entries=nodes('ol');
    const points=number.format(player.sum)+' Punkte';
@@ -658,7 +728,8 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    heading.className='brezel-party-heading';
    const headline=nodes('span');
    headline.className='brezel-party-winner';
-   headline.append(nodes('strong','Gewonnen: '+winners.map(result=>result.name).join(' · ')),nodes('span',number.format(winners[0].sum)+' Punkte'));
+   if(winners.length)headline.append(nodes('strong','Gewonnen: '+winners.map(result=>result.name).join(' · ')),nodes('span',number.format(winners[0].sum)+' Punkte'));
+   else headline.append(nodes('strong','Keine Brezel vergeben'));
    caption.append(heading,headline);
    detail.className='brezel-party-tile';
    detail.append(caption);content.append(detail);
@@ -670,7 +741,9 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
      row.append(nodes('strong',result.place+'. '+result.name),nodes('p',calculation(result)));
      results.append(row);
     }
+    const excluded=entry.players.filter(player=>!eligible(orderOf(entry.order),player.scores));
     detail.append(nodes('p',entry.order==='lowest'?'Kleinste Summe gewinnt.':'Höchste Summe gewinnt.'),results);
+    if(excluded.length)detail.append(nodes('p','Ohne Wertung (nur 0): '+excluded.map(player=>player.name).join(', ')));
    });
   }
  }
@@ -713,7 +786,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    const result=await g.H2OPortal.api('brezel/publish',{summary});
    if(result?.saved!==true)throw Error('Übertragung nicht bestätigt.');
    if(group?.id!==receipt.groupId||receipt.day!==berlinDay())return false;
-   shareReceipt={...receipt,milestones:result.milestones===true};
+   shareReceipt={...receipt,milestones:result.milestones===true,rulesVersion:1};
    if(startPlan){
     liveShare=true;game.started=true;gameDay=today;game.active=0;game.setIndex=1;
    }
@@ -900,9 +973,9 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!entry)return;
   const remaining=pausedGames.filter(entry=>entry.id!==id),revision=shareRevision+1;
   const archived=history.find(result=>result.id===entry.recordId&&result.groupId===entry.group.id&&result.day===entry.day&&result.setIndex===entry.game.setIndex);
-  if(!persist(entry.game,{gameDay:entry.day,pausedGames:remaining,liveShare:true,pendingScore:entry.pendingScore,recordId:archived?.id??null,group:entry.group,
+  if(!persist(entry.game,{gameDay:entry.day,pausedGames:remaining,liveShare:true,pendingScore:entry.pendingScore,entryMode:entry.pendingScore?(entry.pendingScore.dice?'dice':'manual'):entryMode,recordId:archived?.id??null,group:entry.group,
    shareRevision:revision,shareReceipt:null,celebrationParty:entry.celebrationParty,celebrated:entry.celebrated}))return;
-  game=entry.game;gameDay=entry.day;pausedGames=remaining;liveShare=true;pendingScore=entry.pendingScore;recordId=archived?.id??null;group=entry.group;
+  game=entry.game;gameDay=entry.day;pausedGames=remaining;liveShare=true;pendingScore=entry.pendingScore;if(pendingScore)entryMode=pendingScore.dice?'dice':'manual';recordId=archived?.id??null;group=entry.group;
   shareRevision=revision;shareReceipt=null;shareError=null;celebrationParty=entry.celebrationParty;celebrated=new Set(entry.celebrated);
   $('brezel-history').open=false;render();$('deckel-main')?.scrollTo({top:0,behavior:'instant'});
   if(game.finished)focusSetResult();
@@ -918,12 +991,12 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   if(!['lowest','highest'].includes(order)||syncDay()||!game.finished||game.setIndex>=game.setCount)return;
   game.setOrders[game.setIndex]=order;
   game.setIndex++;game.finished=false;pendingScore=null;shareRevision++;game.active=0;recordId=null;celebrationParty=null;celebrated.clear();
-  game.players=nextGamePlayers(game.players,game.rounds);
+  game.players=nextGamePlayers(game.players,game.rounds,true);
   save();render();$('deckel-main')?.scrollTo({top:0,behavior:'instant'});focusScore();queueShare();
  });
  g.addEventListener('portal-pagechange',event=>{if(event.detail?.page==='more-brezel'){syncDay();focusScore();}});
  g.document.addEventListener('visibilitychange',()=>{if(!g.document.hidden)syncDay();});
  g.setInterval(()=>{if(!g.document.hidden)syncDay();},15000);
  render();
- if(liveShare&&(shareRevision!==shareReceipt?.revision||!shareReceipt?.milestones))queueShare();
+ if(liveShare&&(shareRevision!==shareReceipt?.revision||!shareReceipt?.milestones||shareReceipt?.rulesVersion!==1&&dailyEntries(history,today).some(entry=>entry.groupId===group?.id&&entry.order==='lowest'&&entry.players.some(player=>!eligible('lowest',player.scores)))))queueShare();
 })(typeof window==='undefined'?globalThis:window);

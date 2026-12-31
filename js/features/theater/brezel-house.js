@@ -239,7 +239,7 @@
    row.append(place,name,node('td',String(item.pretzels),'brezel-house-score'));
   }
   if(entry.ranking.length)card.append(finishedTitle,table);
-  else card.append(node('p','Noch kein Satz abgeschlossen.','brezel-house-empty'));
+  else card.append(node('p',entry.noEligiblePlayers?'Noch keine gewerteten Spieler.':'Noch kein Satz abgeschlossen.','brezel-house-empty'));
   if(entry.bestRounds.length){
    const records=node('footer',undefined,'brezel-house-records');
    for(const record of entry.bestRounds){
@@ -380,7 +380,7 @@
    if(current)row.append(node('td',player.live?de.format(player.live.points):'–'));
   }
   if(rows.length)card.append(table);
-  else projectorNote(card,'Noch keine Ergebnisse');
+  else projectorNote(card,entry.noEligiblePlayers?'Keine gewerteten Spieler':'Noch keine Ergebnisse');
   if(rows.length>limit)projectorNote(card,'+'+(rows.length-limit)+' weitere unter „Details“');
   const records=entry.bestRounds.map(x=>(x.order==='lowest'?'Tief ':'Hoch ')+de.format(x.points)+' · '+x.names.join(', '));
   if(records.length){

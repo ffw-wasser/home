@@ -158,6 +158,7 @@ for(const name of ['Anna Beispiel','Ben Muster']){
 await brezel.getByRole('button',{name:'Weiter zur Übersicht'}).click();
 assert.match(await brezel.locator('#brezel-setup-order-summary').innerText(),/1 Satz · 2 Spielrunden pro Satz · Kleinste Gesamtsumme gewinnt/);
 async function captureBrezel(name,target=brezel,viewport={width:1100,height:900}){
+ if(process.env.CAPTURE_BREZEL_ONLY&& !process.env.CAPTURE_BREZEL_ONLY.split(',').includes(name))return;
  if(process.env.CAPTURE_BREZEL_HELP!=='1'&&!(process.env.CAPTURE_HOUSE_HELP==='1'&&name==='h2o-brezel-einrichtung'&&await brezel.locator('#brezel-set-count').isVisible()))return;
  const previous=page.viewportSize();await page.setViewportSize(viewport);
  await page.evaluate(()=>{document.activeElement?.blur();document.getElementById('deckel-main').scrollTop=0;document.getElementById('review-banner').hidden=true;});
@@ -203,7 +204,40 @@ const nameBox=await planTable.locator('thead th').nth(1).boundingBox(),scoreBox=
 assert.ok(nameBox.y+nameBox.height<=scoreBox.y&&scoreBox.x>=nameBox.x,'each score field is below its player');
 const digitPad=brezel.locator('.brezel-digits'),keypad=brezel.locator('#brezel-keypad');
 const digit=n=>digitPad.getByRole('button',{name:String(n),exact:true}).click();
+
+const dicePad=brezel.locator('#brezel-dice-keys');
+const die=n=>dicePad.locator('[data-brezel-dice="'+n+'"]').click();
+assert.equal(await dicePad.isVisible(),true,'dice entry is the default');
+await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+assert.ok(await dicePad.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&[...n.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)),'dice and absence controls fit narrow screens');
+await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(portrait);
+
+await die(1);await die(6);assert.equal(await anna.inputValue(),'160');
+assert.equal(await brezel.locator('#brezel-next-score').isDisabled(),true,'partial dice cannot be confirmed');
+await die(2);assert.equal(await anna.inputValue(),'162');
+await keypad.getByRole('button',{name:'Löschen'}).click();assert.equal(await anna.inputValue(),'160');
+await die(5);assert.equal(await anna.inputValue(),'165');
+await keypad.getByRole('button',{name:'Löschen'}).click();assert.equal(await anna.inputValue(),'160');
+await ben.click();assert.equal(await anna.inputValue(),'','unfinished throw is discarded without saving');
+await die(0);assert.equal(await ben.inputValue(),'0');
+await keypad.getByRole('button',{name:'Löschen'}).click();
+await anna.click();assert.equal(await ben.inputValue(),'','unconfirmed absence can be corrected');
+await die(2);await die(4);await die(5);
+assert.equal(await anna.inputValue(),'11');
+await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+await page.waitForFunction(()=>brezelPublishes.at(-1)?.liveSet?.rows.some(row=>row.name==='Anna Beispiel'&&row.points===11));
+await anna.click();await die(1);await die(6);await die(3);
+await keypad.getByRole('button',{name:'Löschen'}).click();await die(2);
+assert.equal(await anna.inputValue(),'162');
+await keypad.getByRole('button',{name:'Weiter',exact:true}).click();
+await page.waitForFunction(()=>brezelPublishes.at(-1)?.liveSet?.rows.some(row=>row.name==='Anna Beispiel'&&row.points===162));
+await anna.click();
+
+await captureBrezel('h2o-brezel');
+await brezel.locator('#brezel-entry-mode').click();
+assert.equal(await digitPad.isVisible(),true);
 assert.deepEqual(await digitPad.getByRole('button').allTextContents(),['1','2','3','4','5','6','7','8','9','0']);
+
 assert.equal(await anna.evaluate(n=>n.readOnly&&n.inputMode==='none'),true,'native keypad is suppressed');
 await digit(2);await digit(0);
 assert.equal(await anna.inputValue(),'20');
@@ -215,12 +249,11 @@ assert.equal(await planTable.locator('tbody tr').first().locator('.brezel-plan-c
 assert.equal(await planTable.locator('tbody tr').first().evaluate(n=>n.classList.contains('brezel-plan-complete')),true);
 assert.equal(await planTable.locator('tbody tr').last().locator('.brezel-plan-check').isVisible(),false);
 assert.equal(await planTable.locator('thead th').first().evaluate(n=>getComputedStyle(n).position),'sticky');
-await captureBrezel('h2o-brezel');
 await planTable.getByRole('button',{name:'Spielrunde 2 öffnen'}).click();
 assert.equal(await planTable.isVisible(),true);
 assert.equal(await brezel.locator('#brezel-round').innerText(),'Spielrunde 2 von 2');
 assert.equal(await anna.evaluate(n=>n===document.activeElement),true,'jumping to a round focuses its first empty score');
-assert.deepEqual(await planTable.locator('tbody tr').first().locator('td').allInnerTexts(),['20','0']);
+assert.deepEqual(await planTable.locator('tbody tr').first().locator('td button').allInnerTexts(),['20','0']);
 const roundTint=round=>planTable.locator('tbody tr').nth(round).locator('th').evaluate(n=>getComputedStyle(n).backgroundColor);
 assert.notEqual(await roundTint(0),await roundTint(1),'finished and active rounds have distinct accents');
 
@@ -496,6 +529,7 @@ async function stubSetTransfers(){
 }
 await stubSetTransfers();
 await startBrezel();
+if(await dicePad.isVisible())await brezel.locator('#brezel-entry-mode').click();
 assert.equal(await brezel.getByRole('button',{name:'Im Gerätehaus anzeigen'}).isVisible(),false,'the start activates the dashboard without a second click');
 assert.equal(await brezel.locator('#brezel-set-progress').innerText(),'Satz 1 von 2');
 await page.waitForFunction(()=>setTransfers.length===1);
@@ -523,7 +557,7 @@ for(let set=1;set<=2;set++){
    assert.equal(await brezel.getByRole('textbox',{name:'Ergebnis für Gast Beispiel',exact:true}).inputValue(),'');
   }
   const names=await planTable.locator('tbody input[aria-label]').evaluateAll(inputs=>inputs.map(input=>input.getAttribute('aria-label')));
-  assert.equal(names[0],set===1?'Ergebnis für Finn Muster':'Ergebnis für Gast Beispiel');
+  assert.equal(names[0],set===1?'Ergebnis für Finn Muster':'Ergebnis für Ben Muster');
   for(let i=0;i<names.length;i++){
    await brezel.getByRole('textbox',{name:names[i],exact:true}).click();
    await digit(names[i]==='Ergebnis für Finn Muster'?9:set===2&&names[i]==='Ergebnis für Gast Beispiel'?0:1);
@@ -534,9 +568,10 @@ for(let set=1;set<=2;set++){
  await page.waitForFunction(remaining=>{const latest=setTransfers.at(-1);return latest?.progress.setsRemaining===remaining&&!latest?.liveSet;},2-set);
  const latest=await page.evaluate(()=>setTransfers.at(-1));
  assert.equal(latest.ranking.find(player=>player.name==='Finn Muster').pretzels,1);
- assert.equal(latest.ranking.find(player=>player.name==='Gast Beispiel').pretzels,set-1);
+ assert.equal(latest.ranking.find(player=>player.name==='Gast Beispiel').pretzels,0);
+ if(set===2){assert.equal(latest.ranking.find(player=>player.name==='Ben Muster').pretzels,1);assert.match(await brezel.locator('#brezel-rank-order').innerText(),/Ohne Wertung.*Gast Beispiel/);}
  assert.match(await brezel.locator('#brezel-rank-order').innerText(),set===1?/Höchste Gesamtsumme/:/Kleinste Gesamtsumme/);
- assert.deepEqual(latest.bestRounds.map(({order,points})=>[order,points]),set===1?[['highest',9]]:[['highest',9],['lowest',0]]);
+ assert.deepEqual(latest.bestRounds.map(({order,points})=>[order,points]),set===1?[['highest',9]]:[['highest',9],['lowest',1]]);
  assert.equal(latest.progress.setsRemaining,2-set);
  assert.equal(await brezel.getByRole('button',{name:'Ergebnisse korrigieren'}).count(),0);
  assert.equal(await brezel.locator('#brezel-next-set-actions').isVisible(),set===1);
@@ -582,20 +617,22 @@ await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click()
   assert.equal(await counter.isVisible(),true);
   assert.equal(await counter.locator('.brezel-current-set').innerText(),'Satz 2 von 2');
   assert.match(await counter.innerText(),/Runde 1 von 2/);
-  const nextStarter=brezel.getByRole('textbox',{name:'Ergebnis für Gast Beispiel',exact:true});
+  const nextStarter=brezel.getByRole('textbox',{name:'Ergebnis für Ben Muster',exact:true});
   assert.equal(await nextStarter.inputValue(),'');
   assert.equal(await nextStarter.evaluate(n=>n===document.activeElement),true,'Satz 2 focuses the first score of the new starter');
   const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')));
   assert.equal(stored.setIndex,2);assert.equal(stored.active,0);assert.equal(stored.history.at(-1).setIndex,1);
   const oldOrder=stored.history.at(-1).players.map(p=>p.name);
   assert.equal(oldOrder[0],'Finn Muster');assert.equal(oldOrder.at(-1),'Gast Beispiel');
-  assert.deepEqual(stored.players.map(p=>p.name),[oldOrder.at(-1),...oldOrder.slice(0,-1)],'every next set rotates last to first without changing the saved set');
+  assert.deepEqual(stored.players.map(p=>p.name),[...oldOrder.slice(1),oldOrder[0]],'every next set rotates first to last without changing the saved set');
   assert.ok(stored.players.every(p=>p.scores.every(value=>value===null)));
   const oldViewport=page.viewportSize();await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
   assert.ok(await counter.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Satz and Runde fit at 320px and 200% text');
   await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize(oldViewport);
   await page.waitForFunction(()=>setTransfers.at(-1).liveSet?.setIndex===2);
+  await brezel.locator('#brezel-entry-mode').click();
   await captureBrezel('h2o-brezel-spielplan',brezel,portrait);
+  await brezel.locator('#brezel-entry-mode').click();
   assert.deepEqual(await page.evaluate(()=>setTransfers.at(-1).liveSet.rows),[]);
   await digit(4);assert.equal(await nextStarter.inputValue(),'4');
   page.once('dialog',dialog=>dialog.accept());await restart.click();

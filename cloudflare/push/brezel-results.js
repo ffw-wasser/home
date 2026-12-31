@@ -79,7 +79,11 @@
    }).sort((a,b)=>(current.order==='lowest'?a.points-b.points:b.points-a.points)||a.name.localeCompare(b.name,'de'));
    result.liveSet={setIndex:current.setIndex,rounds:current.rounds,order:current.order,rows};
   }
-  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
+  // Empty completed rankings are valid only when explicitly marked as no eligible players.
+  const noEligible=data.noEligiblePlayers===true;
+  if(data.noEligiblePlayers!==undefined&&(!noEligible||rank.length||!result.progress))fail('Ungültiger leerer Satzstand.');
+  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!noEligible&&!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
+  if(noEligible)result.noEligiblePlayers=true;
   if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
   if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones);
   return result;

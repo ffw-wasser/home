@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
+const {newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,diceAfterKey,diceTotal,diceComplete,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Neue Partien starten mit zehn Sätzen und zehn Runden; laufende Partien bleiben unverändert',()=>{
@@ -51,6 +51,41 @@ test('Erst ein neues Spiel dreht die Namensliste und leert die Ergebnisse',()=>{
  assert.deepEqual(next,[{name:'Clara',scores:[null,null]},{name:'Anna',scores:[null,null]},{name:'Ben',scores:[null,null]}]);
  assert.deepEqual(game.players.map(p=>p.scores),[[20,3],[0,12],[15,-3]]);
  assert.deepEqual(nextGamePlayers([{name:'Einzelspieler',scores:[1]}],1),[{name:'Einzelspieler',scores:[null]}]);
+});
+test('Nächster Satz dreht in Gegenrichtung, neue Partie bleibt unverändert',()=>{
+ const first=nextGamePlayers(players,2,true),second=nextGamePlayers(first,2,true);
+ assert.deepEqual(first.map(p=>p.name),['Ben','Clara','Anna']);
+ assert.deepEqual(second.map(p=>p.name),['Clara','Anna','Ben']);
+ assert.deepEqual(players.map(p=>p.scores),[[20,3],[0,12],[15,-3]]);
+});
+test('Niedrigstwertung ignoriert reine Null-Spieler in Satz, Tageswertung, Einzel- und Satzrekord',()=>{
+ const game=make({order:'lowest',players:[{name:'Ada',scores:[6,6]},{name:'Ben',scores:[0,0]},{name:'Cem',scores:[0,7]}]});
+ assert.deepEqual(ranking(game).map(x=>[x.name,x.sum,x.place]),[['Cem',7,1],['Ada',12,2]]);
+ assert.equal(ranking(make({players:game.players})).length,3,'Höchstwertung bleibt unverändert');
+ const history=[],group={id:'12345678-9999-4555-8999-123456789012',name:'Tisch 1'},day='2026-12-31';
+ recordResult(history,game,null,group.id,day);
+ const summary=houseSummary(history,group,day);
+ assert.deepEqual(summary.ranking.map(p=>[p.name,p.pretzels]),[['Cem',1],['Ada',0]]);
+ assert.deepEqual(summary.bestRounds,[{order:'lowest',points:0,names:['Cem']}]);
+ assert.deepEqual(summary.milestones[0].bestSet,{points:7,holders:[{name:'Cem',rounds:2}]});
+ assert.deepEqual(liveSetSnapshot({...game,finished:false}).rows.map(p=>p.name),['Cem','Ada']);
+ const allZero=make({order:'lowest',players:[{name:'Ben',scores:[0,0]}]});
+ assert.deepEqual(ranking(allZero),[]);
+ const empty=[];recordResult(empty,allZero,null,group.id,day);
+ const noWinner=houseSummary(empty,group,day,{setCount:1,setsRemaining:0});
+ assert.deepEqual(noWinner.ranking,[]);assert.deepEqual(noWinner.bestRounds,[]);assert.equal(noWinner.noEligiblePlayers,true);
+ assert.deepEqual(noWinner.milestones,[{order:'lowest',hits:[]}]);
+});
+test('Drei Würfel, 1 zählt 100, 6 zählt 60, Korrektur und Abwesenheit',()=>{
+ let dice=[];for(const key of ['1','6','2'])dice=diceAfterKey(dice,key);
+ assert.equal(diceTotal(dice),162);assert.equal(diceComplete(dice),true);
+ assert.deepEqual(diceAfterKey(dice,'3'),dice);
+ dice=diceAfterKey(dice,'Backspace');assert.equal(diceComplete(dice),false);assert.equal(diceTotal(dice),160);
+ dice=diceAfterKey(dice,'5');assert.equal(diceTotal(dice),165);
+ assert.equal(diceTotal([1,1,1]),300);assert.equal(diceTotal([2,2,2]),6);
+ assert.deepEqual(diceAfterKey(dice,'0'),[0]);assert.equal(diceComplete([0]),true);
+ assert.deepEqual(diceAfterKey([0],'6'),[6]);
+ assert.equal(scoreAfterKey('30','1'),null);assert.equal(scoreAfterKey('30','0'),'300');
 });
 test('Der bisherige Spielstand wird lesbar archiviert, ohne Ergebnisse in das neue Spiel zu mischen',()=>{
  const result=restoreLegacy(JSON.stringify({active:1,matches:[{rounds:2,order:'highest',players},{rounds:2,order:'lowest',players}]}));
@@ -187,4 +222,10 @@ test('Unterbrochene Partie behält ihre Gruppe, Reihenfolge, Wertung und Entwurf
  assert.deepEqual(saved[0].pendingScore,{playerIndex:1,round:1,before:7,missed:false});
  assert.equal(saved[1].game.finished,true);
  assert.equal(saved[1].recordId,12);
+ const diceDraft={...paused,id:'42345678-9999-4555-8999-123456789012',game:make({setCount:3,setIndex:2,active:1,finished:false,players:[{name:'Ada',scores:[6,null]}]}),pendingScore:{playerIndex:0,round:1,before:12,missed:false,dice:[1,6]}};
+ const restoredDice=restorePaused(JSON.parse(JSON.stringify([diceDraft])))[0];
+ assert.deepEqual(restoredDice.pendingScore,diceDraft.pendingScore);
+ assert.equal(restoredDice.game.players[0].scores[1],null);
+ assert.equal(diceComplete(restoredDice.pendingScore.dice),false);
+
 });
