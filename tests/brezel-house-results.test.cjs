@@ -283,7 +283,7 @@ test('Version 3: fairer Tiefsatz, ungültige Altdaten quarantänisiert, valide E
 });
 test('Turnier: zwei beste Tische, Stechen am Cutoff und exakt vergleichbarer Mannschaftsdurchschnitt',()=>{
  const {finalists,finalResult,restoreFinal}=require('../js/features/theater/brezel-house');
- const ranked=[{entry:{name:'Tisch 1'},total:7},{entry:{name:'Tisch 2'},total:5},{entry:{name:'Tisch 3'},total:5},{entry:{name:'Tisch 4'},total:4}];
+ const ranked=[300,260,260,180].map((points,i)=>({name:'Tisch '+(i+1),ranking:[{name:'Test',pretzels:i*50}],preliminaryPoints:{highest:{points,throws:1},lowest:{points:0,throws:0}}}));
  assert.equal(finalists(ranked).tie,true);
  assert.deepEqual(finalists(ranked).eligible.map(x=>x.entry.name),['Tisch 1','Tisch 2','Tisch 3']);
  assert.deepEqual(finalists(ranked).locked.map(x=>x.entry.name),['Tisch 1']);
@@ -303,9 +303,46 @@ test('Worker Version 3: Regeln werden im tatsächlichen Worker angewendet und zu
  recordResult(history,{finished:true,rounds:2,order:'highest',players:[{name:'Ada',scores:[300,300]}]},null,id,day);
  const summary=houseSummary(history,group,day,{setCount:1,setsRemaining:0},undefined,undefined,undefined,true);
  const sent=await f.call('brezel/publish',{summary});
- assert.equal(sent.status,200);assert.equal(sent.value.rulesVersion,3);
+ assert.equal(sent.status,200);assert.equal(sent.value.rulesVersion,3);assert.equal(sent.value.preliminaryPoints,true);
  const list=await f.call('brezel/list',{},null,true);
  assert.equal(list.status,200);assert.equal(list.value.groups[0].highestRound.points,300);
  assert.equal(list.value.groups[0].milestones[0].setRecords[0].points,600);
+ assert.deepEqual(list.value.groups[0].preliminaryPoints,{highest:{points:600,throws:2},lowest:{points:0,throws:0}});
  assert.equal((await f.call('brezel/publish',{summary:{...summary,highestRound:{points:301,names:['Ada']}}})).status,400);
+});
+test('Finalqualifikation nach Punkten: hohe und niedrige Würfe fair, Brezelzahl ohne Einfluss',()=>{
+ const {finalists,qualificationRanking}=require('../js/features/theater/brezel-house');
+ const {preliminaryPoints}=require('../js/features/portal/portal-brezel');
+ const table=(name,h,l,b)=>({name,ranking:[{name:'Test',pretzels:b}],preliminaryPoints:{highest:h,lowest:l}});
+ const a=table('A',{points:300,throws:1},{points:0,throws:0},0);
+ const b=table('B',{points:0,throws:0},{points:6,throws:1},1);
+ const c=table('C',{points:600,throws:3},{points:0,throws:0},999);
+ assert.deepEqual(finalists([a,b,c]).eligible.map(x=>x.entry.name),['C','A']);
+ assert.deepEqual(finalists([a,b,c],'balanced').eligible,[],'no shared mode cannot be compared fairly');
+ const both=(table,h,l)=>({...table,preliminaryPoints:{highest:{points:h,throws:1},lowest:{points:l,throws:1}}});
+ assert.deepEqual(finalists([both(a,300,7),both(b,260,6),both(c,180,64)],'balanced').eligible.map(x=>x.entry.name),['A','B']);
+ assert.deepEqual(finalists([a,b,c],'sum').eligible.map(x=>x.entry.name),['C','A']);
+ assert.deepEqual(finalists([a,b,c],'highest').eligible.map(x=>x.entry.name),['A','C']);
+ assert.equal(finalists([a,b,{name:'Alt',ranking:[]}]).pending.length,1);
+ assert.deepEqual(finalists([a,b,{name:'Alt',ranking:[]}]).eligible,[]);
+ const high={finished:true,rounds:2,order:'highest',players:[{name:'A',scores:[300,6]},{name:'B',scores:[6,0],missed:[1]}]};
+ const low={finished:true,rounds:2,order:'lowest',players:[{name:'A',scores:[6,7]}]};
+ assert.deepEqual(preliminaryPoints([high,low]),{highest:{points:306,throws:2},lowest:{points:13,throws:2}});
+});
+test('Eine Final-Brezel ausschließlich für den Spieler mit den wenigsten in der Siegergruppe',()=>{
+ const {restoreFinal,finalResult,prizeCandidates,awardFinal,withFinalPrize,finalPrize}=require('../js/features/theater/brezel-house');
+ const f=restoreFinal({finished:true,rounds:1,order:'highest',teams:[
+  {id:'a',name:'Tisch A',players:[{name:'Anna',points:300,pretzels:2},{name:'Ben',points:300,pretzels:0},{name:'Cem',points:260,pretzels:0}]},
+  {id:'b',name:'Tisch B',players:[{name:'Ben',points:6,pretzels:0}]}]});
+ assert.equal(finalResult(f).winner,0);
+ assert.deepEqual(prizeCandidates(f).map(p=>p.name),['Ben','Cem']);
+ assert.equal(awardFinal(f,'Anna'),false);
+ assert.equal(awardFinal(f,'Ben'),true);
+ const values=[{id:'a',name:'Tisch A',ranking:[{name:'Anna',pretzels:2,place:1},{name:'Ben',pretzels:0,place:2},{name:'Cem',pretzels:0,place:2}]},{id:'b',name:'Tisch B',ranking:[{name:'Ben',pretzels:0,place:1}]}];
+ const out=withFinalPrize(values,f);
+ assert.deepEqual(out[0].ranking.map(x=>[x.name,x.pretzels]),[['Anna',2],['Ben',1],['Cem',0]]);
+ assert.equal(out[1].ranking[0].pretzels,0);
+ assert.equal(values[0].ranking[1].pretzels,0);
+ assert.deepEqual(withFinalPrize(values,restoreFinal(JSON.parse(JSON.stringify(f)))),out);
+ f.finished=false;assert.equal(finalPrize(f),null);assert.deepEqual(withFinalPrize(values,f),values);
 });
