@@ -225,3 +225,20 @@ test('Abgeschlossener Niedrig-Satz ohne gewertete Spieler bleibt ohne Sieger im 
  assert.equal((await f.call('brezel/publish',{summary:unmarked})).status,400);
  assert.equal((await f.call('brezel/publish',{summary:{...summary,ranking:[{name:'Test',pretzels:1}]}})).status,400);
 });
+
+test('Gewinnbaum: Brezelsiege je Spieler und Tisch, gleichnamige Spieler getrennt, Gleichstände und Nullplätze',()=>{
+ const {individualBrezelRanking}=require('../js/features/theater/brezel-house');
+ const result=individualBrezelRanking([{id:'a',name:'Tisch 1',ranking:[{name:'Anna',pretzels:3},{name:'Ben',pretzels:0}]},{id:'b',name:'Tisch 2',ranking:[{name:'Anna',pretzels:2},{name:'Cem',pretzels:5}]},{id:'c',name:'Tisch 3',ranking:[{name:'Dora',pretzels:5}]}]);
+ assert.deepEqual(result.map(x=>[x.name,x.group,x.pretzels,x.place]),[['Cem','Tisch 2',5,1],['Dora','Tisch 3',5,1],['Anna','Tisch 1',3,3],['Anna','Tisch 2',2,4]]);
+ assert.deepEqual(individualBrezelRanking([{id:'a',name:'Tisch 1',ranking:[{name:'Anna',pretzels:0}]}]),[]);
+});
+
+test('Live-Führung ist nur bei gleich vielen bestätigten Einträgen vergleichbar und ergibt keinen Brezelsieg',()=>{
+ const {comparableLiveLeaders}=require('../js/features/theater/brezel-house');
+ const a={live:{points:8,entered:1}},b={live:{points:12,entered:1}},c={live:{points:8,entered:1}};
+ assert.deepEqual([...comparableLiveLeaders({order:'lowest'},[a,b,c])],[a.live,c.live]);
+ assert.deepEqual([...comparableLiveLeaders({order:'highest'},[a,b,c])],[b.live]);
+ assert.equal(comparableLiveLeaders({order:'lowest'},[a,{live:{points:6,entered:2}}]).size,0);
+ assert.equal(comparableLiveLeaders({order:'highest'},[a,{}]).size,0);
+ assert.equal(comparableLiveLeaders({order:'highest'},[a]).size,0);
+});

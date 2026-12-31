@@ -461,6 +461,16 @@
 .brezel-house-leaders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:9px;background:#faf5eb}
 .brezel-house-summary-section{min-width:0;padding:10px 12px 12px;border:1px solid #e8dfd0;border-radius:12px;background:#fff;overflow-wrap:anywhere}
 .brezel-house-summary-section h4{margin:0;color:inherit;font-size:1.05rem}
+.brezel-winner-tree{list-style:none;padding:0 0 0 .65rem;margin:.5rem 0 0;border-inline-start:2px solid #dbc29a;display:grid;gap:.45rem}
+.brezel-winner-level{position:relative;min-width:0;padding:.4rem .5rem .45rem;border:1px solid #e1e9ee;border-radius:8px;background:#f4f8fc}
+.brezel-winner-level::before{content:"";position:absolute;inset-inline-start:-.7rem;top:1rem;width:.65rem;border-top:2px solid #dbc29a}
+.brezel-winner-first{background:#fff1d2;border-color:#e4c080;color:#583800}
+.brezel-winner-level-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-variant-numeric:tabular-nums}
+.brezel-winner-people{list-style:none;padding:0;margin:.3rem 0 0;display:grid;gap:.25rem}
+.brezel-winner-people li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.15rem .4rem;line-height:1.25}
+.brezel-winner-people small{color:#405a6e}
+.brezel-winner-tree-card summary{padding:.32rem 0;cursor:pointer;color:#355369}
+
 .brezel-house-standings li.brezel-projector-first{background:#fff1d2;color:#583800}
 .brezel-house-summary-section .brezel-house-caption{margin:4px 0 7px;color:#405a6e;font-size:.84rem;line-height:1.35}
 .brezel-house-summary-section :is(.brezel-house-standings,.brezel-house-holders){display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
@@ -476,22 +486,25 @@
 .brezel-house-holders li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 12px}
 .brezel-house-holders li span{color:#405a6e}
 @media(min-width:1200px){.brezel-house-leaders{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}}
+@media(min-width:1200px){.brezel-house-leaders:has(> :nth-child(5)){grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,1fr))}.brezel-house-leaders:has(> :nth-child(5)) .brezel-winner-tree-card{grid-row:span 2}}
 @media(max-width:600px){.brezel-house-leaders{grid-template-columns:minmax(0,1fr)}}
 
 /* A brief, silent celebration: single bursts, no flashing or input capture. */
-.brezel-house-celebration{position:fixed;inset:0;z-index:75;display:grid;place-items:center;overflow:hidden;padding:18px;pointer-events:none;background:radial-gradient(ellipse at center,#153a61c9,#071426eb);color:#fff}
+.brezel-house-celebration{position:fixed;inset:0;z-index:75;display:grid;place-items:center;overflow:hidden;padding:18px;pointer-events:none;background:transparent;color:#fff}
 .brezel-house-celebration[hidden]{display:none}
 .brezel-house-cheer{
- z-index:1;display:grid;justify-items:center;gap:clamp(7px,1.8vmin,22px);width:min(68rem,88%);box-sizing:border-box;
- padding:clamp(12px,4vmin,48px) clamp(10px,4vw,60px);border:1px solid #ffd28a;border-radius:26px;
- background:linear-gradient(145deg,#173e63,#102740 72%);text-align:center;overflow-wrap:anywhere;box-shadow:0 12px 48px #0007
+ z-index:1;display:grid;justify-items:center;gap:clamp(4px,.9vmin,12px);width:88%;box-sizing:border-box;
+ padding:clamp(10px,2vmin,25px) clamp(10px,3vw,48px);border-block:2px solid #ffd28a;border-radius:18px;
+ background:linear-gradient(110deg,rgba(17,45,73,.52),rgba(12,37,62,.87) 40%,rgba(12,37,62,.87) 60%,rgba(17,45,73,.52));text-align:center;overflow-wrap:anywhere;box-shadow:0 8px 36px #0004;text-shadow:0 2px 6px #000a
 }
 .brezel-house-cheer-title{font-size:clamp(.85rem,2.4vmin,1.6rem);letter-spacing:.13em;text-transform:uppercase;font-weight:850;color:#ffd886}
-.brezel-house-cheer strong{max-width:100%;font-size:clamp(1.7rem,8vmin,6rem);line-height:1.04;color:#fff}
+.brezel-house-cheer strong{order:2;max-width:100%;font-size:clamp(1.65rem,6.6vmin,5.25rem);line-height:1.04;color:#fff}
 .brezel-house-cheer-points{
- border:1px solid #ffdc8a;border-radius:999px;background:#ffe4a3;color:#4b300c;
- padding:.15em .65em;font-size:clamp(1rem,3.8vmin,2.35rem);font-weight:850;font-variant-numeric:tabular-nums
+ order:1;color:#ffe4a3;background:transparent;line-height:1.02;
+ padding:0 .2em;font-size:clamp(2.4rem,13vmin,9rem);font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 3px 12px #000a,0 0 24px #ffd88666
 }
+.brezel-house-celebration[data-points="6"] .brezel-house-cheer{border-color:#9ae6d6}
+.brezel-house-celebration[data-points="6"] :is(.brezel-house-cheer-points,.brezel-house-cheer-title){color:#b4ffed;text-shadow:0 2px 12px #0009}
 .brezel-house-fireworks{position:absolute;inset:0}
 .brezel-house-fireworks i{
  position:absolute;inset-inline-start:18%;inset-block-start:26%;width:clamp(5px,1.3vmin,12px);height:clamp(5px,1.3vmin,12px);
@@ -502,6 +515,20 @@
 .brezel-house-fireworks i[data-burst="2"]{inset-inline-start:55%;inset-block-start:77%}
 .brezel-house-fireworks i:nth-child(3n){background:#79dcd0;color:#79dcd0}
 .brezel-house-fireworks i:nth-child(3n + 1){background:#ff9eb2;color:#ff9eb2}
+.brezel-party-confetti{
+ position:absolute;inset-block-start:-6vmin;inset-inline-start:var(--x);width:clamp(7px,1.1vmin,16px);height:clamp(12px,2.4vmin,30px);
+ border-radius:2px;background:#ffb12f;opacity:0;animation:brezel-confetti-fall var(--fall) cubic-bezier(.15,.55,.72,1) var(--delay) both;
+ box-shadow:0 1px 5px #142c4766
+}
+.brezel-party-confetti:nth-of-type(4n){background:#18bba0}
+.brezel-party-confetti:nth-of-type(4n + 1){background:#e84876}
+.brezel-party-confetti:nth-of-type(4n + 2){background:#3582d9}
+@keyframes brezel-confetti-fall{
+ 0%{opacity:0;transform:translate(0,-4vmin) rotate(0deg)}
+ 10%{opacity:.94}
+ 85%{opacity:.94}
+ 100%{opacity:0;transform:translate(var(--drift),112vh) rotate(var(--spin))}
+}
 @keyframes brezel-house-spark{
  0%{opacity:0;transform:rotate(var(--angle)) translateX(8px) scale(.5)}
  22%{opacity:.95}
@@ -550,6 +577,9 @@
  .brezel-projected .brezel-projector{display:block;position:relative;min-width:0;min-height:0}
  .brezel-projector-tiles{display:grid;height:100%;gap:clamp(8px,1vw,18px);grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
  .brezel-projector-tiles:is([data-count="1"],[data-count="2"],[data-count="3"]){grid-template-rows:minmax(0,1fr)}
+ .brezel-projector-tiles[data-count="1"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .brezel-projector-tiles:is([data-count="2"],[data-count="4"],[data-count="5"]){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .brezel-projector-tiles:is([data-count="4"],[data-count="6"]) .brezel-projector-summary{grid-column:span 2}
  .brezel-projector-tile{
   display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
   border:1px solid var(--pretzel-border);border-radius:12px;background:#fff;
@@ -562,13 +592,27 @@
  }
  .brezel-projector-note,.brezel-projector-record{margin:.25em .52em;color:#364f65;font-size:.85em}
  .brezel-projector-tile header .brezel-projector-note{margin-inline:0}
+ .brezel-projector-group-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:.12em .45em;margin-top:.25em;color:#364f65;font-size:.81em;line-height:1.15}
+ .brezel-projector-group-tally,.brezel-projector-group-state{display:inline-block;padding:.1em .3em;border-radius:.28em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .brezel-projector-group-tally{background:#fff;color:#3f4a54;font-variant-numeric:tabular-nums}
+ .brezel-projector-group-lead{background:#ffe5a7;color:#583800}
+ .brezel-projector-group-state{background:#e8eef3;color:#465a6b}
+ .brezel-projector-tile[data-stage="live"] .brezel-projector-group-state{background:#e1f1fc;color:#174e77}
+ .brezel-projector-tile[data-stage="finished"] .brezel-projector-group-state{background:#e4f2e9;color:#275941}
+ .brezel-projector-tile[data-stage="paused"] .brezel-projector-group-state{background:#faeee1;color:#80501c}
+ .brezel-projected .brezel-projector-table:has(.brezel-projector-live-cell) :is(th,td):last-child{width:6.25em;text-align:end}
+ .brezel-projector-live-cell strong{font-variant-numeric:tabular-nums}
+ .brezel-projector-live-cell small{font-size:.73em;color:#52687b;margin-inline-start:.26em;white-space:nowrap}
+ .brezel-projector-live-cell.brezel-projector-live-best{color:#064a7c;background:#dceffc;border-radius:.28em}
+ .brezel-projector-live-cell.brezel-projector-live-best small{color:#174e77}
+
  .brezel-projected .brezel-projector-table{width:calc(100% - .8em);margin:.12em .4em;border-collapse:collapse;table-layout:fixed;color:inherit;font-size:inherit;line-height:1.12}
  .brezel-projector-table :is(th,td){position:static;background:transparent;color:inherit;border:0;padding:.16em .22em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
  .brezel-projector-table thead{background:#e8f0f7}
  .brezel-projector-table tbody tr:nth-child(even){background:#f1f6fa}
  .brezel-projector-table tbody tr.brezel-projector-winner{background:#fff3dc}
  .brezel-projector-table thead th{color:#405a6e;font-size:.86em}
- .brezel-projector-table :is(th,td):not(:first-child){width:4em;text-align:end;font-variant-numeric:tabular-nums}
+ .brezel-projector-table :is(th,td):not(:first-child){width:3.2em;text-align:end;font-variant-numeric:tabular-nums}
  .brezel-projector-record{display:grid;gap:.1em;padding-top:.18em;border-top:1px solid var(--pretzel-border)}
  .brezel-projector-record span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .brezel-projector-tile h3.brezel-projector-long{font-size:clamp(1rem,min(1.45vw,3vh),1.75rem)}
@@ -579,6 +623,13 @@
   padding:.06em .23em;background:#f0f5fa;border-radius:.32em;line-height:1.16
  }
  .brezel-projector-places li.brezel-projector-first{background:#ffedc5;color:#573706}
+ .brezel-projector-tree-heading{margin:.32em .5em .12em;font-size:.95em;color:#405a6e}
+ .brezel-projector-winner-tree{border-inline-start:2px solid #dbc29a;padding-inline-start:.35em}
+ .brezel-projector-winner-tree li{position:relative;padding:.22em .28em;min-height:2em}
+ .brezel-projector-winner-tree li::before{content:"";position:absolute;inset-inline-start:-.4em;top:50%;width:.4em;border-top:2px solid #dbc29a}
+ .brezel-projector-rank-person{display:grid;gap:.07em;min-width:0}
+ .brezel-projector-rank-person small{color:#405a6e;font-size:.76em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
  .brezel-projector-rank-place{text-align:center;font-size:.86em;font-weight:850;font-variant-numeric:tabular-nums}
  .brezel-projector-rank-name,.brezel-projector-fact-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .brezel-projector-rank-name{font-weight:690}
@@ -601,5 +652,21 @@
  .brezel-projector-table th,.brezel-projector-table td{height:auto;min-height:0}
  .brezel-projector-summary h3{font-size:1.12rem}
  .brezel-projector-summary header .brezel-projector-note{display:none}
+
+ .brezel-projector-summary .brezel-projector-places{gap:.08em;margin:.12em .4em}
+ .brezel-projector-summary .brezel-projector-winner-tree li{padding:.1em .2em;line-height:1.02}
+ .brezel-projector-tree-heading{margin:.12em .4em .06em}
+ .brezel-projector-summary .brezel-projector-facts{gap:.04em;margin:.1em .4em 0;padding-top:.12em}
+
+}
+@media(min-width:1000px) and (min-height:540px) and (min-aspect-ratio:8/5){
+ .brezel-projector-tiles[data-count="1"] .brezel-projector-tile{font-size:clamp(1.05rem,min(2.3vw,4vh),2.3rem)}
+ .brezel-projector-tiles[data-count="2"] .brezel-projector-tile{font-size:clamp(1rem,min(1.9vw,3.8vh),1.9rem)}
+ .brezel-projector-tiles[data-count="3"] .brezel-projector-tile{font-size:clamp(.95rem,min(1.55vw,3.3vh),1.7rem)}
+ .brezel-projector-tiles:is([data-count="1"],[data-count="2"],[data-count="3"]) .brezel-projector-tile h3{font-size:1.75em}
+ .brezel-projector-tiles:is([data-count="1"],[data-count="2"],[data-count="3"]) .brezel-projector-summary h3{font-size:clamp(1.05rem,1.85vw,2rem)}
+ .brezel-projector-tiles:is([data-count="4"],[data-count="5"],[data-count="6"],[data-count="7"])[data-density="relaxed"] .brezel-house-card{font-size:clamp(.85rem,min(1.35vw,2.4vh),1.45rem)}
+ .brezel-projector-tiles:is([data-count="4"],[data-count="5"],[data-count="6"],[data-count="7"])[data-density="relaxed"] .brezel-house-card .brezel-projector-table :is(th,td){padding-block:.24em}
+ .brezel-projector-tiles:is([data-count="4"],[data-count="5"],[data-count="6"],[data-count="7"])[data-density="normal"] .brezel-house-card .brezel-projector-table :is(th,td){padding-block:.14em}
 
 }
