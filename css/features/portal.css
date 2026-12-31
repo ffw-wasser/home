@@ -2066,6 +2066,30 @@ body #deckel-main > #portal-page-more-brezel:has(.is-playing) {
   #portal-events .portal-agenda-entry[data-group-colors=multiple] { border-top-color: CanvasText; background-image: none; }
 }
 
+/* Subtle depth for appointment cards; keep the calendar-colour edge and response states. */
+@media (forced-colors: none) {
+ #portal-events .portal-agenda-entry {
+  border-right-color: #cbd4df; border-bottom-color: #bcc7d2; border-left-color: #d3dbe4;
+  box-shadow: 0 2px 3px rgb(22 46 70 / 11%), 0 8px 14px -7px rgb(22 46 70 / 27%), inset 0 1px 0 rgb(255 255 255 / 90%);
+ }
+ #portal-events .portal-agenda-entry.portal-agenda-featured {
+  box-shadow: 0 3px 4px rgb(22 46 70 / 13%), 0 11px 18px -8px rgb(22 46 70 / 30%);
+ }
+ #portal-events .portal-agenda-card-header > .portal-agenda-day:not([aria-current=date]) {
+  background-image: linear-gradient(165deg,#f3f6f9 0%, #dce4ec 100%);
+  box-shadow: inset 0 1px 1px #fff, 0 1px 3px rgb(22 46 70 / 12%);
+ }
+ #portal-events .portal-agenda-card-header > .portal-agenda-day[aria-current=date] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 2px 3px rgb(22 46 70 / 16%);
+ }
+ #portal-events .portal-agenda-entry :is(button.portal-agenda-calendar,button.portal-agenda-confirmed,button.portal-agenda-status) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 75%), 0 1px 2px rgb(22 46 70 / 15%);
+ }
+ #portal-events .portal-agenda-entry :is(button.portal-agenda-calendar,button.portal-agenda-confirmed,button.portal-agenda-status):active {
+  box-shadow: inset 0 1px 2px rgb(22 46 70 / 18%);
+ }
+}
+
 /* The first personal appointment can be answered directly when opening H₂O. */
 .portal-start-reply-dialog{box-sizing:border-box;width:min(calc(100vw - 28px),440px);max-width:100%;max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #d5dfe6;border-top:5px solid #a52638;border-radius:20px;padding:20px;background:#fff;color:#172634;box-shadow:0 12px 40px #17364d30;font-size:1rem;line-height:1.45}
 .portal-start-reply-dialog::backdrop{background:#17364d80}

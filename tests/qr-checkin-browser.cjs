@@ -137,6 +137,9 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   assert.ok(bounds.full&&bounds.dateClear&&bounds.mainFits,JSON.stringify({viewport,bounds}));
   assert.equal(await entry.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
   assert.deepEqual(await entry.evaluate(n=>{const s=getComputedStyle(n);return [s.borderTopWidth,s.borderTopColor];}),['3px','rgb(0, 170, 119)'],'ordinary appointments use the saved annual group colour on the top edge');
+  assert.notEqual(await entry.evaluate(n=>getComputedStyle(n).boxShadow),'none','cards have visible, subtle elevation');
+  assert.match(await entry.locator('.portal-agenda-card-header .portal-agenda-day').evaluate(n=>getComputedStyle(n).backgroundImage),/linear-gradient/,'date tile has a subtle surface gradient');
+  assert.notEqual(await entry.locator('button.portal-agenda-calendar').evaluate(n=>getComputedStyle(n).boxShadow),'none','calendar button is slightly raised');
   const information=await entry.evaluate(card=>{
    const clock=card.querySelector('.portal-agenda-timing').getBoundingClientRect();
    const place=card.querySelector('.portal-agenda-place').getBoundingClientRect();
@@ -332,6 +335,11 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  const featured=both.locator('.portal-agenda-featured');
  assert.equal(await featured.count(),1,'upcoming appointment on today is still highlighted');
  assert.deepEqual(await featured.evaluate(n=>{const s=getComputedStyle(n);return [s.borderTopWidth,s.borderTopColor];}),['5px','rgb(0, 170, 119)']);
+ assert.notEqual(await featured.evaluate(n=>getComputedStyle(n).boxShadow),'none','next event retains its elevation');
+ await portal.emulateMedia({forcedColors:'active'});
+ assert.equal(await featured.evaluate(n=>getComputedStyle(n).boxShadow),'none','forced colours keep the default high-contrast surface');
+ await portal.emulateMedia({forcedColors:'none'});
+ assert.equal(await both.locator('.portal-agenda-card-header time[aria-current=date]').evaluate(n=>getComputedStyle(n).backgroundImage),'none','today keeps its solid contrast');
  event.calendarAccentColors=['#00AA77','#123456'];await reloadAppointments();
  assert.match(await featured.evaluate(n=>getComputedStyle(n).backgroundImage),/rgb\(0, 170, 119\).*rgb\(18, 52, 86\)/);assert.equal(await featured.evaluate(n=>getComputedStyle(n).borderTopColor),'rgba(0, 0, 0, 0)');
  if(process.env.QA_OUTPUT){fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await featured.screenshot({path:path.join(process.env.QA_OUTPUT,'terminkarte-farbverlauf.png')});}
