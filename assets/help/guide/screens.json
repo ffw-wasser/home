@@ -329,7 +329,7 @@
   },
   "geraetehaus-brezel": {
     "width": 1326,
-    "height": 1312
+    "height": 1629
   },
   "geraetehaus-veranstaltungen": {
     "width": 980,
@@ -366,5 +366,9 @@
   "h2o-brezel-naechster-satz": {
     "width": 296,
     "height": 264
+  },
+  "geraetehaus-brezel-finale": {
+    "width": 1280,
+    "height": 720
   }
 }

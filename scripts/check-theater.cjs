@@ -50,7 +50,7 @@ assert.equal(await page.locator('#theaterMenuView').isVisible(),true);
 await page.evaluate(()=>{oneDriveAdministrationReady=()=>true;adminUnlocked=false;window.qaBrezelResets=0;window.qaBrezelLowCheer=false;window.qaSetsRemaining=2;window.qaLivePoints=8;window.qaTableThreePretzels=4;window.qaThreeHundreds=2;window.qaTheater={id:'test-event',title:'Testtheater 2026',open:true,version:1,items:[{id:'beer',name:'Testbier',category:'Getränke',cents:300,active:true},{id:'food',name:'Testessen',category:'Essen',cents:550,active:true}]};window.qaOrders=[{id:'order-a',member:'person-a',name:'Anna Beispiel',createdAt:Date.now()-6*60000,state:'open',lines:[{...qaTheater.items[0],quantity:4}]},{id:'order-b',member:'person-b',name:'Max Muster',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[1],quantity:2}]}];DrinksCentral.connection=async()=>({source:'test-source',origin:'https://example.workers.dev'});DrinksPush.request=async(c,p,d)=>{if(p==='/admin/portal/brezel/celebrations')return {events:d.after===0?[{id:1,name:'Lina Beispiel'}]:qaBrezelLowCheer&&d.withPoints&&d.after===1?[{id:2,name:'Mia Muster',points:6}]:[]};if(p==='/admin/portal/brezel/reset'){if(d.confirmReset!==true)throw Error('Missing confirmation');qaBrezelResets++;return {reset:true};}if(p==='/admin/portal/brezel/list')return {groups:qaBrezelResets?[]:[
  {name:'Tisch 1',milestones:[{order:'highest',hits:[{name:'Anna Beispiel',count:qaThreeHundreds}],bestSet:{points:660,holders:[{name:'Anna Beispiel',rounds:3}]}}],progress:{setCount:3,setsRemaining:qaSetsRemaining},liveSet:{setIndex:4-qaSetsRemaining,rounds:3,order:'highest',rows:[{name:'Anna Beispiel',points:qaLivePoints,entered:1}]},ranking:[{place:1,name:'Anna Beispiel',pretzels:3},{place:2,name:'Mia Muster',pretzels:1},{place:3,name:'Leo Test',pretzels:0}],bestRounds:[{order:'highest',points:300,names:['Anna Beispiel']}],highestRound:{points:300,names:['Anna Beispiel']}},
  {name:'Tisch 2',milestones:[{order:'highest',hits:[{name:'Anna Beispiel',count:3}],bestSet:{points:900,holders:[{name:'Anna Beispiel',rounds:3}]}},{order:'lowest',hits:[{name:'Max Muster',count:1}],bestSet:{points:13,holders:[{name:'Max Muster',rounds:2}]}}],ranking:[{place:1,name:'Max Muster',pretzels:2},{place:1,name:'Anna Beispiel',pretzels:2},{place:3,name:'Emil Test',pretzels:0}],bestRounds:[{order:'highest',points:300,names:['Anna Beispiel']},{order:'lowest',points:6,names:['Max Muster','Anna Beispiel']}],highestRound:{points:300,names:['Anna Beispiel']}},
- {name:'Tisch 3',milestones:[{order:'lowest',hits:[{name:'Noah Beispiel',count:2}],bestSet:{points:12,holders:[{name:'Noah Beispiel',rounds:2}]}}],ranking:[{place:1,name:'Noah Beispiel',pretzels:qaTableThreePretzels},{place:2,name:'Ella Muster',pretzels:1}],bestRounds:[{order:'lowest',points:6,names:['Noah Beispiel']}],highestRound:{points:18,names:['Ella Muster']}}
+ {name:'Tisch 3',milestones:[{order:'lowest',hits:[{name:'Noah Beispiel',count:2}],bestSet:{points:12,holders:[{name:'Noah Beispiel',rounds:2}]}}],ranking:[{place:1,name:'Noah Beispiel',pretzels:qaTableThreePretzels},{place:2,name:'Ella Muster',pretzels:1}],bestRounds:[{order:'lowest',points:6,names:['Noah Beispiel']}],highestRound:{points:15,names:['Ella Muster']}}
  ]};if(p.endsWith('/events'))return {events:[qaTheater]};if(p.endsWith('/list'))return {event:qaTheater,orders:qaOrders,servedAt:Date.now()};if(p.endsWith('/reserve')){qaOrders.filter(o=>d.orderIds.includes(o.id)).forEach(o=>{o.state='reserved';o.reservation=d.batchId;});qaOrders.push({id:'order-new',member:'person-a',name:'Anna Beispiel',createdAt:Date.now(),state:'open',lines:[{...qaTheater.items[0],quantity:2}]});return {ok:true};}if(p.endsWith('/reset')){qaOrders=[];qaTheater={...qaTheater,open:false,version:qaTheater.version+1};return {event:qaTheater,ok:true};}if(p.endsWith('/complete')){qaOrders.filter(o=>o.reservation===d.batchId).forEach(o=>o.state='done');return {ok:true};}if(p.endsWith('/save')){qaTheater={...d.catalog,id:d.eventId,version:d.expectedVersion+1};return {event:qaTheater};}throw Error('Unexpected '+p);};});
 await page.locator('#theaterMenuView header button').click();
 await page.locator('#events-brezel').click();
@@ -121,7 +121,7 @@ assert.equal(await dashboard.locator('#brezel-house-status').textContent(),'3 Sp
 assert.equal(await groupCards.count(),3);
 const overview=dashboard.getByRole('region',{name:'Gesamtauswertung'});
 assert.equal(await overview.count(),1);
-assert.deepEqual(await overview.locator('h4').allTextContents(),['Gewinnbaum','Gruppenvergleich','Einzelrekord','Meiste 300er','Meiste 6er']);
+assert.deepEqual(await overview.locator('#brezel-house-leaders h4').allTextContents(),['Gewinnbaum','Gruppenvergleich','Einzelrekord','Meiste 300er','Meiste 6er']);
 assert.deepEqual(await groupCards.locator('h4').allTextContents(),['Tisch 1','Tisch 2','Tisch 3']);
 const tree=overview.locator('.brezel-winner-tree-card');
 assert.deepEqual(await tree.locator('.brezel-winner-level-head').allTextContents(),['1. Platz4 🥨','2. Platz3 🥨','3. Platz2 🥨','5. Platz1 🥨']);
@@ -194,9 +194,9 @@ await page.evaluate(()=>{
   return {groups:[...data.groups,...Array.from({length:4},(_,i)=>{
    const ranking=Array.from({length:8},(_,j)=>({name:'Spieler '+(j+1)+' · Mustername',place:j+1,pretzels:j===0?2:0}));
    return {id:'sample-'+i,name:i===3?'Wassermer Würfelgemeinschaft':'Tisch '+(i+4),ranking,
-    progress:{setCount:5,setsRemaining:3},liveSet:{setIndex:3,rounds:6,order:'lowest',rows:ranking.map((x,j)=>({name:x.name,points:8+j,entered:2}))},
-    bestRounds:[{order:'lowest',points:6,names:[ranking[0].name]},{order:'highest',points:285,names:[ranking[1].name]}],
-    highestRound:{points:285,names:[ranking[1].name]}};
+    progress:{setCount:5,setsRemaining:3},liveSet:{setIndex:3,rounds:6,order:'lowest',playerCount:ranking.length,invalidThrows:0,rows:ranking.map((x,j)=>({name:x.name,points:12+j,entered:2}))},
+    bestRounds:[{order:'lowest',points:6,names:[ranking[0].name]},{order:'highest',points:260,names:[ranking[1].name]}],
+    highestRound:{points:260,names:[ranking[1].name]}};
   })].slice(0,qaProjectedCount)};
  };
 });
@@ -207,21 +207,21 @@ for(const [width,height] of [[1024,576],[1280,720],[1920,1080]]){
  await projection.getByRole('heading',{name:'Wassermer Würfelgemeinschaft'}).waitFor();
  assert.equal(await projection.locator('article').count(),8);
  assert.equal(await dashboard.locator('#brezel-house-boards').isVisible(),false);
- assert.match(await dashboard.locator('#brezel-projector-lead').innerText(),/Brezelspitze: Noah Beispiel · Tisch 3 · 4 Brezeln/);
- const summary=projection.getByRole('article').filter({has:page.getByRole('heading',{name:'Gesamtauswertung',exact:true})});
- assert.equal(await summary.getByText(/Gewinnbaum · \d+ 🥨 gesamt/).isVisible(),true);
+ assert.equal(await dashboard.locator('#brezel-projector-lead').isVisible(),false,'avoid duplicate winner headline');
+ const summary=projection.getByRole('article').filter({has:page.getByRole('heading',{name:'Gewinnbaum',exact:true})});
+ assert.equal(await summary.getByText(/\d+ 🥨 gesamt/).isVisible(),true);
  assert.equal(await summary.locator('.brezel-projector-winner-tree li').count(),3);
  assert.match(await summary.locator('.brezel-projector-first').innerText(),/Noah Beispiel[\s\S]*Tisch 3[\s\S]*4/);
  assert.match(await projection.getByRole('article').filter({has:page.getByRole('heading',{name:'Tisch 3',exact:true})}).innerText(),/5 🥨 · Tischrang 1/);
  const currentTable=projection.getByRole('article').filter({has:page.getByRole('heading',{name:'Tisch 4',exact:true})});
  assert.match(await currentTable.locator('thead').innerText(),/Live tief/);
  assert.equal(await currentTable.locator('.brezel-projector-live-best').count(),1);
- assert.match(await currentTable.locator('.brezel-projector-live-best').innerText(),/8[\s\S]*2\/6/);
+ assert.match(await currentTable.locator('.brezel-projector-live-best').innerText(),/12[\s\S]*2\/6/);
  assert.equal(await projection.getByRole('article').filter({has:page.getByRole('heading',{name:'Tisch 1',exact:true})}).locator('.brezel-projector-live-best').count(),0,'no false best with missing scores');
 
- assert.equal(await summary.locator('.brezel-projector-fact').count(),6);
- assert.deepEqual(await summary.locator('.brezel-projector-fact-score').allTextContents(),['300 P.','6 P.','3×','900 P.','2×','12 P.']);
- assert.match(await summary.locator('.brezel-projector-fact').filter({hasText:'Einzel hoch'}).locator('.brezel-projector-fact-name').getAttribute('title'),/Anna Beispiel · Tisch 1, Anna Beispiel · Tisch 2/);
+ assert.match(await summary.locator('.brezel-final-match').innerText(),/Finale · Qualifikation[\s\S]*Gleichstand/);
+ assert.equal(await summary.locator('.brezel-projector-fact').count(),0,'dense projector shows only qualification and winners');
+
 
  const fits=await projection.locator('article').evaluateAll(cards=>cards.map(card=>{
   const r=card.getBoundingClientRect();
@@ -286,7 +286,42 @@ assert.deepEqual(await highHits.locator('.brezel-house-hit-list li').allTextCont
 assert.equal(await groupCards.nth(0).locator('.brezel-house-winner .brezel-house-score').textContent(),'3');
 await page.evaluate(()=>{qaSetsRemaining=1;});
 await dashboard.getByText('Noch 1 Satz zu spielen',{exact:true}).waitFor({timeout:15000});
+// Do not present stale data as live; automatically recover after a failed list request.
+await page.evaluate(()=>{window.qaBeforeFault=DrinksPush.request;window.qaFailBrezel=true;DrinksPush.request=async(...args)=>{if(args[1]==='/admin/portal/brezel/list'&&qaFailBrezel)throw Error('offline');return qaBeforeFault(...args);};});
+await dashboard.getByText(/Stand nicht aktuell/).waitFor({timeout:12000});
+assert.equal(await groupCards.count(),3,'last good scores remain visible');
+await page.evaluate(()=>{qaFailBrezel=false;});
+await dashboard.locator('#brezel-house-status').getByText('3 Spielgruppen',{exact:true}).waitFor({timeout:12000});
+await page.evaluate(()=>{DrinksPush.request=async(...args)=>{const data=await qaBeforeFault(...args);if(args[1]==='/admin/portal/brezel/list'&&data.groups.length)data.groups[0].highestRound={points:301,names:['Anna Beispiel']};return data;};});
+await dashboard.getByText('Ergebnisse prüfen – ungültige Werte, nicht in der Gesamtwertung.').waitFor({timeout:12000});
+assert.equal(await groupCards.nth(0).locator('.brezel-house-winner').count(),0);
+await page.evaluate(()=>{DrinksPush.request=qaBeforeFault;});
+await dashboard.locator('#brezel-house-status').getByText('3 Spielgruppen',{exact:true}).waitFor({timeout:12000});
+
 const reset=dashboard.locator('.brezel-house-tools #brezel-house-reset'),resetDialog=dashboard.locator('#brezel-house-reset-dialog');
+await page.evaluate(()=>{window.qaBeforeFinal=DrinksPush.request;DrinksPush.request=async(...args)=>{const data=await qaBeforeFinal(...args);if(args[1]==='/admin/portal/brezel/list'&&data.groups.length){delete data.groups[0].liveSet;data.groups[0].progress={setCount:3,setsRemaining:0};data.groups[1].ranking=[{place:1,name:'Max Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}];}return data;};});
+await dashboard.getByRole('button',{name:'Finale starten',exact:true}).waitFor();
+await dashboard.locator('#brezel-final-controls').getByRole('button',{name:'Finale starten',exact:true}).click();
+await dashboard.getByRole('button',{name:'Finale auswerten',exact:true}).waitFor();
+const finalFields=dashboard.locator('#brezel-final-controls .brezel-final-input input');
+assert.equal(await finalFields.count(),5);
+const finalInputs=await finalFields.all();
+for(let i=0;i<finalInputs.length;i++){await finalInputs[i].fill(i<2?'300':'76');await finalInputs[i].press('Tab');}
+assert.equal(await dashboard.getByRole('button',{name:'Finale auswerten',exact:true}).isDisabled(),true);
+for(const input of finalInputs.slice(2)){await input.fill('6');await input.press('Tab');}
+await dashboard.getByRole('button',{name:'Finale auswerten',exact:true}).click();
+await dashboard.locator('#brezel-final-controls').getByText('🏆 Sieger: Tisch 3',{exact:true}).waitFor();
+await page.setViewportSize({width:1280,height:720});
+await dashboard.locator('#brezel-projector').getByText('🏆 Sieger: Tisch 3',{exact:true}).waitFor();
+assert.equal(await dashboard.locator('#brezel-projector').locator('.brezel-final-champion').count(),1);
+if(process.env.CAPTURE_BREZEL_FINAL_HELP){
+ const dir=path.join(root,'assets/help/guide');
+ await dashboard.screenshot({path:path.join(dir,'geraetehaus-brezel-finale.jpg'),type:'jpeg',quality:87,animations:'disabled'});
+ const file=path.join(dir,'screens.json'),sizes=JSON.parse(fs.readFileSync(file,'utf8'));sizes['geraetehaus-brezel-finale']={width:1280,height:720};fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');
+}
+await page.setViewportSize({width:1024,height:900});
+await page.evaluate(()=>{DrinksPush.request=qaBeforeFinal;});
+await dashboard.getByText('Noch 1 Satz zu spielen',{exact:true}).waitFor({timeout:15000});
 await reset.click();
 assert.equal(await resetDialog.locator('[autofocus]').evaluate(x=>document.activeElement===x),true);
 await resetDialog.getByRole('button',{name:'Abbrechen'}).click();

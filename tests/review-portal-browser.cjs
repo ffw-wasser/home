@@ -119,7 +119,7 @@ async function stubBrezel(){
   H2OPortal.api=(path,payload,...rest)=>{
    if(path!=='brezel/publish')return original(path,payload,...rest);
    if(window.rejectBrezelStart)return Promise.resolve({saved:false});
-   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true,milestones:true});
+   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true,milestones:true,rulesVersion:3});
   };
  });
 }
@@ -298,14 +298,14 @@ await brezel.locator('#brezel-next').click();
 await brezel.getByRole('button',{name:'Auswerten'}).click();
 assert.equal(await planTable.isVisible(),false,'the ranking replaces the sheet only on finish');
 const summary=()=>brezel.locator('.brezel-rank-row').allTextContents();
-assert.deepEqual(await summary(),['1.Ben Muster7 Punkte','2.Anna Beispiel25 Punkte']);
-assert.equal(await brezel.locator('#brezel-ranking > li').count(),2);
+assert.deepEqual(await summary(),['1.Anna Beispiel25 Punkte']);
+assert.equal(await brezel.locator('#brezel-ranking > li').count(),1);
 assert.equal(await brezel.locator('#brezel-ranking > .brezel-first-place').count(),1);
 await page.waitForFunction(()=>brezelPublishes.at(-1)?.progress?.setsRemaining===0);
 const exported=await page.evaluate(()=>brezelPublishes.at(-1));
 assert.equal(exported.name,'Tisch 1');
 assert.match(exported.day,/^\d{4}-\d{2}-\d{2}$/);
-assert.deepEqual(exported.ranking,[{place:1,name:'Ben Muster',pretzels:1},{place:2,name:'Anna Beispiel',pretzels:0}]);
+assert.deepEqual(exported.ranking,[{place:1,name:'Anna Beispiel',pretzels:1}]);
 assert.deepEqual(exported.bestRounds,[{order:'lowest',points:7,names:['Ben Muster']}]);
 assert.deepEqual(exported.highestRound,{points:13,names:['Anna Beispiel']});
 assert.equal(JSON.stringify(exported).includes('scores'),false,'no individual throws reach the station');
@@ -314,8 +314,8 @@ assert.equal(clearedSheet.sheetCleared,true);
 assert.deepEqual(clearedSheet.players.map(({name,scores})=>[name,scores]),[['Anna Beispiel',[null,null]],['Ben Muster',[null,null]]]);
 assert.deepEqual(clearedSheet.history[0].players.map(({scores})=>scores),[[12,13],[0,7]]);
 
-const calculationCard=brezel.locator('#brezel-ranking summary').nth(1);
-assert.match(await calculationCard.getAttribute('aria-label'),/Platz 2, Anna Beispiel, 25 Punkte. Rechenweg/);
+const calculationCard=brezel.locator('#brezel-ranking summary').first();
+assert.match(await calculationCard.getAttribute('aria-label'),/Platz 1, Anna Beispiel, 25 Punkte. Rechenweg/);
 await calculationCard.getByText('Anna Beispiel',{exact:true}).click();
 assert.equal(await brezel.getByText('12 + 13 = 25 Punkte',{exact:true}).isVisible(),true);
 assert.equal(await rule.isVisible(),false,'the setting is absent from the result');
@@ -324,12 +324,12 @@ assert.match(await brezel.locator('#brezel-rank-order').textContent(),/Kleinste 
 await captureBrezel('h2o-brezel-ergebnis',brezel,portrait);
 await rule.evaluate(n=>{n.value='highest';n.dispatchEvent(new Event('change',{bubbles:true}));});
 assert.equal(await rule.inputValue(),'lowest','even an emitted late event cannot change the rule');
-assert.deepEqual(await summary(),['1.Ben Muster7 Punkte','2.Anna Beispiel25 Punkte']);
+assert.deepEqual(await summary(),['1.Anna Beispiel25 Punkte']);
 await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});
 await page.locator('#deckel-nav [data-deckel-target="deckel-more"]').click();
 if(!await leisureGroup.evaluate(group=>group.open))await leisureGroup.locator('summary').click();
 await page.locator('#portal-more-grid [data-portal-tile="more-brezel"]').click();
-assert.deepEqual(await summary(),['1.Ben Muster7 Punkte','2.Anna Beispiel25 Punkte']);
+assert.deepEqual(await summary(),['1.Anna Beispiel25 Punkte']);
 const finishedGame=await page.evaluate(()=>localStorage.getItem('h2o-brezel-game-v2'));
 const history=brezel.locator('#brezel-history');
 assert.equal(await restart.textContent(),'Neu einrichten');
@@ -339,7 +339,7 @@ assert.equal(await brezel.getByRole('button',{name:'Ans Gerätehaus übertragen'
 assert.equal(await brezel.locator('#brezel-house-share-active').isDisabled(),true);
 assert.equal(await brezel.locator('#brezel-next-set-actions button').first().isDisabled(),true);
 await brezel.locator('#brezel-next-set-actions button').first().dispatchEvent('click');
-assert.deepEqual(await summary(),['1.Ben Muster7 Punkte','2.Anna Beispiel25 Punkte'],'a late event cannot reopen a finished party');
+assert.deepEqual(await summary(),['1.Anna Beispiel25 Punkte'],'a late event cannot reopen a finished party');
 assert.equal(await brezel.locator('#brezel-house-share-final-status').textContent(),'Im Gerätehaus gespeichert.');
 await history.locator('summary').first().click();
 await history.locator('.brezel-party-tile').first().waitFor();
@@ -347,7 +347,7 @@ assert.equal(await history.locator('#brezel-history-content > details').count(),
 assert.doesNotMatch(await history.innerText(),/Gewonnene Brezeln|Beste Einzelwerte|Tageswertung/);
 const party=history.locator('.brezel-party-tile').first();
 assert.equal(await party.evaluate(n=>n.open),false,'the party tile starts collapsed');
-assert.match(await party.locator('summary').innerText(),/Partie 1[\s\S]*Ben Muster[\s\S]*7 Punkte/);
+assert.match(await party.locator('summary').innerText(),/Partie 1[\s\S]*Anna Beispiel[\s\S]*25 Punkte/);
 await history.getByText('Partie 1 · 2 Runden',{exact:true}).click();
 await history.getByText('12 + 13 = 25 Punkte',{exact:true}).waitFor();
 assert.doesNotMatch(await history.innerText(),/Niedrigster Einzelwert|Höchster Einzelwert/);
@@ -387,7 +387,7 @@ await keypad.getByRole('button',{name:'Zu Runde 2',exact:true}).click();
 await digit(7);await keypad.getByRole('button',{name:'Weiter',exact:true}).click();await digit(6);
 await keypad.getByRole('button',{name:'Auswerten',exact:true}).click();
 await page.waitForFunction(()=>brezelPublishes.at(-1)?.progress?.setsRemaining===0);
-assert.deepEqual(await page.evaluate(()=>brezelPublishes.at(-1).ranking),[{place:1,name:'Anna Beispiel',pretzels:1},{place:1,name:'Ben Muster',pretzels:1}]);
+assert.deepEqual(await page.evaluate(()=>brezelPublishes.at(-1).ranking),[{place:1,name:'Anna Beispiel',pretzels:2},{place:2,name:'Ben Muster',pretzels:0}]);
 assert.doesNotMatch(await history.innerText(),/Gewonnene Brezeln|Beste Einzelwerte/);
 assert.equal(await history.locator('#brezel-history-content > .brezel-party-tile').count(),2);
 await page.setViewportSize({width:320,height:680});await page.evaluate(()=>document.documentElement.style.fontSize='200%');
@@ -530,7 +530,7 @@ async function stubSetTransfers(){
  await stubBrezel();
  await page.evaluate(()=>{
   const original=H2OPortal.api;window.setTransfers=[];
-  H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true});};
+  H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true,rulesVersion:3});};
  });
 }
 await stubSetTransfers();
