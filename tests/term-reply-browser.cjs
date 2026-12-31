@@ -10,7 +10,7 @@ for(const width of [320,390,412,768]){
  if(u.pathname.endsWith('/push-device.js')||u.pathname.endsWith('/passkeys-browser.js'))return route.fulfill({contentType:'application/javascript',body:''});
  const file=path.resolve(u.pathname.replace(/^\/home\//,''));return fs.existsSync(file)?route.fulfill({path:file}):route.abort();});
  await page.addInitScript(()=>{globalThis.__tabCloseAttempts=0;globalThis.close=()=>{globalThis.__tabCloseAttempts++;};});
- await page.goto('https://example.test/home/termin.html?event='+id);await page.locator('#chosen').waitFor({state:'visible'});
+ await page.goto('https://example.test/home/termin.html?event='+id+(width===390||width===768?'&preview=1':''));await page.locator('#chosen').waitFor({state:'visible'});
  assert.match(await page.locator('#event-when').innerText(),/ganztägig/);assert.match(await page.locator('#event-clothing').innerText(),/Uniform/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  await page.getByRole('button',{name:'Bin dabei',exact:true}).click();await page.getByRole('button',{name:'Speicherung prüfen',exact:true}).waitFor();
