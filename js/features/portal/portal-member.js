@@ -579,8 +579,9 @@
  // Share only displayed appointment data and its public, non-authorizing response link.
  function whatsappTermLink(event){
   if(!/^[A-Za-z0-9_-]{43}$/.test(event.id||'')||!Number.isFinite(event.start))throw Error('Ungültiger Termin.');
-  const when=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',...(event.allDay?{}:{hour:'2-digit',minute:'2-digit'})}).format(new Date(event.start))+(event.allDay?' · ganztägig':' Uhr');
-  const text=['📅 *'+(event.title||event.sessionType||'Termin')+'* · '+when,'','Wer noch nicht abgestimmt hat, bitte kurz in H₂O Rückmeldung geben.','','👇 *Zum Termin*','https://ffw-wasser.github.io/home/termin.html?event='+event.id+'&preview=1','','Danke!'].join('\n');
+  const day=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'}).format(new Date(event.start));
+  const time=event.allDay?'ganztägig':new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(event.start)).replace(/:00$/,'')+' Uhr';
+  const text=['📅 *'+(event.title||event.sessionType||'Termin')+'* · '+day+', '+time,'Noch nicht abgestimmt? Bitte hier antworten. 👇','https://ffw-wasser.github.io/home/termin.html?event='+event.id+'&v=2'].join('\n');
   return 'https://wa.me/?text='+encodeURIComponent(text);
  }
  function whatsappShareButton(event){
