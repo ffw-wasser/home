@@ -1,5 +1,5 @@
 > Historischer Arbeitsstand. Aktuelle Kalenderbedienung: [Kalender und Jahresplan](KALENDER-BEDIENUNG.md).
-> Persönliche Einladungen und die zusätzliche Abfragefreigabe sind entfernt; jeder hinterlegte GF kann direkt erinnern.
+> Persönliche Einladungen und die zusätzliche Abfragefreigabe sind entfernt; GF können den Terminlink in der persönlichen Rückmeldungsübersicht per WhatsApp teilen.
 
 # H₂O – Plattform, Kalender und Sicherheit
 

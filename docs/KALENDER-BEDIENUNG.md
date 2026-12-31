@@ -91,15 +91,7 @@ Der Link in der Beschreibung desselben Google-Termins öffnet die H₂O-Antworts
 Die Verwaltung kann ihn am Termin kopieren oder nach eigener Google-Anmeldung
 mit **Rückmeldelink in Google ergänzen** eintragen. Das erstellt keinen neuen Termin.
 
-Jeder hinterlegte GF kann in **Rückmeldungen ansehen → Erinnerung abschicken**
-für einen eigenen sichtbaren kommenden Termin direkt erinnern. Eine vorherige
-Freigabe durch die Verwaltung ist nicht erforderlich. Erst die Versandbestätigung
-startet die Nachricht; größere Versendungen mit **Versand fortsetzen** abschließen.
-Der Server prüft Rolle, aktuelle Mitgliedschaft, Terminzeit und Empfängerauswahl.
-Entschuldigte werden vor dem Versand ausgeschlossen. Wiederholungen desselben
-Versands schicken keine doppelte Nachricht; eine Zustell-/Lesegarantie gibt es nicht.
-Die vorhandene Push-Freigabe genügt. Die rote Zahl am Termine-Icon zählt nach einer
-Erinnerung noch offene oder unsichere Antworten. Normales Speichern versendet nichts.
+Im persönlichen H₂O Portal steht für GF in **Rückmeldungen ansehen → In WhatsApp teilen** der Terminlink bereit. Die Gruppe bzw. der Chat wird im WhatsApp-Fenster bewusst gewählt; die App versendet keine Nachrichten selbst. Die manuelle Push-Schaltfläche ist in der persönlichen Rückmeldungsübersicht bei allen Rollen entfernt. Automatische Erinnerungen und manuelle Push-Funktionen in der Gerätehaus-Verwaltung bleiben unverändert. Die rote Zahl am Termine-Icon zählt nach einer Erinnerung noch offene oder unsichere Antworten. Normales Speichern versendet nichts.
 
 Persönliche Kalendereinladungen, Kalenderadress-Registrierung und zusätzliche
 Status-/Einrichtungskarten sind aus der aktuellen Oberfläche entfernt.

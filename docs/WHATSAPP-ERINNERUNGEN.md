@@ -1,5 +1,7 @@
 # Halbautomatische WhatsApp-Terminerinnerungen
 
+> Historischer Arbeitsstand. Aktuell: [Kalender und Jahresplan](KALENDER-BEDIENUNG.md). GF teilen den Terminlink in der persönlichen Rückmeldungsübersicht über „In WhatsApp teilen“.
+
 Grundfunktion veröffentlicht mit PR #68, kompaktere Buttons mit PR #69.
 Die hier beschriebene sprachliche und strukturelle Überarbeitung ist für
 Release-Kandidat `2026.10.22.21` in PR #70 vorbereitet und noch nicht veröffentlicht.

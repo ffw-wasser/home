@@ -19,6 +19,7 @@ test('Teilen erscheint erst in geladener Rückmeldungsübersicht und ausschließ
   await c.showOverview({id:'a'.repeat(43),title:'Probe',start:Date.now()+86400000});
   function find(n){return n.className==='portal-whatsapp-share'?n:n.children.map(find).find(Boolean);}
   const share=find(c.overviewDialog);assert.equal(Boolean(share),allowed);assert.equal(opened.length,0);
+  const hasManualReminder=n=>n.textContent==='Erinnerung abschicken'||n.className?.includes('portal-overview-remind')||n.children.some(hasManualReminder);assert.equal(hasManualReminder(c.overviewDialog),false);
   if(share){share.onclick();assert.equal(opened.length,1);const [link,target,features]=opened[0];assert.equal(target,'_blank');assert.equal(features,'noopener,noreferrer');assert.match(new URL(link).searchParams.get('text'),/Wer noch nicht abgestimmt hat, bitte kurz in H₂O Rückmeldung geben\./);}
  }
  assert.doesNotMatch(source.slice(source.indexOf(' function paint('),source.indexOf(' function updateReplyCard(')),/whatsappShareButton|portal-whatsapp-share/);

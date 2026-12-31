@@ -2,7 +2,7 @@
 
 Der aktuelle Bedienablauf steht in [Kalender und Jahresplan](../KALENDER-BEDIENUNG.md).
 Es gibt keine persönliche Einladungsanbindung, Kalenderadress-Registrierung oder
-zusätzliche Freigabe der Rückmeldung mehr. Jeder hinterlegte GF kann direkt erinnern.
+zusätzliche Freigabe der Rückmeldung mehr. GF können den Terminlink per WhatsApp teilen.
 
 Die Dateien hier dienen ausschließlich dazu, eigene bereits angelegte Testkopien
 zurückzuziehen. Sie sind keine Einrichtungsvoraussetzung für H₂O. Das bestehende
