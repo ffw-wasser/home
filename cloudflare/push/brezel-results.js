@@ -1,6 +1,7 @@
 /* Each game group explicitly sends only a read-only summary to the station. */
 (function(g){
  'use strict';
+ const scoreModel=g.BrezelScoreModel??(typeof module!=='undefined'&&module.exports?require('../../js/features/portal/brezel-score-model'):null);
  const schema=['CREATE TABLE IF NOT EXISTS portal_brezel_results (source TEXT NOT NULL, owner TEXT NOT NULL, group_id TEXT NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(source,owner,group_id))',
   'CREATE INDEX IF NOT EXISTS portal_brezel_results_updated ON portal_brezel_results(source,updated_at)',
   'CREATE TABLE IF NOT EXISTS portal_brezel_celebrations (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, owner TEXT NOT NULL, event_id TEXT NOT NULL, created_at INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(source,owner,event_id))',
@@ -13,12 +14,12 @@
  const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=max;
  const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
- function cleanRecord(record){
+ function cleanRecord(record,verified=false){
   if(!integer(record?.points,-999999,999999)||!Array.isArray(record.names)||!record.names.length||
-     record.names.length>100||!record.names.every(name=>text(name,90)))fail('Ungültiger Einzelwert.');
+     record.names.length>100||!record.names.every(name=>text(name,90))||verified&&!scoreModel.validThrow(record.points))fail('Ungültiger Einzelwert.');
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
- function cleanMilestones(entries){
+ function cleanMilestones(entries,verified=false){
   if(!Array.isArray(entries)||entries.length>2)fail('Ungültige Brezel-Bestenliste.');
   const orders=new Set();
   return entries.map(entry=>{
@@ -36,13 +37,24 @@
    if(entry.bestSet!==undefined){
     const best=entry.bestSet;
     if(!Array.isArray(best?.holders)||!best.holders.length||best.holders.length>100||
-       !best.holders.every(row=>text(row?.name,90)&&integer(row.rounds,1,99)&&integer(best.points,-999999*row.rounds,999999*row.rounds)))fail('Ungültiger Satzrekord.');
+       !best.holders.every(row=>text(row?.name,90)&&integer(row.rounds,1,99)&&integer(best.points,-999999*row.rounds,999999*row.rounds)&&(!verified||scoreModel.validTotal(best.points,row.rounds))))fail('Ungültiger Satzrekord.');
     result.bestSet={points:best.points,holders:best.holders.map(row=>({name:row.name.trim(),rounds:row.rounds}))};
+   }
+   if(verified){
+    if(!Array.isArray(entry.setRecords)||entry.setRecords.length>99)fail('Ungültiger Satzrekord.');
+    const roundsSeen=new Set();
+    result.setRecords=entry.setRecords.map(record=>{
+     if(!integer(record?.rounds,1,99)||roundsSeen.has(record.rounds)||!scoreModel.validTotal(record.points,record.rounds)||!Array.isArray(record.holders)||!record.holders.length||record.holders.length>100||!record.holders.every(row=>text(row?.name,90)&&row.rounds===record.rounds))fail('Ungültiger Satzrekord.');
+     roundsSeen.add(record.rounds);
+     return {rounds:record.rounds,points:record.points,holders:record.holders.map(row=>({name:row.name.trim(),rounds:row.rounds}))};
+    });
    }
    return result;
   });
  }
  function validate(data){
+  const verified=data?.rulesVersion===3;
+  if(data?.rulesVersion!==undefined&&!verified)fail('Ungültige Ergebnisversion.');
   if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
   let place=0,previous=Infinity;
@@ -56,9 +68,13 @@
   const bestRounds=data.bestRounds.map(r=>{
    if(!['lowest','highest'].includes(r?.order)||orders.has(r.order))fail('Ungültiger Einzelwert.');
    orders.add(r.order);
-   return {order:r.order,...cleanRecord(r)};
+   return {order:r.order,...cleanRecord(r,verified)};
   });
   const result={id:data.id,name:data.name.trim(),ranking:rank,bestRounds};
+  if(verified){
+   if(!integer(data.invalidSets,0,999999))fail('Ungültige Prüfmeldung.');
+   result.rulesVersion=3;result.invalidSets=data.invalidSets;
+  }
   if(data.progress!==undefined){
    const p=data.progress;
    if(!integer(p?.setCount,1,20)||!integer(p.setsRemaining,0,p.setCount)||p.cancelled!==undefined&&(p.cancelled!==true||p.setsRemaining!==0))fail('Ungültiger Satzstand.');
@@ -71,21 +87,25 @@
       !Array.isArray(current.rows)||current.rows.length>30)fail('Ungültiger Zwischenstand.');
    const seen=new Set(),rows=current.rows.map(row=>{
     if(!text(row?.name,40)||!integer(row.entered,1,current.rounds)||
-       !integer(row.points,-999999*row.entered,999999*row.entered))fail('Ungültiger Punktestand.');
+       !integer(row.points,-999999*row.entered,999999*row.entered)||verified&&!scoreModel.validTotal(row.points,row.entered))fail('Ungültiger Punktestand.');
     const name=row.name.trim(),key=name.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de');
     if(seen.has(key))fail('Ungültiger Punktestand.');
     seen.add(key);
     return {name,points:row.points,entered:row.entered};
    }).sort((a,b)=>(current.order==='lowest'?a.points-b.points:b.points-a.points)||a.name.localeCompare(b.name,'de'));
    result.liveSet={setIndex:current.setIndex,rounds:current.rounds,order:current.order,rows};
+   if(verified){
+    if(!integer(current.playerCount,1,30)||current.playerCount<rows.length||!integer(current.invalidThrows,0,current.playerCount*current.rounds))fail('Ungültiger Zwischenstand.');
+    Object.assign(result.liveSet,{playerCount:current.playerCount,invalidThrows:current.invalidThrows});
+   }
   }
   // Empty completed rankings are valid only when explicitly marked as no eligible players.
   const noEligible=data.noEligiblePlayers===true;
   if(data.noEligiblePlayers!==undefined&&(!noEligible||rank.length||!result.progress))fail('Ungültiger leerer Satzstand.');
-  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!noEligible&&!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
+  if(!rank.length&&(((!verified||!noEligible)&&(bestRounds.length||data.highestRound!==undefined))||(!noEligible&&!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(noEligible)result.noEligiblePlayers=true;
-  if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
-  if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones);
+  if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound,verified);
+  if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones,verified);
   return result;
  }
  const purpose=(source,owner,id)=>'brezel-summary:'+JSON.stringify([source,owner,id]);
@@ -98,7 +118,7 @@
   requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
    .bind(source,owner,storedId,updatedAt,payload).run();
-  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{})};
+  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{}),...(summary.rulesVersion===3?{rulesVersion:3}:{})};
  }
  async function list(env,source){
   const day=berlinDay();

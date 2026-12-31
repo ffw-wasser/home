@@ -22613,9 +22613,43 @@ g.PortalHydrants={schema,route};
  g.AndroidPush={endpoint,isEndpoint,ready,send};
 })(globalThis);
 
+/* Three real dice: 1=100, 6=60. Zero is absence, never an actual throw. */
+(function(g){
+ 'use strict';
+ const faces=[100,2,3,4,5,60],throws=new Set();
+ for(const a of faces)for(const b of faces)for(const c of faces)throws.add(a+b+c);
+ const validThrow=n=>Number.isSafeInteger(n)&&throws.has(n);
+ const validEntry=n=>n===0||validThrow(n);
+ // Cache reachable totals for exactly n confirmed, played throws (up to 99).
+ const totals=[new Uint8Array([1])];
+ function validTotal(n,rounds){
+  if(!Number.isInteger(rounds)||rounds<0||rounds>99||!Number.isSafeInteger(n)||n<6*rounds||n>300*rounds)return false;
+  while(totals.length<=rounds){
+   const previous=totals.at(-1),next=new Uint8Array(previous.length+300);
+   for(let i=0;i<previous.length;i++)if(previous[i])for(const value of throws)next[i+value]=1;
+   totals.push(next);
+  }
+  return totals[rounds][n]===1;
+ }
+ const validSet=game=>game.players.every(p=>p.scores.every(validEntry));
+ // Explicit absence or zero in a low set cannot beat a player who played every round.
+ const fairPlayer=(order,player)=>player.scores.some(validThrow)&&(order!=='lowest'||player.scores.every(validThrow));
+ function summaryPlausible(group){
+  const one=record=>validThrow(record.points);
+  const set=record=>record.holders?.length&&record.holders.every(holder=>validTotal(record.points,holder.rounds));
+  return (!group.highestRound||one(group.highestRound))&&(group.bestRounds??[]).every(one)&&
+   (group.liveSet?.rows??[]).every(row=>validTotal(row.points,row.entered))&&
+   (group.milestones??[]).every(mode=>(!mode.bestSet||set(mode.bestSet))&&(mode.setRecords??[]).every(set));
+ }
+ const model={validThrow,validEntry,validTotal,validSet,fairPlayer,summaryPlausible};
+ if(typeof module!=='undefined'&&module.exports)module.exports=model;
+ else g.BrezelScoreModel=model;
+})(globalThis);
+
 /* Each game group explicitly sends only a read-only summary to the station. */
 (function(g){
  'use strict';
+ const scoreModel=g.BrezelScoreModel??(typeof module!=='undefined'&&module.exports?require('../../js/features/portal/brezel-score-model'):null);
  const schema=['CREATE TABLE IF NOT EXISTS portal_brezel_results (source TEXT NOT NULL, owner TEXT NOT NULL, group_id TEXT NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(source,owner,group_id))',
   'CREATE INDEX IF NOT EXISTS portal_brezel_results_updated ON portal_brezel_results(source,updated_at)',
   'CREATE TABLE IF NOT EXISTS portal_brezel_celebrations (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, owner TEXT NOT NULL, event_id TEXT NOT NULL, created_at INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(source,owner,event_id))',
@@ -22628,12 +22662,12 @@ g.PortalHydrants={schema,route};
  const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=max;
  const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
- function cleanRecord(record){
+ function cleanRecord(record,verified=false){
   if(!integer(record?.points,-999999,999999)||!Array.isArray(record.names)||!record.names.length||
-     record.names.length>100||!record.names.every(name=>text(name,90)))fail('Ungültiger Einzelwert.');
+     record.names.length>100||!record.names.every(name=>text(name,90))||verified&&!scoreModel.validThrow(record.points))fail('Ungültiger Einzelwert.');
   return {points:record.points,names:[...new Set(record.names.map(name=>name.trim()))]};
  }
- function cleanMilestones(entries){
+ function cleanMilestones(entries,verified=false){
   if(!Array.isArray(entries)||entries.length>2)fail('Ungültige Brezel-Bestenliste.');
   const orders=new Set();
   return entries.map(entry=>{
@@ -22651,13 +22685,24 @@ g.PortalHydrants={schema,route};
    if(entry.bestSet!==undefined){
     const best=entry.bestSet;
     if(!Array.isArray(best?.holders)||!best.holders.length||best.holders.length>100||
-       !best.holders.every(row=>text(row?.name,90)&&integer(row.rounds,1,99)&&integer(best.points,-999999*row.rounds,999999*row.rounds)))fail('Ungültiger Satzrekord.');
+       !best.holders.every(row=>text(row?.name,90)&&integer(row.rounds,1,99)&&integer(best.points,-999999*row.rounds,999999*row.rounds)&&(!verified||scoreModel.validTotal(best.points,row.rounds))))fail('Ungültiger Satzrekord.');
     result.bestSet={points:best.points,holders:best.holders.map(row=>({name:row.name.trim(),rounds:row.rounds}))};
+   }
+   if(verified){
+    if(!Array.isArray(entry.setRecords)||entry.setRecords.length>99)fail('Ungültiger Satzrekord.');
+    const roundsSeen=new Set();
+    result.setRecords=entry.setRecords.map(record=>{
+     if(!integer(record?.rounds,1,99)||roundsSeen.has(record.rounds)||!scoreModel.validTotal(record.points,record.rounds)||!Array.isArray(record.holders)||!record.holders.length||record.holders.length>100||!record.holders.every(row=>text(row?.name,90)&&row.rounds===record.rounds))fail('Ungültiger Satzrekord.');
+     roundsSeen.add(record.rounds);
+     return {rounds:record.rounds,points:record.points,holders:record.holders.map(row=>({name:row.name.trim(),rounds:row.rounds}))};
+    });
    }
    return result;
   });
  }
  function validate(data){
+  const verified=data?.rulesVersion===3;
+  if(data?.rulesVersion!==undefined&&!verified)fail('Ungültige Ergebnisversion.');
   if(!idPattern.test(data?.id||'')||!text(data.name,60)||!Array.isArray(data.ranking)||(!data.ranking.length&&!data.progress)||data.ranking.length>100||
      !Array.isArray(data.bestRounds)||data.bestRounds.length>2)fail('Ungültige Brezel-Rangliste.');
   let place=0,previous=Infinity;
@@ -22671,9 +22716,13 @@ g.PortalHydrants={schema,route};
   const bestRounds=data.bestRounds.map(r=>{
    if(!['lowest','highest'].includes(r?.order)||orders.has(r.order))fail('Ungültiger Einzelwert.');
    orders.add(r.order);
-   return {order:r.order,...cleanRecord(r)};
+   return {order:r.order,...cleanRecord(r,verified)};
   });
   const result={id:data.id,name:data.name.trim(),ranking:rank,bestRounds};
+  if(verified){
+   if(!integer(data.invalidSets,0,999999))fail('Ungültige Prüfmeldung.');
+   result.rulesVersion=3;result.invalidSets=data.invalidSets;
+  }
   if(data.progress!==undefined){
    const p=data.progress;
    if(!integer(p?.setCount,1,20)||!integer(p.setsRemaining,0,p.setCount)||p.cancelled!==undefined&&(p.cancelled!==true||p.setsRemaining!==0))fail('Ungültiger Satzstand.');
@@ -22686,21 +22735,25 @@ g.PortalHydrants={schema,route};
       !Array.isArray(current.rows)||current.rows.length>30)fail('Ungültiger Zwischenstand.');
    const seen=new Set(),rows=current.rows.map(row=>{
     if(!text(row?.name,40)||!integer(row.entered,1,current.rounds)||
-       !integer(row.points,-999999*row.entered,999999*row.entered))fail('Ungültiger Punktestand.');
+       !integer(row.points,-999999*row.entered,999999*row.entered)||verified&&!scoreModel.validTotal(row.points,row.entered))fail('Ungültiger Punktestand.');
     const name=row.name.trim(),key=name.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de');
     if(seen.has(key))fail('Ungültiger Punktestand.');
     seen.add(key);
     return {name,points:row.points,entered:row.entered};
    }).sort((a,b)=>(current.order==='lowest'?a.points-b.points:b.points-a.points)||a.name.localeCompare(b.name,'de'));
    result.liveSet={setIndex:current.setIndex,rounds:current.rounds,order:current.order,rows};
+   if(verified){
+    if(!integer(current.playerCount,1,30)||current.playerCount<rows.length||!integer(current.invalidThrows,0,current.playerCount*current.rounds))fail('Ungültiger Zwischenstand.');
+    Object.assign(result.liveSet,{playerCount:current.playerCount,invalidThrows:current.invalidThrows});
+   }
   }
   // Empty completed rankings are valid only when explicitly marked as no eligible players.
   const noEligible=data.noEligiblePlayers===true;
   if(data.noEligiblePlayers!==undefined&&(!noEligible||rank.length||!result.progress))fail('Ungültiger leerer Satzstand.');
-  if(!rank.length&&(bestRounds.length||data.highestRound!==undefined||(!noEligible&&!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
+  if(!rank.length&&(((!verified||!noEligible)&&(bestRounds.length||data.highestRound!==undefined))||(!noEligible&&!result.progress?.cancelled&&result.progress?.setsRemaining!==result.progress?.setCount)))fail('Ungültiger leerer Satzstand.');
   if(noEligible)result.noEligiblePlayers=true;
-  if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound);
-  if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones);
+  if(data.highestRound!==undefined)result.highestRound=cleanRecord(data.highestRound,verified);
+  if(data.milestones!==undefined)result.milestones=cleanMilestones(data.milestones,verified);
   return result;
  }
  const purpose=(source,owner,id)=>'brezel-summary:'+JSON.stringify([source,owner,id]);
@@ -22713,7 +22766,7 @@ g.PortalHydrants={schema,route};
   requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
    .bind(source,owner,storedId,updatedAt,payload).run();
-  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{})};
+  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{}),...(summary.rulesVersion===3?{rulesVersion:3}:{})};
  }
  async function list(env,source){
   const day=berlinDay();
@@ -24593,7 +24646,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"a775ed32b9dd681b0b772ea269469d900e143ac7f6f89f27d6109a16acd079ef",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"00ca322e102a4c3bd74f6faa135d5510f875c18e823aff2a9f24d3e5587bedc6",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

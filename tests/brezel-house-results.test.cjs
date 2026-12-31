@@ -236,9 +236,76 @@ test('Gewinnbaum: Brezelsiege je Spieler und Tisch, gleichnamige Spieler getrenn
 test('Live-Führung ist nur bei gleich vielen bestätigten Einträgen vergleichbar und ergibt keinen Brezelsieg',()=>{
  const {comparableLiveLeaders}=require('../js/features/theater/brezel-house');
  const a={live:{points:8,entered:1}},b={live:{points:12,entered:1}},c={live:{points:8,entered:1}};
- assert.deepEqual([...comparableLiveLeaders({order:'lowest'},[a,b,c])],[a.live,c.live]);
- assert.deepEqual([...comparableLiveLeaders({order:'highest'},[a,b,c])],[b.live]);
+ assert.deepEqual([...comparableLiveLeaders({order:'lowest',playerCount:3,rows:[a.live,b.live,c.live]},[a,b,c])],[a.live,c.live]);
+ assert.deepEqual([...comparableLiveLeaders({order:'highest',playerCount:3,rows:[a.live,b.live,c.live]},[a,b,c])],[b.live]);
  assert.equal(comparableLiveLeaders({order:'lowest'},[a,{live:{points:6,entered:2}}]).size,0);
  assert.equal(comparableLiveLeaders({order:'highest'},[a,{}]).size,0);
  assert.equal(comparableLiveLeaders({order:'highest'},[a]).size,0);
+});
+
+test('Plausibilitätsprüfung für drei echte Würfel, 300 pro Wurf und exakte Satzsummen',()=>{
+ const model=require('../js/features/portal/brezel-score-model');
+ const {checkedGroups,comparableSetRecords,comparableLiveLeaders}=require('../js/features/theater/brezel-house');
+ for(const n of [0,1,76,301,900,-6])assert.equal(model.validThrow(n),false);
+ for(const n of [6,7,64,100+2+2,300])assert.equal(model.validThrow(n),true);
+ assert.equal(model.validTotal(900,3),true);
+ assert.equal(model.validTotal(901,3),false);
+ assert.equal(model.validTotal(76,1),false);
+ assert.equal(model.validTotal(11,2),false);
+ assert.equal(model.validTotal(12,2),true);
+ const raw={name:'Alte Spielgruppe',ranking:[{name:'Ada',pretzels:2}],bestRounds:[{order:'highest',points:400,names:['Ada']}]};
+ assert.equal(checkedGroups([raw])[0].invalidGroup,true);
+ assert.equal(raw.ranking[0].pretzels,2,'stored legacy score is untouched');
+ assert.deepEqual(checkedGroups([raw])[0].ranking,[]);
+ const a={live:{name:'A',points:6,entered:1}},b={live:{name:'B',points:7,entered:1}};
+ assert.equal(comparableLiveLeaders({order:'lowest',playerCount:3,rows:[a.live,b.live]},[a,b]).size,0);
+ assert.equal(comparableLiveLeaders({order:'lowest',playerCount:2,rows:[a.live,b.live]},[a,b]).size,1);
+ const records=comparableSetRecords([{group:'Tisch 1',bestSet:{points:12,holders:[{name:'A',rounds:1}]}},{group:'Tisch 2',bestSet:{points:18,holders:[{name:'B',rounds:3}]}}],'lowest');
+ assert.deepEqual(records.map(r=>[r.rounds,r.points]),[[1,12],[3,18]]);
+});
+test('Version 3: fairer Tiefsatz, ungültige Altdaten quarantänisiert, valide Einzelrekorde erhalten',()=>{
+ const group={id,name:'Spielgruppe A'},day=berlinDay(),history=[];
+ const make=(order,players)=>({finished:true,rounds:2,order,players});
+ recordResult(history,make('lowest',[{name:'Ada',scores:[6,0],missed:[1]},{name:'Ben',scores:[6,6]}]),null,id,day);
+ recordResult(history,make('highest',[{name:'Ada',scores:[400,6]},{name:'Ben',scores:[300,300]}]),null,id,day);
+ const summary=houseSummary(history,group,day,{setCount:2,setsRemaining:0},undefined,undefined,undefined,true);
+ assert.equal(history[1].players[0].scores[0],400);
+ assert.equal(summary.invalidSets,1);assert.equal(summary.rulesVersion,3);
+ assert.deepEqual(summary.ranking,[{name:'Ben',pretzels:1,place:1}]);
+ assert.equal(summary.highestRound.points,6);
+ assert.deepEqual(summary.milestones[0].setRecords,[{rounds:2,points:12,holders:[{name:'Ben',rounds:2}]}]);
+ assert.equal(validate(summary).invalidSets,1);
+ assert.throws(()=>validate({...summary,highestRound:{points:301,names:['Ben']}}),{status:400});
+ assert.throws(()=>validate({...summary,bestRounds:[{order:'highest',points:76,names:['Ben']}]}),{status:400});
+ const live={...summary,progress:{setCount:2,setsRemaining:1},liveSet:{setIndex:2,rounds:2,order:'highest',playerCount:3,invalidThrows:0,rows:[{name:'Ben',points:600,entered:2}]}};
+ assert.equal(validate(live).liveSet.playerCount,3);
+ assert.throws(()=>validate({...live,liveSet:{...live.liveSet,rows:[{name:'Ben',points:601,entered:2}]}}),{status:400});
+});
+test('Turnier: zwei beste Tische, Stechen am Cutoff und exakt vergleichbarer Mannschaftsdurchschnitt',()=>{
+ const {finalists,finalResult,restoreFinal}=require('../js/features/theater/brezel-house');
+ const ranked=[{entry:{name:'Tisch 1'},total:7},{entry:{name:'Tisch 2'},total:5},{entry:{name:'Tisch 3'},total:5},{entry:{name:'Tisch 4'},total:4}];
+ assert.equal(finalists(ranked).tie,true);
+ assert.deepEqual(finalists(ranked).eligible.map(x=>x.entry.name),['Tisch 1','Tisch 2','Tisch 3']);
+ assert.deepEqual(finalists(ranked).locked.map(x=>x.entry.name),['Tisch 1']);
+ assert.equal(finalists(ranked.slice(0,2)).tie,false);
+ const t=(name,points)=>({name,players:points.map((points,i)=>({name:'Test '+i,points}))});
+ const match={rounds:1,order:'highest',teams:[t('A',[300]),t('B',[260,260,260])],finished:true};
+ assert.equal(finalResult(match).winner,0,'more players does not yield an advantage');
+ assert.equal(finalResult({...match,order:'lowest'}).winner,1);
+ assert.equal(finalResult({...match,teams:[t('A',[64]),t('B',[64,64,64])]}).tie,true);
+ assert.equal(restoreFinal({...match,teams:[t('A',[301]),t('B',[64])]}),null);
+ assert.equal(finalResult({...match,teams:[t('A',[null]),t('B',[64])]}).complete,false);
+});
+test('Worker Version 3: Regeln werden im tatsächlichen Worker angewendet und zurückgemeldet',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const group={id,name:'Spielgruppe A'},day=berlinDay(),history=[];
+ recordResult(history,{finished:true,rounds:2,order:'highest',players:[{name:'Ada',scores:[300,300]}]},null,id,day);
+ const summary=houseSummary(history,group,day,{setCount:1,setsRemaining:0},undefined,undefined,undefined,true);
+ const sent=await f.call('brezel/publish',{summary});
+ assert.equal(sent.status,200);assert.equal(sent.value.rulesVersion,3);
+ const list=await f.call('brezel/list',{},null,true);
+ assert.equal(list.status,200);assert.equal(list.value.groups[0].highestRound.points,300);
+ assert.equal(list.value.groups[0].milestones[0].setRecords[0].points,600);
+ assert.equal((await f.call('brezel/publish',{summary:{...summary,highestRound:{points:301,names:['Ada']}}})).status,400);
 });
