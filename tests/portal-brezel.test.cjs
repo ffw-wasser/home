@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,diceAfterKey,diceTotal,diceComplete,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
+const {newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,diceAfterKey,diceTotal,diceComplete,possibleSums,validManualText,possibleManualPrefix,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet}=require('../js/features/portal/portal-brezel.js');
 const players=[{name:'Anna',scores:[20,3]},{name:'Ben',scores:[0,12]},{name:'Clara',scores:[15,-3]}];
 const make=(opts={})=>restoreGame(JSON.stringify({rounds:2,players,started:true,finished:true,...opts}));
 test('Neue Partien starten mit zehn Sätzen und zehn Runden; laufende Partien bleiben unverändert',()=>{
@@ -228,4 +228,26 @@ test('Unterbrochene Partie behält ihre Gruppe, Reihenfolge, Wertung und Entwurf
  assert.equal(restoredDice.game.players[0].scores[1],null);
  assert.equal(diceComplete(restoredDice.pendingScore.dice),false);
 
+});
+
+test('Nur tatsächlich mit drei Würfeln erreichbare Summen sind gültig; 76 bleibt ungültig',()=>{
+ const faces=[100,2,3,4,5,60],expected=new Set([0]);
+ for(const x of faces)for(const y of faces)for(const z of faces)expected.add(x+y+z);
+ assert.deepEqual([...possibleSums].sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));
+ for(let n=0;n<=300;n++)assert.equal(validManualText(String(n)),expected.has(n),'Wert '+n);
+ assert.equal(validManualText('76'),false);assert.equal(validManualText('1'),false);
+ assert.equal(possibleManualPrefix('1'),true);assert.equal(possibleManualPrefix('76'),false);
+ assert.equal(validManualText('0'),true);assert.equal(validManualText('300'),true);
+ // Old archived values are still readable, not silently deleted.
+ assert.equal(ranking(make({players:[{name:'Alt',scores:[76,3]}]}))[0].sum,79);
+});
+
+test('Explizit nicht gespielte Sätze vergeben auch bei Höchstwertung keine Brezeln',()=>{
+ const game=make({players:[{name:'Ada',scores:[0,0],missed:[0,1]}]});
+ assert.deepEqual(ranking(game),[]);
+ const history=[],group={id:'12345678-9999-4555-8999-123456789012',name:'Tisch 1'},day='2026-12-31';
+ recordResult(history,game,null,group.id,day);
+ const summary=houseSummary(history,group,day,{setCount:1,setsRemaining:0});
+ assert.deepEqual(summary.ranking,[]);assert.equal(summary.noEligiblePlayers,true);assert.equal(summary.highestRound,undefined);
+ assert.equal(restoreHistory(history)[0].players[0].scores.length,2);
 });

@@ -1474,12 +1474,22 @@ body > #deckel-main:has(> #portal-page-more-brezel:not([hidden])) { padding-bott
 #more-brezel .brezel-keypad { margin-top: .55rem; }
 #brezel-keypad-hint { margin: 0 0 .3rem; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .15rem .4rem; }
 #brezel-dice-progress { grid-column: 1 / -1; color: var(--text-muted, #6b635b); font-size: .86rem; }
+#brezel-keypad-player.brezel-invalid-sum { color: #a4262c; font-weight: 750; }
 #brezel-entry-mode { min-height: 36px; margin: 0; padding: .2rem .4rem; font-size: min(.8rem, 14px); }
 #brezel-keypad-player { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #more-brezel.is-playing #brezel-keypad { min-width: 0; margin: .35rem 0 0; padding-block-start: .35rem; border-block-start: 1px solid #d5c8ac; }
 #more-brezel .brezel-dice-keys { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; }
 #more-brezel .brezel-dice-keys button { min-height: 54px; width: 100%; padding: 2px 0; margin: 0; display: grid; place-content: center; font-size: min(1.3rem,26px); line-height: 1; }
 #more-brezel .brezel-dice-keys small { font-size: min(.72rem,12px); line-height: 1.1; }
+#more-brezel .brezel-dice-keys [data-brezel-dice="0"] { background: #f0eee7; border: 1px solid #d5c8ac; }
+@media (orientation: portrait), (max-width: 639px) {
+  #more-brezel .brezel-dice-keys { grid-template-columns: repeat(3,minmax(0,1fr)) minmax(42px,.55fr); gap: 5px; }
+  #more-brezel .brezel-dice-keys button { min-height: 66px; font-size: min(1.7rem,32px); }
+  #more-brezel .brezel-dice-keys small { font-size: min(.82rem,14px); }
+  #more-brezel .brezel-dice-keys [data-brezel-dice="0"] { grid-column: 4; grid-row: 1 / 3; align-self: stretch; font-size: min(1.3rem,24px); }
+  #more-brezel.is-playing #brezel-entry:has(.brezel-dice-keys:not([hidden])) .brezel-plan-scroll { max-height: clamp(112px,calc(41dvh - 88px),384px); }
+}
+
 #more-brezel :is(.brezel-dice-keys,.brezel-digits)[hidden] { display: none; }
 #more-brezel .brezel-digits {
   display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px;

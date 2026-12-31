@@ -1,5 +1,22 @@
 (function(g){
  'use strict';
+ // A name is only an identity within its transferred group: never merge names across tables.
+ function individualBrezelRanking(groups){
+  const ranked=groups.flatMap(group=>(group.ranking??[]).filter(row=>Number.isSafeInteger(row.pretzels)&&row.pretzels>0).map(row=>({name:row.name,group:group.name,groupId:group.id,pretzels:row.pretzels})))
+   .sort((a,b)=>b.pretzels-a.pretzels||a.name.localeCompare(b.name,'de')||a.group.localeCompare(b.group,'de',{numeric:true})||String(a.groupId).localeCompare(String(b.groupId)));
+  let place=0;
+  return ranked.map((row,i)=>{if(!i||row.pretzels!==ranked[i-1].pretzels)place=i+1;return {...row,place};});
+ }
+ // Only flag a provisional leading value if every displayed player has a comparable number of confirmed throws.
+ function comparableLiveLeaders(current,rows){
+  if(!current||rows.length<2||rows.some(row=>!row.live))return new Set();
+  const count=rows[0].live.entered;
+  if(!Number.isSafeInteger(count)||count<1||rows.some(row=>row.live.entered!==count))return new Set();
+  const best=(current.order==='lowest'?Math.min:Math.max)(...rows.map(row=>row.live.points));
+  return new Set(rows.filter(row=>row.live.points===best).map(row=>row.live));
+ }
+ if(typeof module!=='undefined'&&module.exports)module.exports={individualBrezelRanking,comparableLiveLeaders};
+ if(!g.document)return;
  const $=id=>document.getElementById(id);
  function node(tag,text,cls){
   const n=document.createElement(tag);
@@ -139,7 +156,7 @@
   if(!celebration.hidden||!queue.length||root.hidden||document.hidden||!g.eventDeviceReady()||viewDay!==day())return;
   const event=queue.shift();
   if(Date.now()>event.until){showCelebration();return;}
-  cheerName.textContent=event.name;cheerPoints.textContent=event.points+' Punkte!';sparks.replaceChildren();
+  celebration.dataset.points=String(event.points);cheerName.textContent=event.name;cheerPoints.textContent=event.points+' Punkte!';sparks.replaceChildren();
   for(let i=0;i<36;i++){
    const spark=node('i'),burst=Math.floor(i/12),ray=i%12;
    spark.dataset.burst=String(burst);
@@ -147,6 +164,16 @@
    spark.style.setProperty('--radius','min('+((ray%3+4)*3)+'vmin,'+(95+(ray%3)*37)+'px)');
    spark.style.setProperty('--offset',Math.round(salvos[burst].at*1000)+'ms');
    sparks.append(spark);
+  }
+  // Confetti drifts across the full projection without flashing or blocking the board.
+  for(let i=0;i<32;i++){
+   const confetti=node('span',undefined,'brezel-party-confetti');
+   confetti.style.setProperty('--x',((i*37+9)%100)+'%');
+   confetti.style.setProperty('--drift',(((i*19)%37)-18)+'vw');
+   confetti.style.setProperty('--delay',((i%8)*.16)+'s');
+   confetti.style.setProperty('--spin',((i%2?-1:1)*(360+(i%5)*90))+'deg');
+   confetti.style.setProperty('--fall',(2.4+(i%4)*.26)+'s');
+   sparks.append(confetti);
   }
   celebration.hidden=false;
   playSound();
@@ -234,7 +261,7 @@
   for(const item of entry.ranking){
    const row=body.insertRow(),place=node('td');
    place.append(node('span',String(item.place),'brezel-house-place'));
-   if(item.place===1)row.className='brezel-house-winner';
+   if(item.place===1&&item.pretzels>0)row.className='brezel-house-winner';
    const name=node('th',item.name);name.scope='row';
    row.append(place,name,node('td',String(item.pretzels),'brezel-house-score'));
   }
@@ -306,8 +333,32 @@
   }
   return card;
  }
- function renderLeaders(values,ranked){
+ function winnerTree(players,expanded){
+  const card=summarySection('Gewinnbaum','Meiste gewonnene Brezeln · alle Tische');
+  card.classList.add('brezel-winner-tree-card');
+  if(!players.length){card.append(node('p','Noch keine Brezel gewonnen.','brezel-house-caption'));return card;}
+  const ranks=new Map();
+  for(const player of players){if(!ranks.has(player.place))ranks.set(player.place,[]);ranks.get(player.place).push(player);}
+  const levels=[...ranks];
+  function tree(entries){
+   const list=node('ol',undefined,'brezel-winner-tree');
+   for(const [place,names] of entries){
+    const row=node('li',undefined,'brezel-winner-level'),header=node('div',undefined,'brezel-winner-level-head');
+    if(place===1)row.classList.add('brezel-winner-first');
+    header.append(node('strong',place+'. Platz'),node('strong',names[0].pretzels+' 🥨'));
+    const people=node('ul',undefined,'brezel-winner-people');
+    names.forEach(player=>{const line=node('li');line.append(node('strong',player.name),node('small',player.group));people.append(line);});
+    row.append(header,people);list.append(row);
+   }
+   return list;
+  }
+  card.append(tree(levels.slice(0,3)));
+  if(levels.length>3){const more=node('details');more.dataset.winnerTree='true';more.open=expanded;more.append(node('summary','Weitere Plätze'),tree(levels.slice(3)));card.append(more);}
+  return card;
+ }
+ function renderLeaders(values,ranked,players){
   const expanded=new Set([...leaders.querySelectorAll('details[open][data-hit-order]')].map(entry=>entry.dataset.hitOrder));
+  const winnerExpanded=!!leaders.querySelector('details[open][data-winner-tree]');
   leaders.replaceChildren();dayBoards.hidden=!values.length;
   if(!values.length)return;
   const groupsCard=summarySection('Gruppenvergleich','Gewonnene Brezeln je Gruppe');
@@ -338,7 +389,7 @@
    individual.append(holders);
   }else individual.append(node('p','Noch kein Höchstwert übertragen.'));
   if(values.some(group=>group.ranking.length&&!group.highestRound))individual.append(node('p','Für einen vollständigen Vergleich ältere Ergebnisse erneut übertragen.','brezel-house-caption'));
-  leaders.append(groupsCard,individual);
+  leaders.append(winnerTree(players,winnerExpanded),groupsCard,individual);
   for(const order of ['highest','lowest']){const card=milestoneCard(values,order,expanded.has(order));if(card)leaders.append(card);}
  }
  // The fixed projection shares the same authorized snapshot and rankings as the detail view.
@@ -349,19 +400,28 @@
   return {card,head};
  }
  function projectorNote(parent,text,cls='brezel-projector-note'){parent.append(node('p',text,cls));}
- function projectorGroup(entry,rankedTotal,leading){
+ function projectorGroup(entry,ranking,leading){
   const {card,head}=projectorTile(entry.name,'brezel-house-card');
   card.dataset.tone=groupTone(entry);
   const title=head.firstElementChild;
   title.title=entry.name;
   if(entry.name.length>36)title.className='brezel-projector-long';
   const progress=entry.progress,current=entry.liveSet;
-  const stage=progress?.cancelled?'Vorzeitig beendet':progress?.setsRemaining===0?'Partie beendet':Number.isInteger(progress?.setsRemaining)?(current?'Satz '+current.setIndex+'/'+progress.setCount+' · ':'')+'Noch '+progress.setsRemaining+(progress.setsRemaining===1?' Satz':' Sätze'):'';
-  const subtitle=[leading?'🏆 Spitzenreiter':'',stage,current?(current.order==='lowest'?'Tief':'Hoch'):''].filter(Boolean).join(' · ');
-  projectorNote(head,[rankedTotal+' 🥨',subtitle].filter(Boolean).join(' · '));
+  const stage=progress?.cancelled?'Vorzeitig beendet':progress?.setsRemaining===0?'Partie beendet':current?'Satz '+current.setIndex+'/'+progress.setCount+' · '+(current.order==='lowest'?'Tief':'Hoch')+' · '+progress.setsRemaining+' offen':Number.isInteger(progress?.setsRemaining)?'Nächster Satz · Noch '+progress.setsRemaining:'';
+  card.dataset.stage=progress?.cancelled?'paused':progress?.setsRemaining===0?'finished':current?'live':'waiting';
+  const meta=node('div',undefined,'brezel-projector-group-meta');
+  const tally=node('strong',ranking.total+' 🥨'+(ranking.total>0?' · Tischrang '+ranking.place:''),'brezel-projector-group-tally');
+  if(leading)tally.classList.add('brezel-projector-group-lead');
+  meta.append(tally);
+  if(stage){
+   const state=node('span',stage,'brezel-projector-group-state');
+   state.title=current?stage+' · Noch '+progress.setsRemaining+' Sätze inklusive laufendem Satz':stage;
+   meta.append(state);
+  }
+  head.append(meta);
   const table=node('table',undefined,'brezel-projector-table');
   table.setAttribute('aria-label','Spielstand '+entry.name);
-  const labels=['Rang / Name','🥨',...(current?['Live']:[])];
+  const labels=['Rang / Name','🥨',...(current?[current.order==='lowest'?'Live tief':'Live hoch']:[])];
   const header=table.createTHead().insertRow();
   for(const label of labels){const cell=node('th',label);cell.scope='col';if(label==='🥨')cell.setAttribute('aria-label','Brezeln');header.append(cell);}
   const rows=entry.ranking.map(x=>({...x})),liveRows=current?.rows??[];
@@ -371,13 +431,22 @@
   for(const row of liveRows){const name=key(row);if(!byName.has(name))byName.set(name,[]);byName.get(name).push(row);}
   for(const row of rows)row.live=byName.get(key(row))?.shift();
   for(const players of byName.values())for(const row of players)rows.push({name:row.name,live:row});
+  const liveLeaders=comparableLiveLeaders(current,rows);
   const list=table.createTBody(),limit=8;
   for(const player of rows.slice(0,limit)){
    const row=list.insertRow(),name=node('th',(player.place?player.place+'. ':'')+player.name);
    name.title=player.name;name.scope='row';
    if(player.place===1&&player.pretzels>0)row.className='brezel-projector-winner';
-   row.append(name,node('td',player.pretzels===undefined?'–':String(player.pretzels)));
-   if(current)row.append(node('td',player.live?de.format(player.live.points):'–'));
+   row.append(name,node('td',String(player.pretzels??0)));
+   if(current){
+    const live=node('td',undefined,'brezel-projector-live-cell');
+    if(player.live){
+     live.append(node('strong',de.format(player.live.points)),node('small',player.live.entered+'/'+current.rounds));
+     live.title=player.live.points+' Punkte · '+player.live.entered+' von '+current.rounds+' Einträgen';
+     if(liveLeaders.has(player.live)){live.classList.add('brezel-projector-live-best');live.title+=' · Live-Bestwert bei gleicher Anzahl Einträge';}
+    }else live.textContent='–';
+    row.append(live);
+   }
   }
   if(rows.length)card.append(table);
   else projectorNote(card,entry.noEligiblePlayers?'Keine gewerteten Spieler':'Noch keine Ergebnisse');
@@ -390,24 +459,36 @@
   }
   return card;
  }
- function renderProjector(values,ranked,inLead){
-  const score=new Map(ranked.map(x=>[x.entry,x.total]));
+ function renderProjector(values,ranked,inLead,players){
+  let groupPlace=0;
+  const score=new Map(ranked.map((x,i)=>{if(!i||x.total!==ranked[i-1].total)groupPlace=i+1;return [x.entry,{total:x.total,place:groupPlace}];}));
   const {card,head}=projectorTile('Gesamtauswertung','brezel-projector-summary');
   projectorNote(head,'Alle Spielgruppen · Heute');
-  const placements=node('ol',undefined,'brezel-projector-places');
-  placements.setAttribute('aria-label','Gruppenrangliste');
-  let rank=0;
-  ranked.slice(0,7).forEach(({entry,total},i)=>{
-   if(!i||total!==ranked[i-1].total)rank=i+1;
-   const line=node('li'),name=node('span',entry.name,'brezel-projector-rank-name');
-   if(rank===1&&total>0)line.className='brezel-projector-first';
-   name.title=entry.name;
-   line.append(node('span',rank+'.','brezel-projector-rank-place'),name,node('strong',total+' 🥨','brezel-projector-rank-total'));
+  const awarded=ranked.reduce((sum,row)=>sum+row.total,0);
+  const treeHeading=node('h4','Gewinnbaum · '+de.format(awarded)+' 🥨 gesamt','brezel-projector-tree-heading');
+  treeHeading.title=awarded+' gewonnene Brezeln heute';
+  card.append(treeHeading);
+  const placements=node('ol',undefined,'brezel-projector-places brezel-projector-winner-tree');
+  placements.setAttribute('aria-label','Gewinnbaum: meiste gewonnene Brezeln');
+  const levels=new Map();
+  for(const player of players){if(!levels.has(player.place))levels.set(player.place,[]);levels.get(player.place).push(player);}
+  for(const [place,names] of [...levels].slice(0,3)){
+   const first=names[0],line=node('li'),player=node('span',undefined,'brezel-projector-rank-person'),name=node('strong',first.name+(names.length>1?' +'+(names.length-1):''),'brezel-projector-rank-name');
+   if(place===1)line.className='brezel-projector-first';
+   name.title=names.map(x=>x.name+' · '+x.group).join(', ');
+   player.append(name,node('small',first.group));
+   line.append(node('span',place+'.','brezel-projector-rank-place'),player,node('strong',first.pretzels+' 🥨','brezel-projector-rank-total'));
    placements.append(line);
-  });
-  card.append(placements);
-  const high=values.flatMap(group=>{const x=group.highestRound??group.bestRounds.find(x=>x.order==='highest');return x?[x]:[];}).sort((a,b)=>b.points-a.points)[0];
-  const low=values.flatMap(group=>group.bestRounds.filter(x=>x.order==='lowest')).sort((a,b)=>a.points-b.points)[0];
+  }
+  if(placements.childElementCount)card.append(placements);
+  else projectorNote(card,'Noch keine Brezel gewonnen.');
+  function crossRecord(order){
+   const records=values.flatMap(group=>{const r=order==='highest'?(group.highestRound??group.bestRounds.find(x=>x.order==='highest')):group.bestRounds.find(x=>x.order==='lowest');return r?[{...r,group:group.name}]:[];});
+   if(!records.length)return null;
+   const points=(order==='highest'?Math.max:Math.min)(...records.map(r=>r.points));
+   return {points,names:records.filter(r=>r.points===points).flatMap(r=>r.names.map(name=>name+' · '+r.group))};
+  }
+  const high=crossRecord('highest'),low=crossRecord('lowest');
   const facts=node('dl',undefined,'brezel-projector-facts');
   facts.setAttribute('aria-label','Tagesbestwerte');
   const fact=(label,score,names,tone)=>{
@@ -420,22 +501,27 @@
   if(high)fact('Einzel hoch',de.format(high.points)+' P.',high.names,'round');
   if(low)fact('Einzel tief',de.format(low.points)+' P.',low.names,'round');
   for(const [order,label] of [['highest','300er'],['lowest','6er']]){
-   const modes=values.flatMap(x=>x.milestones??[]).filter(x=>x.order===order);
+   const modes=values.flatMap(group=>(group.milestones??[]).filter(x=>x.order===order).map(x=>({...x,group:group.name})));
    const max=Math.max(0,...modes.flatMap(x=>x.hits.map(y=>y.count)));
-   const hitNames=modes.flatMap(x=>x.hits.filter(y=>y.count===max).map(y=>y.name));
+   const hitNames=modes.flatMap(x=>x.hits.filter(y=>y.count===max).map(y=>y.name+' · '+x.group));
    if(max)fact(label,de.format(max)+'×',hitNames,'hits');
-   const sets=modes.map(x=>x.bestSet).filter(Boolean);
+   const sets=modes.filter(x=>x.bestSet).map(x=>({...x.bestSet,group:x.group}));
    if(sets.length){
-    const points=(order==='lowest'?Math.min:Math.max)(...sets.map(x=>x.points)),holders=sets.filter(x=>x.points===points).flatMap(x=>x.holders);
+    const points=(order==='lowest'?Math.min:Math.max)(...sets.map(x=>x.points)),holders=sets.filter(x=>x.points===points).flatMap(x=>x.holders.map(holder=>({...holder,name:holder.name+' · '+x.group})));
     if(holders.length)fact(order==='lowest'?'Satz tief':'Satz hoch',de.format(points)+' P.',holders.map(x=>x.name),'sets');
    }
   }
   if(facts.childElementCount)card.append(facts);
   else projectorNote(card,'Noch keine Tagesbestwerte.');
   projector.dataset.count=String(Math.min(values.length,7));
-  const tiles=values.slice(0,7).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true})).map(entry=>projectorGroup(entry,score.get(entry),inLead.has(entry)));
+  const visible=values.slice(0,7).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
+  // Scale by the busiest visible table, not by each changing rank, for a calm consistent grid.
+  const largest=Math.max(0,...visible.map(entry=>new Set([...entry.ranking.map(x=>x.name),...(entry.liveSet?.rows??[]).map(x=>x.name)]).size));
+  projector.dataset.density=largest<=4?'relaxed':largest<=6?'normal':'dense';
+  const tiles=visible.map(entry=>projectorGroup(entry,score.get(entry),inLead.has(entry)));
   if(values.length>7)projectorNote(card,'+'+(values.length-7)+' weitere Gruppen unter „Details“');
-  if(tiles.length)tiles.splice(3,0,card);
+  // Day winner tree is the permanent top-left overview; tables retain natural order.
+  if(tiles.length)tiles.unshift(card);
   projector.replaceChildren(...tiles);
  }
  function reloadDay(){
@@ -454,13 +540,16 @@
   const inLead=new Set(leadingGroups);
   leaderBanner.hidden=!inLead.size;
   if(inLead.size){
-   const label=inLead.size===1?'Spitzenreiter: ':'Gleichauf an der Spitze: ';
+   const label=inLead.size===1?'Tisch-Spitzenreiter: ':'Tische gleichauf an der Spitze: ';
    leaderText.replaceChildren(node('strong',label),document.createTextNode(leadingGroups.map(entry=>entry.name).join(', ')+' · '+leadingScore+(leadingScore===1?' Brezel':' Brezeln')));
   }else leaderText.textContent='';
-  projectorLead.hidden=!inLead.size;
-  projectorLead.textContent=inLead.size?'🏆 '+leaderText.textContent:'';
-  renderProjector(values,ranked,inLead);
-  renderLeaders(values,ranked);
+  const players=individualBrezelRanking(values),playerLeaders=players.filter(x=>x.place===1);
+  projectorLead.hidden=!playerLeaders.length;
+  const champion=playerLeaders[0];
+  projectorLead.textContent=champion?'🏆 Brezelspitze: '+champion.name+' · '+champion.group+(playerLeaders.length>1?' +'+(playerLeaders.length-1):'')+' · '+champion.pretzels+(champion.pretzels===1?' Brezel':' Brezeln'):'';
+  projectorLead.title=playerLeaders.map(x=>x.name+' · '+x.group).join(', ');
+  renderProjector(values,ranked,inLead,players);
+  renderLeaders(values,ranked,players);
   boards.hidden=!values.length;
   groups.replaceChildren(...values.map((entry,index)=>groupCard(entry,index,inLead.has(entry))));
   reset.disabled=resetting||!values.length;
