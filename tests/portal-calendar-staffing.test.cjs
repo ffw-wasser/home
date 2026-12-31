@@ -1,14 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {fixture,calendar,event}=require('./helpers/portal-fixture.cjs');
+const {fixture,calendar,event,berlinYear}=require('./helpers/portal-fixture.cjs');
 
-async function setup(type,memberCount=5){
- const f=await fixture({memberCount});
+async function setup(type,memberCount=5,options={}){
+ const f=await fixture({...options,memberCount});
  const members=f.people.map((person,i)=>({
   id:person.memberId,name:'Testperson '+(i+1),leader:i===0||i===2,
   fitnessTrainer:i===memberCount-1,replyRoles:i===0||i===3?['Maschinist']:[],
   staffingProfile:{
    roles:i===1?['ATF']:i===4?['STF']:i===5?['STM']:i===6?['Melder']:[],
-   vehicles:i===0||i===3?['LF']:[],year:new Date(f.start).getFullYear(),actuals:{},targets:{}
+   vehicles:i===0||i===3?['LF']:[],year:berlinYear(f.start),actuals:{},targets:{}
   },agt:i===1
  }));
  assert.equal((await f.call('roster',{members,replyFunctionsVersion:1},null,true)).status,200);
@@ -110,8 +110,8 @@ test('Allgemeine Probe prüft Staffel und Gruppe, Organisator bleibt bei der Bes
 });
 
 test('Mehrfachqualifikation und Jahresziel folgen der Auswahl aus der Probe-Erfassung',async()=>{
- const f=await setup('Veranstaltung'),[leader,agt,otherLeader,machinist]=f.people;
- const currentYear=new Date(f.start).getFullYear();
+ const f=await setup('Veranstaltung',5,{now:Date.parse('2026-12-30T23:40:00Z')}),[leader,agt,otherLeader,machinist]=f.people;
+ const currentYear=berlinYear(f.start);assert.equal(currentYear,2027);
  f.members[0].staffingProfile={roles:['GF'],vehicles:['LF'],year:currentYear,actuals:{GF:4},targets:{GF:6}};
  f.members[2].staffingProfile={roles:['GF'],vehicles:[],year:currentYear,actuals:{GF:1},targets:{GF:6}};
  assert.equal((await f.call('roster',{members:f.members,replyFunctionsVersion:1},null,true)).status,200);

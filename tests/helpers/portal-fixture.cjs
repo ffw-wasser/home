@@ -16,4 +16,6 @@ async function fixture({now=Date.now(),authenticated=true,fetchPdf=null,memberCo
 
  return {c,env,DB,sql,L,people,start,sends,clock,call,raw:v=>raw=v,offline:v=>offline=v,failBatch:()=>batchFailure=true,calendarFetches:()=>calendarFetches};
 }
-module.exports={fixture,calendar,event};
+// Test year follows the app's local calendar, even before midnight UTC.
+const berlinYear=stamp=>Number(new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',year:'numeric'}).format(new Date(stamp)));
+module.exports={fixture,calendar,event,berlinYear};

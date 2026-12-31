@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {fixture}=require('./helpers/portal-fixture.cjs');
+const {fixture,berlinYear}=require('./helpers/portal-fixture.cjs');
 const ics=items=>'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'+items.join('\r\n')+'\r\nEND:VCALENDAR\r\n';
 const event=(id,date,title,extra='')=>`BEGIN:VEVENT\r\nUID:${id}\r\nDTSTART;VALUE=DATE:${date}\r\nDTEND;VALUE=DATE:${date.slice(0,6)+String(Number(date.slice(6))+1).padStart(2,'0')}\r\nSUMMARY:${title}\r\n${extra}\r\nEND:VEVENT`;
 test('Jahresabruf enthält vergangene Monate und Serien, verändert weder Arbeitskalender noch Geburtstagsmarker',async()=>{
@@ -11,9 +11,9 @@ test('Jahresabruf enthält vergangene Monate und Serien, verändert weder Arbeit
  assert.equal((await f.call('year',{year:1999},null,true)).status,400);assert.equal((await f.call('year',{year:2026.5},null,true)).status,400);
 });
 test('Öffentliche Jahresansicht veröffentlicht keine Geburtstage, Namen, Orte, Zuordnungen oder private URLs',async()=>{
- const f=await fixture();const normal=(await f.call('list',{},null,true)).value.events[0];
+ const f=await fixture({now:Date.parse('2026-12-30T23:40:00Z')});assert.equal(berlinYear(f.start),2027);const normal=(await f.call('list',{},null,true)).value.events[0];
  const before=f.sql.prepare('SELECT * FROM portal_calendar').get();
- const response=await f.c.worker.fetch(new Request('https://test.example/calendar/public?year='+new Date(f.start).getUTCFullYear()),f.env);
+ const response=await f.c.worker.fetch(new Request('https://test.example/calendar/public?year='+berlinYear(f.start)),f.env);
  assert.equal(response.status,200);const data=await response.json();assert(data.events.length>0);assert(data.events.every(e=>e.kind==='probe'&&['Probe','Sonderprobe'].includes(e.title)));assert.equal(JSON.stringify(data).includes(normal.title),false);
  for(const e of data.events)for(const key of ['memberId','seriesId','location','clothing','recipientIds','calendarUrl','automaticRecipientIds'])assert.equal(e[key],undefined);
  assert.match(response.headers.get('Cache-Control'),/no-store/);assert.deepEqual(f.sql.prepare('SELECT * FROM portal_calendar').get(),before);
