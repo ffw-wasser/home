@@ -214,3 +214,14 @@ test('Treffer und Satzrekord werden validiert und ohne Spielzettel gespeichert',
   assert.equal((await f.call('brezel/publish',{summary:{...summary,milestones:[milestone]}})).status,400);
  }
 });
+
+test('Abgeschlossener Niedrig-Satz ohne gewertete Spieler bleibt ohne Sieger im Gerätehaus',async()=>{
+ const {fixture:portal}=require('./helpers/portal-fixture.cjs');
+ const f=await portal();
+ const summary={id,name:'Spielgruppe',day:berlinDay(),ranking:[],bestRounds:[],progress:{setCount:1,setsRemaining:0},noEligiblePlayers:true,milestones:[{order:'lowest',hits:[]}]};
+ assert.equal((await f.call('brezel/publish',{summary})).status,200);
+ assert.equal((await f.call('brezel/list',{},null,true)).value.groups[0].noEligiblePlayers,true);
+ const {noEligiblePlayers,...unmarked}=summary;
+ assert.equal((await f.call('brezel/publish',{summary:unmarked})).status,400);
+ assert.equal((await f.call('brezel/publish',{summary:{...summary,ranking:[{name:'Test',pretzels:1}]}})).status,400);
+});
