@@ -127,7 +127,7 @@ const root=path.resolve(__dirname,'..');
   f.sql.prepare('UPDATE portal_replies SET updated_at=? WHERE event=? AND member=?').run(Date.parse(iso),job.event,f.people[index].memberId);
  }
  await page.clock.setFixedTime(new Date('2026-03-29T22:15:00Z')); // Monday 00:15 in Berlin
- await entry.getByRole('button',{name:/Rückmeldungen ansehen/}).click();const overview=page.locator('.portal-overview-dialog');await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();const groups=overview.locator('.portal-reply-functions');await groups.waitFor();assert.equal(await groups.getByRole('heading',{name:'Gruppenführer (1)',exact:true}).count(),1);assert.equal(await groups.getByRole('heading',{name:'Atemschutz (1)',exact:true}).count(),1);for(const [role,name] of [['GF','Testperson 1'],['AGT','Testperson 3'],['Maschinist','Testperson 4'],['other','Testperson 5']]){assert.equal((await groups.locator('[data-reply-function="'+role+'"] .portal-overview-name').innerText()).trim(),name);}assert.equal(await groups.getByText('Testperson 1',{exact:true}).count(),1);assert.equal(await groups.getByText('Testperson 3',{exact:true}).count(),1);assert.equal(await groups.getByText('Testperson 2',{exact:true}).count(),0);
+ await entry.getByRole('button',{name:/Rückmeldungen ansehen/}).click();const overview=page.locator('.portal-overview-dialog');await overview.getByRole('button',{name:/Termin in WhatsApp teilen/}).waitFor();assert.equal(await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).count(),0);const groups=overview.locator('.portal-reply-functions');await groups.waitFor();assert.equal(await groups.getByRole('heading',{name:'Gruppenführer (1)',exact:true}).count(),1);assert.equal(await groups.getByRole('heading',{name:'Atemschutz (1)',exact:true}).count(),1);for(const [role,name] of [['GF','Testperson 1'],['AGT','Testperson 3'],['Maschinist','Testperson 4'],['other','Testperson 5']]){assert.equal((await groups.locator('[data-reply-function="'+role+'"] .portal-overview-name').innerText()).trim(),name);}assert.equal(await groups.getByText('Testperson 1',{exact:true}).count(),1);assert.equal(await groups.getByText('Testperson 3',{exact:true}).count(),1);assert.equal(await groups.getByText('Testperson 2',{exact:true}).count(),0);
  const replyTimeSelectors=['[data-reply-function=GF] time','[data-status=excused] time','[data-reply-function=AGT] time','[data-reply-function=Maschinist] time','[data-reply-function=other] time'];
  for(const [index,[iso,label]] of testReplyTimes.entries()){
   const time=overview.locator(replyTimeSelectors[index]);
@@ -138,7 +138,13 @@ const root=path.resolve(__dirname,'..');
  assert.equal(await overview.locator('[data-status=open] time').count(),0);
  assert.equal(await groups.locator('.portal-reply-breathing-check').innerText(),'Testperson 3');assert.equal(await groups.locator('.portal-reply-breathing-check').getAttribute('aria-label'),'Testperson 3 · Atemschutz-Nachweise prüfen');assert.equal(await groups.locator('.portal-reply-breathing-check').evaluate(n=>getComputedStyle(n).color),'rgb(185, 80, 0)');
  for(const width of [320,390,768])for(const scale of [100,200]){await page.setViewportSize({width,height:1000});await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await overview.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'grouped overview fits '+width+'/'+scale+' '+JSON.stringify(await overview.evaluate(n=>({client:n.clientWidth,scroll:n.scrollWidth,items:[...n.querySelectorAll('*')].filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>({tag:x.tagName,class:x.className,w:x.clientWidth,s:x.scrollWidth,text:x.textContent.slice(0,40)}))}))));}await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.style.fontSize='100%');
- page.once('dialog',d=>d.dismiss());await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).click();assert.equal(f.sends.length,0,'cancel sends nothing');page.once('dialog',d=>d.accept());await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).click();await overview.getByRole('button',{name:'Versand fortsetzen',exact:true}).waitFor();await overview.getByRole('button',{name:'Versand fortsetzen',exact:true}).click();await overview.getByRole('button',{name:'Erinnerung abgeschickt',exact:true}).waitFor();assert.equal(f.sends.length,3);assert.equal(f.sends.some(x=>x.url.endsWith('/member-2')),false);assert.equal(await overview.getByRole('button',{name:'Erinnerung abgeschickt',exact:true}).isDisabled(),true);
+ // The personal overview never opens a push campaign; the GF can still share.
+ assert.equal(f.sends.length,0);
+ await page.evaluate(()=>{window.__shareLinks=[];window.open=(...args)=>{window.__shareLinks.push(args);return null;};});
+ await overview.getByRole('button',{name:/Termin in WhatsApp teilen/}).click();
+ const shares=await page.evaluate(()=>window.__shareLinks);assert.equal(shares.length,1);const sharedText=new URL(shares[0][0]).searchParams.get('text');assert.match(sharedText,/Wer noch nicht abgestimmt hat/);assert.ok(sharedText.includes('termin.html?event='+job.event));assert.equal(f.sends.length,0,'sharing a link never sends a push or WhatsApp message in the test');
+ // Server-side manual reminders remain available to the administration/authorized endpoints.
+ const firstCampaign={eventId:job.event,requestId:crypto.randomUUID()};let sent=await f.call('remind',firstCampaign,person);assert.equal(sent.status,200);assert.ok(sent.value.remaining);sent=await f.call('remind',firstCampaign,person);assert.equal(sent.status,200);assert.equal(sent.value.remaining,0);assert.equal(f.sends.length,3);assert.equal(f.sends.some(x=>x.url.endsWith('/member-2')),false);
  if(process.env.CAPTURE_GF_REMINDER_HELP){await page.setViewportSize({width:390,height:1700});await overview.evaluate(n=>n.scrollTop=0);await overview.screenshot({path:path.join(root,'assets/help/guide/h2o-gf-erinnerung.jpg'),type:'jpeg',quality:80,animations:'disabled'});const box=await overview.boundingBox(),file=path.join(root,'assets/help/guide/screens.json'),sizes=JSON.parse(fs.readFileSync(file,'utf8'));sizes['h2o-gf-erinnerung']={width:Math.round(box.width),height:Math.round(box.height)};fs.writeFileSync(file,JSON.stringify(sizes,null,2)+'\n');}
  await overview.getByRole('button',{name:'Schließen',exact:true}).tap();
 
@@ -147,24 +153,21 @@ const root=path.resolve(__dirname,'..');
  const returnDay=page.locator('.portal-agenda-day-row[data-today=true]');
  await returnDay.focus();
  await replyOverviewTrigger.evaluate(button=>button.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1})));
- await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();
+ await overview.getByRole('button',{name:/Termin in WhatsApp teilen/}).waitFor();assert.equal(await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).count(),0);
  await overview.getByRole('button',{name:'Schließen',exact:true}).tap();
  assert.equal(await returnDay.evaluate(row=>row===document.activeElement),false,'touch must not restore focus to the full day row');
  assert.equal(await replyOverviewTrigger.evaluate(button=>button===document.activeElement&&getComputedStyle(button).outlineStyle==='none'),true,'touch restores focus to the count without drawing a ring');
  await replyOverviewTrigger.press('Enter');
- await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();
+ await overview.getByRole('button',{name:/Termin in WhatsApp teilen/}).waitFor();assert.equal(await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).count(),0);
  await page.keyboard.press('Escape');
  assert.equal(await replyOverviewTrigger.evaluate(button=>button===document.activeElement&&getComputedStyle(button).outlineStyle==='solid'),true,'keyboard returns to the count with visible focus');
 
- // Provider failures must remain visible after a later successful batch.
+ // Provider failures remain reported by the server, not by a removed phone action.
  f.clock.now+=61000;f.c.NativePush.ready=()=>true;f.c.NativePush.send=async()=>new Response(JSON.stringify({reason:'InvalidProviderToken'}),{status:403});
  assert.equal((await f.call('native-push',{action:'subscribe',deviceToken:'ab'.repeat(32)},f.people[2])).status,200);
- await entry.getByRole('button',{name:/Rückmeldungen ansehen/}).click();page.once('dialog',d=>d.accept());await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).click();
- await overview.getByRole('button',{name:'Versand fortsetzen',exact:true}).waitFor();await overview.getByRole('button',{name:'Versand fortsetzen',exact:true}).click();
- await overview.getByRole('button',{name:'Versand beendet · Fehler siehe unten',exact:true}).waitFor();
- const feedback=overview.locator('p[role=status]');assert.match(await feedback.innerText(),/3 Handy-Mitteilungen angenommen · 1 fehlgeschlagen/);assert.match(await feedback.innerText(),/iPhone-App: HTTP 403 · InvalidProviderToken/);
- for(const width of [320,390])for(const scale of [100,200]){await page.setViewportSize({width,height:1100});await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);assert.equal(await overview.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'failure details fit small screens and doubled text');}
- await page.setViewportSize({width:390,height:1700});await page.evaluate(()=>document.documentElement.style.fontSize='100%');const out=path.join(root,'qa/push-failure-feedback');fs.mkdirSync(out,{recursive:true});await overview.screenshot({path:path.join(out,'push-failure-feedback.png'),animations:'disabled'});
+ const secondCampaign={eventId:job.event,requestId:crypto.randomUUID()};const first=await f.call('remind',secondCampaign,person),second=await f.call('remind',secondCampaign,person);assert.equal(first.status,200);assert.equal(second.status,200);assert.equal(second.value.remaining,0);const result={accepted:first.value.accepted+second.value.accepted,failed:first.value.failed+second.value.failed,failures:[...(first.value.failures||[]),...(second.value.failures||[])],remaining:0};const feedback=await page.evaluate(value=>CalendarPresentation.reminderResult(value),result);assert.match(feedback,/3 Handy-Mitteilungen angenommen · 1 fehlgeschlagen/);assert.match(feedback,/iPhone-App: HTTP 403 · InvalidProviderToken/);
+ await entry.getByRole('button',{name:/Rückmeldungen ansehen/}).click();await overview.getByRole('button',{name:/Termin in WhatsApp teilen/}).waitFor();assert.equal(await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).count(),0);
+ await page.setViewportSize({width:390,height:1700});await page.evaluate(()=>document.documentElement.style.fontSize='100%');const out=path.join(root,'qa/whatsapp-overview');fs.mkdirSync(out,{recursive:true});await overview.screenshot({path:path.join(out,'whatsapp-overview.png'),animations:'disabled'});
  if(!process.env.CAPTURE_INVITATIONS_TERMS_HELP){
   await overview.getByRole('button',{name:'Schließen',exact:true}).click();
   const roster=groupedMembers.map(member=>({...member,replyRoles:member.replyRoles.filter(role=>role!=='Maschinist')}));
@@ -332,6 +335,6 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>{document.documentElement.style.fontSize='100%';document.activeElement?.blur();});
   await page.screenshot({path:path.join(root,'assets/help/guide/h2o-termine.jpg'),type:'jpeg',quality:80,animations:'disabled'});
  }
- assert.deepEqual(errors,[]);console.log('PASS preset Apple/Google subscription, copy/fallback/retry and invalid URL protection, subscription link, no extra consent/address, immediate authorized replies without release, corrections, GF reminders, no new calendar copies and responsive layout.');
+ assert.deepEqual(errors,[]);console.log('PASS preset Apple/Google subscription, copy/fallback/retry and invalid URL protection, subscription link, no extra consent/address, immediate authorized replies without release, corrections, WhatsApp-only GF overview, unchanged reminder endpoint, no new calendar copies and responsive layout.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

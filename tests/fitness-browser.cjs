@@ -102,7 +102,7 @@ const root=path.resolve(__dirname,'..');
   await fitnessCard.getByRole('button',{name:'Absage',exact:true}).click();
   await fitnessCard.locator('.portal-agenda-status[data-state=excused]').waitFor();
   await participation.locator('strong').filter({hasText:'Noch 6 Zusagen nötig'}).waitFor();
-  await fitnessCard.getByRole('button',{name:/Rückmeldungen ansehen/}).click();await page.getByRole('button',{name:'Erinnerung abschicken',exact:true}).waitFor();const overview=page.locator('.portal-overview-dialog');assert.equal(await overview.locator('.portal-reply-functions, .portal-overview-note').count(),0);assert.match(await overview.locator('[data-status=yes] .portal-overview-names').innerText(),/3 Beispiel/);
+  await fitnessCard.getByRole('button',{name:/Rückmeldungen ansehen/}).click();const overview=page.locator('.portal-overview-dialog');await overview.locator('[data-status=yes]').waitFor();assert.equal(await overview.getByRole('button',{name:'Erinnerung abschicken',exact:true}).count(),0);assert.equal(await overview.locator('.portal-overview-actions').count(),0);assert.equal(await overview.locator('.portal-reply-functions, .portal-overview-note').count(),0);assert.match(await overview.locator('[data-status=yes] .portal-overview-names').innerText(),/3 Beispiel/);
   await page.keyboard.press('Escape');
   await page.locator('[data-deckel-target="deckel-more"]').click();
   const football=page.locator('[data-portal-tile="more-bundesliga"]');

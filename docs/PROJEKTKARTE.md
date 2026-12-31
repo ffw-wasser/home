@@ -53,7 +53,7 @@ Architektur- oder Sicherheitsgutachten. Vor dem Ändern betroffene Aufrufstellen
 `cloudflare/push/calendar-invitations.js` enthält nur noch den alten eigenen Profil-Löschweg und
 die geschützte Bereinigung eigener alter Testeinladungen. Neue Einladungen,
 Kalenderadress-Einwilligungen, Kalenderantwortimporte und zusätzliche Abfragefreigaben sind entfernt.
-Jeder hinterlegte GF kann für sichtbare kommende Termine direkt erinnern;
+Die persönliche Terminübersicht bietet GF die WhatsApp-Teilen-Funktion; Push-Erinnerungen bleiben automatisch und in der Gerätehaus-Verwaltung verfügbar.
 `portal_event_reminders` dient ausschließlich der Markierung offener Antworten nach einer Erinnerung.
 `docs/google-calendar-invitations/Code.gs` ist eine optionale Bereinigungsvorlage
 für das bestehende Skript, ohne Mailversand und ohne Kalenderneuanlage.
@@ -90,8 +90,7 @@ Mitglieder abonnieren unter Daten und Sicherheit ein persönliches H₂O-Abo, ni
 `cloudflare/push/calendar-subscriptions.js` verwaltet zufällige zurücksetzbare Nur-Lese-Kennungen,
 verschlüsselte Tokens und den serverseitig nach aktueller Mitgliedschaft gefilterten ICS-Feed.
 Jeder Eintrag enthält automatisch den öffentlichen, nicht berechtigenden H₂O-Antwortlink.
-Zu- und Absage sind für sichtbare kommende Termine sofort möglich. Jeder hinterlegte GF
-kann direkt erinnern. Die zusätzliche Abfragefreigabe und ihre Statuskarte sind entfernt.
+Zu- und Absage sind für sichtbare kommende Termine sofort möglich. GF können in der persönlichen Rückmeldungsübersicht den Terminlink per WhatsApp teilen. Die zusätzliche Abfragefreigabe und ihre Statuskarte sind entfernt.
 Die technische Bereinigung alter Testkopien bleibt kompatibel; keine neue Einrichtung.
 
 ## Privater Kalenderimport

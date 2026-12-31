@@ -537,19 +537,10 @@
     }
     const note=node('details'),noteHeading=node('summary','Hinweise zur Einteilung');note.className='portal-overview-note';note.append(noteHeading,node('p','Jede Person einmal · Gruppenführer und Maschinisten stehen in ihrer eigenen Rubrik. Atemschutz: übrige Zusagen mit Atemschutz-Häkchen. Orange: Nachweise fehlen, sind abgelaufen oder nicht aktuell prüfbar. Keine feste Einteilung.'));section.append(groups,note);
    }
-   const remind=node('button','Erinnerung abschicken'),feedback=node('p');remind.type='button';remind.className='portal-remind-button portal-overview-remind';feedback.setAttribute('role','status');let campaign=null,sending=false,total={accepted:0,failed:0,failures:[]};
-   remind.disabled=result.stale||event.start<=Date.now();
-   remind.onclick=async()=>{
-    if(sending)return;
-    if(!campaign&&!confirm('Erinnerung für diesen Termin abschicken?\n\n'+event.title+'\n'+date(event)+'\n\nBerechtigte Mitglieder mit aktivierten Handy-Mitteilungen werden erinnert. Personen mit Absage erhalten keine Nachricht.'))return;
-    campaign=campaign||crypto.randomUUID();sending=true;remind.disabled=true;feedback.textContent='Erinnerungen werden versendet …';
-    try{const sent=await api('remind',{eventId:event.id,requestId:campaign});total={accepted:total.accepted+sent.accepted,failed:total.failed+sent.failed,failures:[...total.failures,...(sent.failures||[])]};if(sent.remindedAt){event.remindedAt=sent.remindedAt;responseBadge(latestResult?.events);}if(request!==overviewRequest||version!==generation||!overviewDialog.open)return;feedback.textContent=g.CalendarPresentation.reminderResult({...sent,...total});remind.textContent=sent.remaining?'Versand fortsetzen':total.failed?'Versand beendet · Fehler siehe unten':'Erinnerung abgeschickt';remind.disabled=!sent.remaining;}
-    catch(e){if(request!==overviewRequest||version!==generation||!overviewDialog.open)return;feedback.textContent=(g.ConnectionStatus?.message(e)||e.message)+' Denselben Versand erneut prüfen.';remind.textContent='Versand erneut prüfen';remind.disabled=[401,403,404,409,423].includes(e.status);}
-    finally{sending=false;}
-   };
-   const tools=node('div');tools.className='portal-overview-actions';
-   if(latestResult?.leader===true&&latestResult?.fitnessTrainer!==true)tools.append(whatsappShareButton(currentEvent));
-   tools.append(remind);content.append(tools,feedback);
+   if(latestResult?.leader===true&&latestResult?.fitnessTrainer!==true){
+    const tools=node('div');tools.className='portal-overview-actions';
+    tools.append(whatsappShareButton(currentEvent));content.append(tools);
+   }
 
   }catch(error){if(request!==overviewRequest||version!==generation||!overviewDialog.open)return;const retry=node('button','Erneut laden');retry.type='button';retry.onclick=()=>showOverview(event);content.replaceChildren(node('p',g.ConnectionStatus?.message(error)||error.message),retry);}
  }

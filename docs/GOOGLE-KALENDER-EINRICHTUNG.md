@@ -96,7 +96,7 @@ behalten ihre exakten Sekunden und ihren Zeitpunkt, auch beim Wechsel der Sommer
 Nach Speicherung wird der H₂O-Import neu geladen; Google kann Änderungen im ICS
 verzögert liefern. Mitglieder abonnieren unter **Daten und Sicherheit** den
 persönlich gefilterten H₂O-Kalender. Der Hauptkalender bleibt ausschließlich die Quelle; in jedem Abo-Termin steht automatisch der H₂O-Antwortlink. Sichtbare kommende Termine können direkt
-in H₂O beantwortet werden; jeder hinterlegte GF kann ohne zusätzliche Freigabe erinnern.
+in H₂O beantwortet werden; GF können den Terminlink per WhatsApp teilen.
 Anleitung: [Kalender und Jahresplan](KALENDER-BEDIENUNG.md).
 
 Echte Abo-Aktualisierung sowie Google-Terminänderungen mit beiden berechtigten
