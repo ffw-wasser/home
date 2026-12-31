@@ -22722,6 +22722,17 @@ g.PortalHydrants={schema,route};
   if(verified){
    if(!integer(data.invalidSets,0,999999))fail('Ungültige Prüfmeldung.');
    result.rulesVersion=3;result.invalidSets=data.invalidSets;
+   if(data.preliminaryPoints!==undefined){
+    const value=data.preliminaryPoints;
+    if(!value||typeof value!=='object'||Object.keys(value).length!==2)fail('Ungültige Vorrundenpunkte.');
+    result.preliminaryPoints={};
+    for(const mode of ['highest','lowest']){
+     const entry=value[mode];
+     if(!integer(entry?.throws,0,9999999)||!integer(entry.points,6*entry.throws,300*entry.throws))fail('Ungültige Vorrundenpunkte.');
+     if(entry.throws<=99&&!scoreModel.validTotal(entry.points,entry.throws))fail('Unmögliche Vorrundenpunkte.');
+     result.preliminaryPoints[mode]={points:entry.points,throws:entry.throws};
+    }
+   }
   }
   if(data.progress!==undefined){
    const p=data.progress;
@@ -22766,7 +22777,7 @@ g.PortalHydrants={schema,route};
   requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
    .bind(source,owner,storedId,updatedAt,payload).run();
-  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{}),...(summary.rulesVersion===3?{rulesVersion:3}:{})};
+  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{}),...(summary.rulesVersion===3?{rulesVersion:3}:{}),...(summary.preliminaryPoints?{preliminaryPoints:true}:{})};
  }
  async function list(env,source){
   const day=berlinDay();
@@ -24646,7 +24657,7 @@ export default {
   const path=new URL(request.url).pathname;
   try{
    if(!env.DB||!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<40||!env.INVITE_SECRET||env.INVITE_SECRET.length<40||!env.VAPID_PRIVATE_JWK||!env.VAPID_PUBLIC_KEY)return reply({error:'Versanddienst noch nicht eingerichtet.'},503);
-   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"00ca322e102a4c3bd74f6faa135d5510f875c18e823aff2a9f24d3e5587bedc6",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
+   if(path==='/health'&&request.method==='GET'){await env.DB.prepare('SELECT alias FROM accounts LIMIT 1').first();await env.DB.prepare('SELECT id FROM commands LIMIT 1').first();await vapid(env,'https://web.push.apple.com/');if(globalThis.CentralLedger)await env.DB.prepare('SELECT id FROM ledger_meta LIMIT 1').first();return reply({version:1,sourceFingerprint:"730b3fb983b1d7d1ebd89416e35c1ddd3fef71a029ce098e126de434d5a1dcf9",commandsVersion:1,...(globalThis.CentralLedger?{centralVersion:1}:{}),...(await globalThis.DeckelChallengeService?.ready(env)?{challengeVersion:1,challengeCategoriesVersion:1,challengeLevelsVersion:1,challengeSoloVersion:1}:{}),portalVersion:globalThis.PortalService?1:0,privateCalendarVersion:globalThis.PortalService?1:0,subscriptionOverviewVersion:1,browserPairVersion:globalThis.PortalService?1:0,passkeyVersion:globalThis.WhatsAppPasskeys?1:0,portalIdentityVersion:globalThis.WhatsAppPasskeys?1:0,publicKey:env.VAPID_PUBLIC_KEY});}
    const personalFeed=/^\/calendar\/member\/([A-Za-z0-9_-]{43})\.ics$/.exec(path);
    if(personalFeed&&['GET','HEAD'].includes(request.method)){
     const privateHeaders={'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'inline; filename="H2O-Meine-Feuerwehrtermine.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'};

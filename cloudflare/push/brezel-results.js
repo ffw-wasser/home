@@ -74,6 +74,17 @@
   if(verified){
    if(!integer(data.invalidSets,0,999999))fail('Ungültige Prüfmeldung.');
    result.rulesVersion=3;result.invalidSets=data.invalidSets;
+   if(data.preliminaryPoints!==undefined){
+    const value=data.preliminaryPoints;
+    if(!value||typeof value!=='object'||Object.keys(value).length!==2)fail('Ungültige Vorrundenpunkte.');
+    result.preliminaryPoints={};
+    for(const mode of ['highest','lowest']){
+     const entry=value[mode];
+     if(!integer(entry?.throws,0,9999999)||!integer(entry.points,6*entry.throws,300*entry.throws))fail('Ungültige Vorrundenpunkte.');
+     if(entry.throws<=99&&!scoreModel.validTotal(entry.points,entry.throws))fail('Unmögliche Vorrundenpunkte.');
+     result.preliminaryPoints[mode]={points:entry.points,throws:entry.throws};
+    }
+   }
   }
   if(data.progress!==undefined){
    const p=data.progress;
@@ -118,7 +129,7 @@
   requireToday(summary.day);
   await env.DB.prepare('INSERT INTO portal_brezel_results(source,owner,group_id,updated_at,payload) VALUES(?,?,?,?,?) ON CONFLICT(source,owner,group_id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
    .bind(source,owner,storedId,updatedAt,payload).run();
-  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{}),...(summary.rulesVersion===3?{rulesVersion:3}:{})};
+  return {saved:true,updatedAt,...(summary.milestones?{milestones:true}:{}),...(summary.rulesVersion===3?{rulesVersion:3}:{}),...(summary.preliminaryPoints?{preliminaryPoints:true}:{})};
  }
  async function list(env,source){
   const day=berlinDay();

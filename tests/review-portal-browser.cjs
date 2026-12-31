@@ -119,7 +119,7 @@ async function stubBrezel(){
   H2OPortal.api=(path,payload,...rest)=>{
    if(path!=='brezel/publish')return original(path,payload,...rest);
    if(window.rejectBrezelStart)return Promise.resolve({saved:false});
-   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true,milestones:true,rulesVersion:3});
+   brezelPublishes.push(payload.summary);return Promise.resolve({saved:true,milestones:true,rulesVersion:3,preliminaryPoints:true});
   };
  });
 }
@@ -530,7 +530,7 @@ async function stubSetTransfers(){
  await stubBrezel();
  await page.evaluate(()=>{
   const original=H2OPortal.api;window.setTransfers=[];
-  H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true,rulesVersion:3});};
+  H2OPortal.api=(path,payload,...rest)=>{if(path!=='brezel/publish')return original(path,payload,...rest);setTransfers.push(payload.summary);return Promise.resolve({saved:true,milestones:true,rulesVersion:3,preliminaryPoints:true});};
  });
 }
 await stubSetTransfers();
@@ -603,6 +603,12 @@ for(let set=1;set<=2;set++){
   const resume=paused.getByRole('button',{name:'Partie fortsetzen',exact:true});
   await resume.waitFor();
   await page.waitForFunction(()=>setTransfers.at(-1)?.progress?.cancelled===true);
+  const oldPaused=await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).pausedGames);
+  page.once('dialog',dialog=>dialog.accept());await history.getByRole('button',{name:'Vorrundenpunkte erneut übertragen'}).click();
+  await history.getByText('Vorrundenpunkte im Gerätehaus gespeichert.',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('h2o-brezel-game-v2')).pausedGames),oldPaused);
+  assert.equal(await page.evaluate(()=>setTransfers.at(-1)?.progress.cancelled),true);
+  assert.ok(await page.evaluate(()=>setTransfers.at(-1)?.preliminaryPoints.highest.throws>0));
   assert.match(await paused.innerText(),/Satz 1 von 2 abgeschlossen/);
   await captureBrezel('h2o-brezel-fortsetzen',history,portrait);
   await page.reload();await page.locator('.portal-agenda-summary').first().waitFor({state:'visible'});

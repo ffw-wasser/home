@@ -725,3 +725,10 @@
 }
 #brezel-final-controls:not([hidden]){margin-block:0 12px}
 #brezel-final-controls h3{margin:.1em 0 .45em;color:#193450}
+.brezel-final-prize{background:#ffefd0;color:#6b4817;font-weight:850;font-size:1.04em;margin:.45em 0 0;padding:.4em;border-radius:8px;text-align:center}
+.brezel-final-editor fieldset>button{margin:4px;min-height:44px}
+@media(min-width:1000px) and (min-height:540px) and (min-aspect-ratio:8/5){
+ .brezel-projector-final-stage .brezel-final-prize{font-size:clamp(1.05rem,2.1vw,2.3rem);margin:.35em 0 0}
+ .brezel-projector-final-stage{gap:clamp(8px,1.3vh,20px)}
+ .brezel-projector-final-stage .brezel-final-side{padding:.52em .45em}
+}

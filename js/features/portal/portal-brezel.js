@@ -296,6 +296,18 @@
    return [{order,hits,...(bestSet?{bestSet}:{}),...(verified?{setRecords}:{})}];
   });
  }
+ function preliminaryPoints(entries){
+  const modes={highest:{points:0,throws:0},lowest:{points:0,throws:0}};
+  for(const entry of entries){
+   if(!entry.finished||!complete(entry)||!scoreModel.validSet(entry))continue;
+   const mode=modes[orderFor(entry)];
+   for(const player of entry.players){
+    if(!player.scores.every(scoreModel.validThrow))continue;
+    for(const points of player.scores){if(scoreModel.validThrow(points)){mode.points+=points;mode.throws++;}}
+   }
+  }
+  return modes;
+ }
  function houseSummary(history,group,day=berlinDay(),progress,liveSet,liveGame,draft,verified=false){
   const selection=groupOf(group);if(!selection)return null;
   const allEntries=dailyEntries(history,day).filter(entry=>entry.groupId===selection.id&&entry.finished&&complete(entry));
@@ -306,10 +318,10 @@
   const top=entries.some(entry=>orderOf(entry.order)==='lowest')?singleRecords(entries,'highest',verified)[0]:null;
   const highest=top?{points:top.value,names:top.players.map(player=>player.name)}:bestRounds.find(record=>record.order==='highest');
   const ranked=overallResults(entries,verified);
-  return {...selection,day,...(progress?{progress}:{}),...(allEntries.length&&!ranked.length?{noEligiblePlayers:true}:{}),...(verified?{rulesVersion:3,invalidSets:allEntries.length-entries.length}:{}),...(liveSet?{liveSet}:{}),...(milestones.length?{milestones}:{}),ranking:ranked.map(({place,name,wins})=>({place,name,pretzels:wins})),
+  return {...selection,day,...(progress?{progress}:{}),...(allEntries.length&&!ranked.length?{noEligiblePlayers:true}:{}),...(verified?{rulesVersion:3,invalidSets:allEntries.length-entries.length,preliminaryPoints:preliminaryPoints(entries)}:{}),...(liveSet?{liveSet}:{}),...(milestones.length?{milestones}:{}),ranking:ranked.map(({place,name,wins})=>({place,name,pretzels:wins})),
    bestRounds,...(highest?{highestRound:{points:highest.points,names:highest.names}}:{})};
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,diceAfterKey,diceTotal,diceComplete,possibleSums,validManualText,possibleManualPrefix,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,berlinDay,dailyEntries,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet};
+ if(typeof module!=='undefined'&&module.exports)module.exports={newSetup,restoreGame,restorePaused,restoreLegacy,complete,ranking,nextGamePlayers,diceAfterKey,diceTotal,diceComplete,possibleSums,validManualText,possibleManualPrefix,nextOpenRound,calculation,isScore,scoreAfterKey,restoreHistory,recordResult,overallResults,singleRecords,houseSummary,preliminaryPoints,berlinDay,dailyEntries,joinPlayer,celebrationPoints,liveSetSnapshot,lastArchivedSet,clearFinalSheet};
  if(!g.document)return;
  const $=id=>g.document.getElementById(id),root=$('more-brezel');
  if(!root)return;
@@ -344,7 +356,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
 
   shareRevision=Number.isSafeInteger(data?.shareRevision)&&data.shareRevision>=0?data.shareRevision:0;
   if(group&&data?.shareReceipt?.day===today&&data.shareReceipt.groupId===group.id&&Number.isSafeInteger(data.shareReceipt.revision)&&
-     data.shareReceipt.revision>=0&&data.shareReceipt.revision<=shareRevision)shareReceipt={groupId:group.id,revision:data.shareReceipt.revision,day:today,milestones:data.shareReceipt.milestones===true,rulesVersion:data.shareReceipt.rulesVersion===3?3:data.shareReceipt.rulesVersion===2?2:data.shareReceipt.rulesVersion===1?1:0};
+     data.shareReceipt.revision>=0&&data.shareReceipt.revision<=shareRevision)shareReceipt={groupId:group.id,revision:data.shareReceipt.revision,day:today,milestones:data.shareReceipt.milestones===true,preliminaryPoints:data.shareReceipt.preliminaryPoints===true,rulesVersion:data.shareReceipt.rulesVersion===3?3:data.shareReceipt.rulesVersion===2?2:data.shareReceipt.rulesVersion===1?1:0};
   history=restoreHistory(data?.history);
   recordId=history.some(entry=>entry.id===data?.recordId)?data.recordId:null;
   const recovered=game.finished&&recordId===null;
@@ -749,6 +761,25 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   $('brezel-reset').disabled=!history.length&&!archive.length&&!pastDrafts.length&&!pausedGames.length&&!game.players.some(p=>p.scores.some(isScore));
   content.replaceChildren();
   if(!view.open)return;
+  // A finished/paused old table may have been closed before the point qualification update.
+  // Never republish automatically after a station reset; provide an explicit, read-only re-share.
+  const tableEntries=group?entries.filter(entry=>entry.groupId===group.id):[];
+  if(!game.started&&!liveShare&&tableEntries.length){
+   const share=nodes('button','Vorrundenpunkte erneut übertragen');share.type='button';share.id='brezel-history-reshare';
+   share.disabled=shareBusy;const state=nodes('p');state.setAttribute('role','status');
+   share.addEventListener('click',async()=>{
+    if(shareBusy||game.started||!group||!g.confirm('Abgeschlossene Ergebnisse von „'+group.name+'“ erneut ans Gerätehaus übertragen?'))return;
+    const table=group,last=tableEntries.at(-1),paused=resumable.some(entry=>entry.group.id===table.id),progress={setCount:last.setCount,setsRemaining:0,...(paused||last.setIndex<last.setCount?{cancelled:true}:{})};
+    const payload=houseSummary(history,table,today,progress,undefined,undefined,undefined,true);
+    if(!payload)return;
+    shareBusy=true;share.disabled=true;state.textContent='Punkte werden übertragen …';
+    try{const result=await g.H2OPortal.api('brezel/publish',{summary:payload});
+     state.textContent=result?.saved&&result?.preliminaryPoints?'Vorrundenpunkte im Gerätehaus gespeichert.':'Übertragung noch nicht bestätigt.';
+    }catch{state.textContent='Übertragung fehlgeschlagen. Bitte erneut versuchen.';}
+    finally{shareBusy=false;share.disabled=false;}
+   });
+   content.append(share,state);
+  }
   for(const entry of [...resumable].reverse()){
    const saved=entry.game,card=nodes('section'),title=nodes('h4',entry.group.name+' · Partie unterbrochen'),detail=nodes('p'),
     resume=nodes('button','Partie fortsetzen');
@@ -793,6 +824,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
   return game.started?{setCount:game.setCount,setsRemaining:game.setCount-game.setIndex+(game.finished?0:1)}:null;
  }
  function renderShare(){
+  const reshare=$('brezel-history-reshare');if(reshare)reshare.disabled=shareBusy;
   const available=!!group&&game.started&&!game.finished;
   const prior=!!group&&shareReceipt?.day===today&&shareReceipt.groupId===group.id&&shareReceipt.revision===shareRevision;
   const failed=!!group&&shareError?.day===today&&shareError.groupId===group.id&&shareError.revision===shareRevision;
@@ -827,7 +859,7 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
    const result=await g.H2OPortal.api('brezel/publish',{summary});
    if(result?.saved!==true)throw Error('Übertragung nicht bestätigt.');
    if(group?.id!==receipt.groupId||receipt.day!==berlinDay())return false;
-   shareReceipt={...receipt,milestones:result.milestones===true,rulesVersion:result.rulesVersion===3?3:2};
+   shareReceipt={...receipt,milestones:result.milestones===true,preliminaryPoints:result.preliminaryPoints===true,rulesVersion:result.rulesVersion===3?3:2};
    if(startPlan){
     liveShare=true;game.started=true;gameDay=today;game.active=0;game.setIndex=1;
    }
@@ -1039,5 +1071,5 @@ const status=$('brezel-status'),orderSelect=$('brezel-order'),nameInput=$('breze
  g.document.addEventListener('visibilitychange',()=>{if(!g.document.hidden)syncDay();});
  g.setInterval(()=>{if(!g.document.hidden)syncDay();},15000);
  render();
- if(liveShare&&(shareRevision!==shareReceipt?.revision||!shareReceipt?.milestones||shareReceipt?.rulesVersion!==3))queueShare();
+ if(liveShare&&(shareRevision!==shareReceipt?.revision||!shareReceipt?.milestones||shareReceipt?.rulesVersion!==3||!shareReceipt?.preliminaryPoints))queueShare();
 })(typeof window==='undefined'?globalThis:window);
