@@ -27,7 +27,7 @@
  }
  function crew(d){
   const groups=new Map();for(const name of d.members||[]){const group=d.assignments?.[name]||'Ohne Zuordnung';if(!groups.has(group))groups.set(group,[]);groups.get(group).push(name);}
-  return [...groups].map(([group,names])=>{const times=names.map(name=>reserve(d,name)),shared=times[0]&&times.every(time=>time===times[0])?times[0]:'';return group+shared+': '+names.map((name,index)=>clean(name)+(d.assignmentRoles?.[name]?' ('+clean(d.assignmentRoles[name])+')':'')+(shared?'':times[index])).join('; ');}).join('\n');
+  return [...groups].map(([group,names])=>{const times=names.map(name=>reserve(d,name)),shared=times[0]&&times.every(time=>time===times[0])?times[0]:'';return group+shared+': '+names.map((name,index)=>clean(name)+(shared?'':times[index])).join('; ');}).join('\n');
  }
 
  async function create(PDFLib,_templates,d,assets){

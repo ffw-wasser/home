@@ -7596,7 +7596,7 @@ html body .participant-command-header .compact-menu {
 /* 2.42: Funktion zuerst, danach Fahrzeug */
 .operation-person-chip{grid-template-columns:minmax(150px,.85fr) minmax(145px,.8fr) minmax(225px,1.25fr)!important}
 .operation-person-chip .operation-role-field{order:2}.operation-person-chip .operation-group-field{order:3}
-.operation-person-chip.is-open .operation-role-field select:not(:disabled){border-color:#b27a12;background:#fffaf0}
+.operation-person-chip.is-open .operation-group-field select:not(:disabled){border-color:#b27a12;background:#fffaf0}
 .operation-person-chip .operation-group-field select:disabled{border-style:dashed;background:#eef1f2;color:#7a858a}
 .operation-person-chip.is-complete .operation-role-field select,.operation-person-chip.is-complete .operation-group-field select{border-color:#6aa17f;background:#f7fcf9}
 .operation-person-chip .operation-group-field span{white-space:normal;line-height:1.2}
@@ -7624,7 +7624,7 @@ html body .participant-command-header .compact-menu {
 .operation-person-chip{
   display:grid!important;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  grid-template-areas:"name name" "role group"!important;
+  grid-template-areas:"name group"!important;
   width:100%!important;max-width:100%!important;min-width:0!important;
   gap:8px 10px!important;padding:10px!important;overflow:hidden
 }
@@ -7642,7 +7642,7 @@ html body .participant-command-header .compact-menu {
 @media(max-width:620px){
   #operationAssignmentStep{margin-left:0!important;margin-right:0!important;padding-left:10px!important;padding-right:10px!important}
   .operation-vehicle-overview{gap:12px!important}
-  .operation-person-chip{grid-template-columns:1fr!important;grid-template-areas:"name" "role" "group"!important;gap:8px!important}
+  .operation-person-chip{grid-template-columns:1fr!important;grid-template-areas:"name" "group"!important;gap:8px!important}
   .operation-person-chip select{min-height:48px!important;font-size:1rem!important}
   .operation-vehicle-image{height:118px!important}
   .operation-vehicle-board header,.operation-unassigned-board header,.operation-reserve-board header{align-items:flex-start!important;flex-wrap:wrap!important}

@@ -254,18 +254,18 @@ function renderBarChart(entries,label,color="#2477bd"){
 }
 function ensureStatisticsCharts(){
   const view=byId("settingsStatisticsView")||byId("statisticsView"),grid=view?.querySelector(".statistics-grid");
-  if(grid&&!byId("statisticsVisualDashboard")){const panel=document.createElement("article");panel.id="statisticsVisualDashboard";panel.className="panel statistics-panel statistics-visual-dashboard";panel.innerHTML=`<div class="panel-heading"><h3>Ausgeübte Funktionen</h3></div><p class="help-text">Tatsächliche Einteilungen bei allgemeinen Proben und Einsätzen</p><div data-chart-roles></div>`;grid.prepend(panel);}
+  if(grid&&!byId("statisticsVisualDashboard")){const panel=document.createElement("article");panel.id="statisticsVisualDashboard";panel.className="panel statistics-panel statistics-visual-dashboard";panel.innerHTML=`<div class="panel-heading"><h3>Ausgeübte Funktionen</h3></div><p class="help-text">Tatsächliche Funktionen bei allgemeinen Proben und früher erfassten Einsätzen</p><div data-chart-roles></div>`;grid.prepend(panel);}
 }
 function renderStatisticsCharts(yearData,presentRows){
   ensureStatisticsCharts();
   const roles=new Map();presentRows.filter(statisticsRoleRelevant).forEach(row=>statisticsRolesFromValue(row.role).forEach(role=>roles.set(role,(roles.get(role)||0)+1)));
-  const panel=byId("statisticsVisualDashboard");if(panel)panel.querySelector("[data-chart-roles]").innerHTML=renderBarChart(statisticsChartEntries(roles),"Tatsächliche Funktionsausübungen bei Proben und Einsätzen","#176b36");
+  const panel=byId("statisticsVisualDashboard");if(panel)panel.querySelector("[data-chart-roles]").innerHTML=renderBarChart(statisticsChartEntries(roles),"Tatsächliche Funktionsausübungen bei Proben und früher erfassten Einsätzen","#176b36");
 }
 function ensureOperationStatisticsSections(){
   const individual=byId("individualStatisticsPreview");
   if(individual&&!byId("individualOperationStatistics")){
     const panel=document.createElement("section");panel.id="individualOperationStatistics";panel.className="individual-statistics-section individual-operation-statistics";
-    panel.innerHTML=`<h4>Persönliche Einsatzstatistik</h4><div class="statistics-kpis"><div class="stat-kpi"><span>Einsätze</span><strong data-individual-operation-count>0</strong></div><div class="stat-kpi"><span>Funktionen</span><strong data-individual-operation-roles>0</strong></div></div><div class="metric-list" data-individual-operation-functions></div><p class="empty-state" data-individual-operation-empty>Keine Einsatzteilnahme im gewählten Jahr.</p>`;
+    panel.innerHTML=`<h4>Persönliche Einsatzstatistik</h4><div class="statistics-kpis"><div class="stat-kpi"><span>Einsätze</span><strong data-individual-operation-count>0</strong></div><div class="stat-kpi"><span>Zuordnungen</span><strong data-individual-operation-roles>0</strong></div></div><div class="metric-list" data-individual-operation-functions></div><p class="empty-state" data-individual-operation-empty>Keine Einsatzteilnahme im gewählten Jahr.</p>`;
     const recent=byId("individualRecentVisits")?.closest(".individual-statistics-section,section");
     if(recent)recent.insertAdjacentElement("beforebegin",panel);else individual.appendChild(panel);
   }
@@ -274,7 +274,7 @@ function renderIndividualOperationStatistics(rows){
   ensureOperationStatisticsSections();
   const operations=rows.filter(row=>row.sessionType==="Einsatz"&&row.status==="Anwesend");
   const unique=new Set(operations.map(row=>row.operationId||`${row.date}|${row.topic}`));
-  const roles=new Map();operations.forEach(row=>{if(row.role)roles.set(row.role,(roles.get(row.role)||0)+1);});
+  const roles=new Map();operations.forEach(row=>{if(row.vehicle)roles.set(row.vehicle,(roles.get(row.vehicle)||0)+1);});
   const panel=byId("individualOperationStatistics");if(!panel)return;
   panel.querySelector("[data-individual-operation-count]").textContent=unique.size;
   panel.querySelector("[data-individual-operation-roles]").textContent=[...roles.values()].reduce((sum,value)=>sum+value,0);

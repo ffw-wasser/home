@@ -3,12 +3,13 @@ let currentOperationId=safeStorage.getItem("fw_v1_current_operation_id")||"";
 let currentOperationDraft=null,editingOperationArchiveId="",operationAssignmentGroup="EM 5/42 LF10",operationAssignments={},operationAssignmentRoles={};
 const OP_REPORT_VEHICLES=["EM 5/42 LF10","EM 5/47 TSF"],OP_VEHICLES=["EM 5/47 TSF","EM 5/42 LF10"],OP_VEHICLE_CAPACITY=Object.freeze({"EM 5/47 TSF":7,"EM 5/42 LF10":9});
 const OP_DEVICES=["Wärmebildkamera","Pressluftatmer","Kettensäge","Sprungpolster","Belüftungsgerät","Stromerzeuger","Tauchpumpe","Wassersauger","Rettungsschere","Rettungsspreizer","Rettungszylinder","Türöffnungswerkzeug"];
-const OP_ROLE_ORDER=Object.freeze(["GF","Maschinist","ATF","ATM","WTF","WTM","STF","STM","Melder"]),OP_AGENCIES=["Polizei","Streifendienst","KDD","Kripo","Bundespolizei","Rettungsdienst","RTW","NEF","KTW","RTH","DRK Ortsverein","KBM","Stadt Emmendingen","Stadtwerke","Netze BW","Badenova","THW","DLRG","Abschleppdienst","Straßen-/Autobahnmeisterei","DB-Notfallmanager","Bestatter","Weitere Feuerwehren"];
+const OP_AGENCIES=["Polizei","Streifendienst","KDD","Kripo","Bundespolizei","Rettungsdienst","RTW","NEF","KTW","RTH","DRK Ortsverein","KBM","Stadt Emmendingen","Stadtwerke","Netze BW","Badenova","THW","DLRG","Abschleppdienst","Straßen-/Autobahnmeisterei","DB-Notfallmanager","Bestatter","Weitere Feuerwehren"];
 // Gerätehausbesetzung uses the existing Gerätehaus time/report grouping.
 function operationStationOnly(){return Boolean(restoreOperationDraft()?.stationOnly);}
 function assignOperationStationCrew(){
+  const previousAssignments=operationAssignments,previousRoles=operationAssignmentRoles;
   operationAssignments={};operationAssignmentRoles={};
-  operationNames().forEach(name=>{operationAssignments[name]='Reserve Gerätehaus';operationAssignmentRoles[name]='Gerätehausbesetzung';});
+  operationNames().forEach(name=>{operationAssignments[name]='Reserve Gerätehaus';if(previousAssignments[name]==='Reserve Gerätehaus'&&previousRoles[name])operationAssignmentRoles[name]=previousRoles[name];});
 }
 function setOperationStationOnly(enabled){
   const draft={...(restoreOperationDraft()||{}),stationOnly:Boolean(enabled)};
@@ -24,7 +25,6 @@ function setOperationStationOnly(enabled){
   draft.assignments={...operationAssignments};draft.assignmentRoles={...operationAssignmentRoles};
   persistOperationDraft(draft);renderOperationAssignmentStep();
 }
-function operationRoleRank(r){const i=OP_ROLE_ORDER.indexOf(String(r||""));return i<0?99:i}function operationSortNames(n,r){return[...n].sort((a,b)=>operationRoleRank(r?.[a])-operationRoleRank(r?.[b])||operationProtocolName(a).localeCompare(operationProtocolName(b),"de"))}
 window.__ffwFinishOperation=async e=>{e?.preventDefault?.();e?.stopPropagation?.();try{if(typeof window.finishOperationZip!=="function")throw Error("Einsatzabschluss-Modul ist nicht geladen");await window.finishOperationZip()}catch(x){console.error(x);showToast?.(`Einsatz konnte nicht abgeschlossen werden: ${x?.message||"unbekannter Fehler"}`,"error")}return false};
 function operationSessionKey(){return currentOperationId||""}
 function operationDraftStorageKey(){return currentOperationId?`fw_v1_operation_draft_${currentOperationId}`:""}
@@ -75,133 +75,69 @@ function openOperationReportForm(){
   syncHomeFlowProgress?.(4);
   requestAnimationFrame(function(){form.scrollIntoView({behavior:"smooth",block:"start"});});
 }
-function operationMemberForName(name){return members.find(member=>nameForStorage(member)===name||nameForTile(member)===name||operationProtocolName(nameForStorage(member))===operationProtocolName(name))||null}
-function operationRolesForName(name,group){
-  if(String(group||"").startsWith("Reserve"))return ["Reserve"];
-  const member=operationMemberForName(name),roles=member?[...new Set(getMemberRoles(member).filter(Boolean))]:[];
-  const vehicles=Array.isArray(member?.machinistVehicles)?member.machinistVehicles:[];
-  const machinistAllowed=group==="EM 5/42 LF10"?vehicles.includes("LF"):group==="EM 5/47 TSF"?(vehicles.includes("TSF")||vehicles.includes("LF")):vehicles.length>0;
-  if(machinistAllowed&&!roles.includes("Maschinist"))roles.push("Maschinist");
-  if(!machinistAllowed){const index=roles.indexOf("Maschinist");if(index>=0)roles.splice(index,1);}
-  return OP_ROLE_ORDER.filter(role=>roles.includes(role));
-}
+// Record the actual vehicle or reserve assignment after the incident, not a tactical proposal.
 function operationVehicleGroups(){return ["EM 5/42 LF10","EM 5/47 TSF"]}
-function operationRoleOwner(group,role,exceptName=""){return operationNames().find(name=>name!==exceptName&&operationAssignments[name]===group&&operationAssignmentRoles[name]===role)||""}
+function operationAssignmentGroups(){return [...operationVehicleGroups(),"Reserve Einsatzstelle","Reserve Gerätehaus"]}
+function operationValidGroup(group){return operationAssignmentGroups().includes(group)||group==="EM 5/23 TLF"}
 function validateOperationAssignments(){
   const names=operationNames(),errors=[];
   for(const name of names){
-    const group=operationAssignments[name],role=operationAssignmentRoles[name];
-    if(!group||!role){errors.push(`${operationProtocolName(name)} ist nicht vollständig zugeordnet.`);continue;}
-    if(operationVehicleGroups().includes(group)){
-      if(!operationRolesForName(name,group).includes(role))errors.push(`${operationProtocolName(name)} ist für ${role} auf ${group} nicht freigegeben.`);
-      const owner=operationRoleOwner(group,role,name);if(owner)errors.push(`${role} ist auf ${group} doppelt besetzt.`);
-    }
+    if(!operationValidGroup(operationAssignments[name]))errors.push(`${operationProtocolName(name)} ist nicht vollständig zugeordnet. Bitte Fahrzeug oder Reserve wählen.`);
   }
   for(const group of operationVehicleGroups()){
-    const assigned=names.filter(name=>operationAssignments[name]===group);
-    if(!assigned.length)continue;
+    const assigned=names.filter(name=>operationAssignments[name]===group||(group==="EM 5/42 LF10"&&operationAssignments[name]==="EM 5/23 TLF"));
     const capacity=OP_VEHICLE_CAPACITY[group]||0;
     if(capacity&&assigned.length>capacity)errors.push(`${group}: ${assigned.length} Personen überschreiten die Kapazität von ${capacity}.`);
-    if(!assigned.some(name=>operationAssignmentRoles[name]==="GF"))errors.push(`${group}: Ein Gruppenführer mit Funktion GF fehlt.`);
-    if(!assigned.some(name=>operationAssignmentRoles[name]==="Maschinist"))errors.push(`${group}: Ein geeigneter Maschinist fehlt.`);
   }
-  return [...new Set(errors)];
+  return errors;
 }
-function autoAssignOperationCrew(){
-  if(operationStationOnly()){assignOperationStationCrew();renderOperationAssignmentStep();return;}
-  const names=operationNames();operationAssignments={};operationAssignmentRoles={};
-  const remaining=[...names];
-  const take=(group,role,predicate=()=>true)=>{const capacity=OP_VEHICLE_CAPACITY[group]||0,occupied=Object.values(operationAssignments).filter(value=>value===group).length;if(capacity&&occupied>=capacity)return false;const index=remaining.findIndex(name=>predicate(operationMemberForName(name))&&operationRolesForName(name,group).includes(role)&&!operationRoleOwner(group,role,name));if(index<0)return false;const name=remaining.splice(index,1)[0];operationAssignments[name]=group;operationAssignmentRoles[name]=role;return true;};
-  const fillVehicle=(group,capacity)=>{
-    const required=['GF','Maschinist','ATF','ATM','WTF','WTM'],matched=new Map();
-    // Match the whole Staffel before committing anyone to this vehicle.
-    // Reassign flexible members so they do not block a scarce qualification.
-    const match=(role,seen)=>{
-      for(const name of remaining){
-        if(seen.has(name)||!operationRolesForName(name,group).includes(role))continue;
-        seen.add(name);
-        if(!matched.has(name)||match(matched.get(name),seen)){matched.set(name,role);return true;}
-      }
-      return false;
-    };
-    if(!required.every(role=>match(role,new Set())))return false;
-    for(const [name,role] of matched){remaining.splice(remaining.indexOf(name),1);operationAssignments[name]=group;operationAssignmentRoles[name]=role;}
-    for(const role of OP_ROLE_ORDER.filter(value=>!required.includes(value))){if(Object.values(operationAssignments).filter(value=>value===group).length>=capacity)break;take(group,role);}
-    return true;
-  };
-  fillVehicle('EM 5/42 LF10',OP_VEHICLE_CAPACITY['EM 5/42 LF10']);
-  fillVehicle('EM 5/47 TSF',OP_VEHICLE_CAPACITY['EM 5/47 TSF']);
-  remaining.forEach(name=>{operationAssignments[name]="Reserve Einsatzstelle";operationAssignmentRoles[name]="Reserve";});
-  renderOperationAssignmentStep();
-  const errors=validateOperationAssignments();
-  const empty=operationVehicleGroups().filter(group=>!Object.values(operationAssignments).includes(group));
-  if(!errors.length&&empty.length){showToast(empty.length===2?'Keine vollständige Staffel möglich. Beide Fahrzeuge bleiben unbesetzt; alle Kräfte sind in der Reserve.':empty[0]+': Keine vollständige Staffel möglich. Das Fahrzeug bleibt unbesetzt; übrige Kräfte sind in der Reserve.','warning');return;}
-  showToast(errors.length?"Vorschlag erstellt. Bitte die rot markierten Hinweise prüfen.":"Plausibler Besetzungsvorschlag wurde erstellt.",errors.length?"error":"success");
-}
-function operationBaseRolesForName(name){
-  const member=operationMemberForName(name),roles=member?[...new Set(getMemberRoles(member).filter(Boolean))]:[];
-  if(member?.machinistVehicles?.length&&!roles.includes("Maschinist"))roles.push("Maschinist");
-  return OP_ROLE_ORDER.filter(role=>roles.includes(role));
-}
-function operationAllowedGroupsForRole(name,role){
-  const member=operationMemberForName(name),vehicles=Array.isArray(member?.machinistVehicles)?member.machinistVehicles:[];
-  if(role==="Maschinist")return [vehicles.includes("LF")?"EM 5/42 LF10":"",vehicles.includes("TSF")||vehicles.includes("LF")?"EM 5/47 TSF":"","Reserve Einsatzstelle","Reserve Gerätehaus"].filter(Boolean);
-  return ["EM 5/42 LF10","EM 5/47 TSF","Reserve Einsatzstelle","Reserve Gerätehaus"];
+function setOperationAssignment(name,nextGroup){
+  if(!operationNames().includes(name)||operationStationOnly()||(nextGroup&&!operationAssignmentGroups().includes(nextGroup)))return false;
+  const previous=operationAssignments[name]||"";
+  const occupied=operationNames().filter(other=>other!==name&&(operationAssignments[other]===nextGroup||(nextGroup==="EM 5/42 LF10"&&operationAssignments[other]==="EM 5/23 TLF"))).length,capacity=OP_VEHICLE_CAPACITY[nextGroup]||0;
+  if(capacity&&occupied>=capacity){showToast(`${nextGroup} ist mit ${capacity} Personen vollständig besetzt.`,"error");return false;}
+  operationAssignments[name]=nextGroup;
+  // Retain historical data on unchanged assignments. Never transfer an old function to a different vehicle.
+  if(previous!==nextGroup)delete operationAssignmentRoles[name];
+  return true;
 }
 function operationAssignmentControls(name){
-  const group=operationAssignments[name]||"",role=operationAssignmentRoles[name]||"",baseRoles=operationBaseRolesForName(name),roles=baseRoles.filter(value=>value===role||!group||!operationRoleOwner(group,value,name)),groups=operationAllowedGroupsForRole(name,role);
-  const roleOptions=['<option value="">Zuerst Funktion wählen</option>',...roles.map(value=>`<option value="${escapeHtml(value)}" ${role===value?"selected":""}>${escapeHtml(value)}</option>`)].join("");
-  const groupOptions=['<option value="">Danach Fahrzeug / Reserve wählen</option>',...groups.map(value=>`<option value="${escapeHtml(value)}" ${group===value?"selected":""}>${escapeHtml(value)}</option>`)].join("");
-  const complete=Boolean(group&&role);
-  return `<article class="operation-person-chip ${complete?"is-complete":"is-open"}"><div class="operation-person-name"><i aria-hidden="true">${complete?"✓":"1"}</i><strong title="${escapeHtml(operationProtocolName(name))}">${escapeHtml(operationProtocolName(name))}</strong></div><label class="operation-role-field"><span>1 · Funktion</span><select aria-label="Funktion für ${escapeHtml(operationProtocolName(name))}" data-assignment-name="${escapeHtml(name)}" data-assignment-field="role">${roleOptions}</select></label><label class="operation-group-field"><span>2 · Fahrzeug / Reserve</span><select aria-label="Fahrzeug oder Reserve für ${escapeHtml(operationProtocolName(name))}" data-assignment-name="${escapeHtml(name)}" data-assignment-field="group" ${role?"":"disabled"}>${groupOptions}</select></label></article>`;
+  const group=operationAssignments[name]||"",groups=operationAssignmentGroups();
+  if(group==="EM 5/23 TLF")groups.unshift(group);
+  const groupOptions=['<option value="">Fahrzeug / Reserve wählen</option>',...groups.map(value=>`<option value="${escapeHtml(value)}" ${group===value?"selected":""}>${escapeHtml(value)}</option>`)].join("");
+  const complete=operationValidGroup(group);
+  return `<article class="operation-person-chip ${complete?"is-complete":"is-open"}"><div class="operation-person-name"><i aria-hidden="true">${complete?"✓":"–"}</i><strong title="${escapeHtml(operationProtocolName(name))}">${escapeHtml(operationProtocolName(name))}</strong></div><label class="operation-group-field"><span>Fahrzeug / Reserve</span><select aria-label="Fahrzeug oder Reserve für ${escapeHtml(operationProtocolName(name))}" data-assignment-name="${escapeHtml(name)}" data-assignment-field="group">${groupOptions}</select></label></article>`;
 }
 function operationVehicleOverview(group,title,image){
-  const names=operationNames().filter(name=>operationAssignments[name]===group),roles=new Map(names.map(name=>[operationAssignmentRoles[name],name])),hasGf=roles.has("GF"),hasMa=roles.has("Maschinist"),capacity=OP_VEHICLE_CAPACITY[group]||0;
-  return `<article class="operation-vehicle-board ${hasGf&&hasMa?"is-ready":"needs-crew"}" data-operation-board="${escapeHtml(group)}"><div class="operation-vehicle-image"><img src="${image}" alt="${escapeHtml(title)}"><span>${names.length} / ${capacity}</span></div><header><div><small>${escapeHtml(group)}</small><h3>${escapeHtml(title)}</h3></div><div class="operation-readiness"><i class="${hasGf?"ok":"missing"}" title="Gruppenführer">GF ${hasGf?"✓":"!"}</i><i class="${hasMa?"ok":"missing"}" title="Maschinist">MA ${hasMa?"✓":"!"}</i></div></header><div class="operation-board-people">${names.length?names.sort((a,b)=>operationRoleRank(operationAssignmentRoles[a])-operationRoleRank(operationAssignmentRoles[b])).map(operationAssignmentControls).join(""):'<p class="operation-board-empty"><strong>Fahrzeug noch leer</strong><span>Personen über „Zuordnung“ hierher verschieben.</span></p>'}</div></article>`;
+  const names=operationNames().filter(name=>operationAssignments[name]===group||(group==="EM 5/42 LF10"&&operationAssignments[name]==="EM 5/23 TLF")),capacity=OP_VEHICLE_CAPACITY[group]||0;
+  return `<article class="operation-vehicle-board ${names.length?"is-ready":"needs-crew"}" data-operation-board="${escapeHtml(group)}"><div class="operation-vehicle-image"><img src="${image}" alt="${escapeHtml(title)}"><span>${names.length} / ${capacity}</span></div><header><div><small>${escapeHtml(group)}</small><h3>${escapeHtml(title)}</h3></div></header><div class="operation-board-people">${names.length?names.sort((a,b)=>operationProtocolName(a).localeCompare(operationProtocolName(b),"de")).map(operationAssignmentControls).join(""):'<p class="operation-board-empty">Keine Personen zugeordnet.</p>'}</div></article>`;
 }
 function operationStationOverview(selected){
   return `<article class="operation-vehicle-board operation-station-board ${selected?'is-ready':''}"><button type="button" class="operation-station-only" aria-pressed="${selected}" aria-label="Gerätehaus besetzen"><div class="operation-vehicle-image"><img src="taktik-geraetehaus.svg" alt="Symbolbild eines Feuerwehrgerätehauses"><span>${selected?'✓ Ausgewählt':'Auswählen'}</span></div><header><div><small>Alle anwesenden Kräfte · ohne Fahrzeug</small><h3>Gerätehaus besetzen</h3></div></header></button></article>`;
 }
 function operationReserveOverview(){
-  const names=operationNames().filter(name=>String(operationAssignments[name]||"").startsWith("Reserve"));
+  const names=operationNames().filter(name=>["Reserve Einsatzstelle","Reserve Gerätehaus"].includes(operationAssignments[name]));
   return `<article class="operation-reserve-board" data-operation-board="Reserve"><header><div><small>Weitere Kräfte</small><h3>Reserve</h3></div><strong>${names.length}</strong></header><div class="operation-board-people">${names.length?names.map(operationAssignmentControls).join(""):'<p class="operation-board-empty">Noch keine Reserve zugeordnet.</p>'}</div></article>`;
 }
 function operationUnassignedOverview(){
-  const names=operationNames().filter(name=>!operationAssignments[name]).sort((a,b)=>operationProtocolName(a).localeCompare(operationProtocolName(b),"de"));
+  const names=operationNames().filter(name=>!operationValidGroup(operationAssignments[name])).sort((a,b)=>operationProtocolName(a).localeCompare(operationProtocolName(b),"de"));
   return `<article class="operation-unassigned-board" data-operation-board="Offen"><header><div><small>Noch offen</small><h3>Nicht zugeordnet</h3></div><strong>${names.length}</strong></header><div class="operation-board-people">${names.length?names.map(operationAssignmentControls).join(""):'<p class="operation-board-empty">Alle Einsatzkräfte sind einem Bereich zugeordnet.</p>'}</div></article>`;
 }
 function ensureOperationAssignmentStep(){
   let section=byId("operationAssignmentStep");
   if(section)return section;
   section=document.createElement("section");section.id="operationAssignmentStep";section.className="panel operation-assignment-step";
-  section.innerHTML='<div class="flow-stage-heading"><span>3</span><div><strong>Fahrzeuge besetzen</strong><small>Zuerst die Funktion festlegen. Danach wird die Person einem passenden Fahrzeug oder der Reserve zugeordnet.</small></div><div class="operation-heading-actions"><button type="button" class="outline-button operation-clear-assign">Zurücksetzen</button><button type="button" class="primary-button operation-auto-assign">Smart-Vorschlag</button></div></div><div class="operation-assignment-guide"><span><b>1</b> Funktion wählen</span><span><b>2</b> Fahrzeug oder Reserve wählen</span><span><b>3</b> Besetzung prüfen</span></div><div class="operation-vehicle-overview"></div><button type="button" class="outline-button operation-attendance-back">← Personen korrigieren · Schritt 2</button><div class="operation-assignment-footer"><span></span><button type="button" class="primary-button">Weiter zum Einsatzbericht</button></div>';
+  section.innerHTML='<div class="flow-stage-heading"><span>3</span><div><strong>Fahrzeuge zuordnen</strong><small>Für jede Einsatzkraft das tatsächlich genutzte Fahrzeug oder die Reserve auswählen.</small></div><div class="operation-heading-actions"><button type="button" class="outline-button operation-clear-assign">Zurücksetzen</button></div></div><div class="operation-vehicle-overview"></div><button type="button" class="outline-button operation-attendance-back">← Personen korrigieren · Schritt 2</button><div class="operation-assignment-footer"><span></span><button type="button" class="primary-button">Weiter zum Einsatzbericht</button></div>';
   byId("attendanceView").appendChild(section);
   section.querySelector(".operation-vehicle-overview").addEventListener("change",event=>{
-    const select=event.target.closest("select[data-assignment-name]");if(!select)return;
-    const name=select.dataset.assignmentName;
-    if(select.dataset.assignmentField==="role"){
-      const nextRole=select.value,currentGroup=operationAssignments[name]||"";
-      operationAssignmentRoles[name]=nextRole;
-      if(!nextRole){operationAssignments[name]="";}
-      else if(currentGroup&&!operationAllowedGroupsForRole(name,nextRole).includes(currentGroup)){operationAssignments[name]="";showToast("Die bisherige Fahrzeugzuordnung passt nicht zur gewählten Funktion und wurde entfernt.","error");}
-      else if(currentGroup&&operationVehicleGroups().includes(currentGroup)){
-        const owner=operationRoleOwner(currentGroup,nextRole,name);
-        if(owner){operationAssignments[name]="";showToast(`${nextRole} ist auf ${currentGroup} bereits durch ${operationProtocolName(owner)} besetzt. Bitte ein anderes Fahrzeug wählen.`,"error");}
-      }
-    }else if(select.dataset.assignmentField==="group"){
-      const nextGroup=select.value,role=operationAssignmentRoles[name]||"",owner=operationRoleOwner(nextGroup,role,name);
-      const occupied=operationNames().filter(other=>other!==name&&operationAssignments[other]===nextGroup).length,capacity=OP_VEHICLE_CAPACITY[nextGroup]||0;
-      if(nextGroup&&operationVehicleGroups().includes(nextGroup)&&owner){operationAssignments[name]="";showToast(`${role} ist auf ${nextGroup} bereits durch ${operationProtocolName(owner)} besetzt.`,"error");}
-      else if(nextGroup&&capacity&&occupied>=capacity){operationAssignments[name]="";showToast(`${nextGroup} ist mit ${capacity} Personen vollständig besetzt. Eine Überbesetzung ist nicht möglich.`,"error");}
-      else operationAssignments[name]=nextGroup;
-    }
+    const select=event.target.closest('select[data-assignment-field="group"]');if(!select)return;
+    setOperationAssignment(select.dataset.assignmentName,select.value);
     renderOperationAssignmentStep();
   });
   section.querySelector('.operation-vehicle-overview').addEventListener('click',event=>{
     if(event.target.closest('.operation-station-only'))setOperationStationOnly(!operationStationOnly());
   });
   section.querySelector(".operation-attendance-back").onclick=showOperationAttendance;
-  section.querySelector(".operation-auto-assign").onclick=autoAssignOperationCrew;
   section.querySelector(".operation-clear-assign").onclick=()=>{operationAssignments={};operationAssignmentRoles={};renderOperationAssignmentStep();showToast("Zuordnung wurde zurückgesetzt.");};
   section.querySelector(".operation-assignment-footer button").onclick=openOperationReportForm;
   return section;
@@ -212,12 +148,11 @@ function renderOperationAssignmentStep(){
   for(const name of Object.keys(operationAssignments))if(!activeNames.has(name))delete operationAssignments[name];
   for(const name of Object.keys(operationAssignmentRoles))if(!activeNames.has(name))delete operationAssignmentRoles[name];
   if(stationOnly)assignOperationStationCrew();
-  section.querySelector('.flow-stage-heading strong').textContent=stationOnly?'Gerätehaus besetzen':'Fahrzeuge besetzen';
-  section.querySelector('.flow-stage-heading small').textContent=stationOnly?'Alle anwesenden Kräfte besetzen das Gerätehaus. Es wird kein Fahrzeug eingesetzt.':'Zuerst die Funktion festlegen. Danach wird die Person einem passenden Fahrzeug oder der Reserve zugeordnet.';
-  section.querySelector('.operation-assignment-guide').hidden=stationOnly;
+  section.querySelector('.flow-stage-heading strong').textContent=stationOnly?'Gerätehaus besetzen':'Fahrzeuge zuordnen';
+  section.querySelector('.flow-stage-heading small').textContent=stationOnly?'Alle anwesenden Kräfte besetzen das Gerätehaus. Es wird kein Fahrzeug eingesetzt.':'Für jede Einsatzkraft das tatsächlich genutzte Fahrzeug oder die Reserve auswählen.';
   section.querySelector('.operation-heading-actions').hidden=stationOnly;
   section.querySelector(".operation-vehicle-overview").innerHTML=operationStationOverview(stationOnly)+(stationOnly?`<article class="operation-reserve-board"><header><h3>Gerätehausbesetzung</h3><strong>${names.length}</strong></header><div class="operation-board-people">${names.map(name=>`<p>${escapeHtml(operationProtocolName(name))}</p>`).join("")||"<p>Noch keine Einsatzkräfte anwesend.</p>"}</div></article>`:operationUnassignedOverview()+operationVehicleOverview("EM 5/42 LF10","LF10","taktik-lf10.webp")+operationVehicleOverview("EM 5/47 TSF","TSF","taktik-tsf.webp")+operationReserveOverview());
-  const complete=names.filter(name=>operationAssignments[name]&&operationAssignmentRoles[name]).length,errors=validateOperationAssignments();
+  const complete=names.filter(name=>operationValidGroup(operationAssignments[name])).length,errors=validateOperationAssignments();
   const footer=section.querySelector(".operation-assignment-footer"),status=footer.querySelector("span");
   status.innerHTML=`<strong>${complete} von ${names.length} vollständig zugeordnet</strong>${errors.length?`<small>${escapeHtml(errors[0])}${errors.length>1?` · ${errors.length-1} weiterer Hinweis${errors.length===2?"":"e"}`:""}</small>`:"<small>Zuordnung ist gültig.</small>"}`;
   footer.classList.toggle("has-errors",errors.length>0);
@@ -245,7 +180,7 @@ async function showOperationPdfPreview(blob,fileName,onConfirm){
   document.querySelectorAll("#operationPdfPreviewDialog,.operation-pdf-preview-dialog").forEach(node=>{try{node.close?.();}catch(error){}node.remove();});
   const previewUrl=URL.createObjectURL(blob),dialog=document.createElement("dialog");
   dialog.id="operationPdfPreviewDialog";dialog.className="operation-pdf-preview-dialog";
-  dialog.innerHTML=`<div class="operation-preview-shell"><header><div><small>Einsatzprotokoll prüfen</small><h2>PDF-Vorschau</h2><p>${escapeHtml(fileName)}</p></div><a class="secondary" href="${previewUrl}" target="_blank" rel="noopener">PDF groß öffnen</a></header><div class="operation-preview-check"><strong>Bitte vor dem Abschluss prüfen:</strong><span>Namen und Funktionen</span><span>Fahrzeugzuordnung</span><span>Positionen und Seitenumbrüche</span></div><div class="operation-preview-frame-wrap"><iframe title="PDF-Vorschau des Einsatzprotokolls" src="${previewUrl}#toolbar=1&navpanes=0&view=FitH"></iframe></div><footer><button type="button" class="secondary operation-preview-back">Zurück zum Protokoll</button><button type="button" class="primary operation-preview-confirm">Geprüft, Terminpaket speichern</button></footer></div>`;
+  dialog.innerHTML=`<div class="operation-preview-shell"><header><div><small>Einsatzprotokoll prüfen</small><h2>PDF-Vorschau</h2><p>${escapeHtml(fileName)}</p></div><a class="secondary" href="${previewUrl}" target="_blank" rel="noopener">PDF groß öffnen</a></header><div class="operation-preview-check"><strong>Bitte vor dem Abschluss prüfen:</strong><span>Namen</span><span>Fahrzeugzuordnung</span><span>Positionen und Seitenumbrüche</span></div><div class="operation-preview-frame-wrap"><iframe title="PDF-Vorschau des Einsatzprotokolls" src="${previewUrl}#toolbar=1&navpanes=0&view=FitH"></iframe></div><footer><button type="button" class="secondary operation-preview-back">Zurück zum Protokoll</button><button type="button" class="primary operation-preview-confirm">Geprüft, Terminpaket speichern</button></footer></div>`;
   document.body.appendChild(dialog);
   return await new Promise(resolve=>{
     let finished=false;
@@ -256,9 +191,9 @@ async function showOperationPdfPreview(blob,fileName,onConfirm){
     if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
   });
 }
-function operationCsv(d){d=d||collectOperationData();const h=["Datum","Alarmzeit","Ausgerückt","Einsatzstelle erreicht","Einsatzende","Eingerückt","Einsatznummer","Einsatzart","Einsatzstelle","Einsatzleiter","ZvD","Name","Fahrzeug / Reserve","Funktion","Lage beim Eintreffen","Verlauf der Tätigkeit","Personal / Menschenrettung / Verletzungen","Besondere Vorkommnisse","Geräte mit Stückzahlen","Sonstige Geräte","Wasserentnahmestellen","Rohre / Schlauchmaterial","Ölbindemittel / Betriebsstoffe","Weitere Stellen","Alarmierungswege","Reserve Gerätehaus Beginn","Reserve Gerätehaus Ende","Reserve Gerätehaus Minuten"];const common=[d.date,d.times?.alarm||"",d.times?.departed||"",d.times?.arrived||"",d.times?.ended||"",d.times?.returned||"",d.number||"",operationReportType(d),d.location||"",d.leader||"",d.zvd||""];const deviceText=Object.entries(d.deviceAmounts||{}).map(([name,count])=>`${count} × ${name}`).join(", ");const pipeText=[[d.pipes?.c,"C-Rohre"],[d.pipes?.b,"B-Rohre"],[d.pipes?.monitor,"Wasserwerfer"],[d.pipes?.smallExtinguishers,"Kleinlöschgeräte"]].filter(([count])=>Number(count)>0).map(([count,name])=>`${count} × ${name}`).concat(d.pipes?.description?[d.pipes.description]:[]).join(", ");const details=[d.situation||"",d.actions||"",d.persons||"",d.special||"",deviceText,d.deviceOther||"",(d.waterSources||[]).join(", "),pipeText,d.oil?.description||"",(d.agencies||[]).join(", "),(d.alarmMethods||[]).join(", ")];const rows=(d.members||[]).map(n=>[...common,operationProtocolName(n),d.assignments?.[n]||"",d.assignmentRoles?.[n]||"",...details,...(d.assignments?.[n]==="Reserve Gerätehaus"?[operationEffectiveReserveTime(d,n).from,operationEffectiveReserveTime(d,n).to,operationReserveDuration(operationEffectiveReserveTime(d,n))??""]:["","",""])]);return '\ufeff'+[h,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n')}
+function operationCsv(d){d=d||collectOperationData();const h=["Datum","Alarmzeit","Ausgerückt","Einsatzstelle erreicht","Einsatzende","Eingerückt","Einsatznummer","Einsatzart","Einsatzstelle","Einsatzleiter","ZvD","Name","Fahrzeug / Reserve","Lage beim Eintreffen","Verlauf der Tätigkeit","Personal / Menschenrettung / Verletzungen","Besondere Vorkommnisse","Geräte mit Stückzahlen","Sonstige Geräte","Wasserentnahmestellen","Rohre / Schlauchmaterial","Ölbindemittel / Betriebsstoffe","Weitere Stellen","Alarmierungswege","Reserve Gerätehaus Beginn","Reserve Gerätehaus Ende","Reserve Gerätehaus Minuten"];const common=[d.date,d.times?.alarm||"",d.times?.departed||"",d.times?.arrived||"",d.times?.ended||"",d.times?.returned||"",d.number||"",operationReportType(d),d.location||"",d.leader||"",d.zvd||""];const deviceText=Object.entries(d.deviceAmounts||{}).map(([name,count])=>`${count} × ${name}`).join(", ");const pipeText=[[d.pipes?.c,"C-Rohre"],[d.pipes?.b,"B-Rohre"],[d.pipes?.monitor,"Wasserwerfer"],[d.pipes?.smallExtinguishers,"Kleinlöschgeräte"]].filter(([count])=>Number(count)>0).map(([count,name])=>`${count} × ${name}`).concat(d.pipes?.description?[d.pipes.description]:[]).join(", ");const details=[d.situation||"",d.actions||"",d.persons||"",d.special||"",deviceText,d.deviceOther||"",(d.waterSources||[]).join(", "),pipeText,d.oil?.description||"",(d.agencies||[]).join(", "),(d.alarmMethods||[]).join(", ")];const rows=(d.members||[]).map(n=>[...common,operationProtocolName(n),d.assignments?.[n]||"",...details,...(d.assignments?.[n]==="Reserve Gerätehaus"?[operationEffectiveReserveTime(d,n).from,operationEffectiveReserveTime(d,n).to,operationReserveDuration(operationEffectiveReserveTime(d,n))??""]:["","",""])]);return '\ufeff'+[h,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n')}
 async function finishOperation(){return window.finishOperationZip?.()}function resetOperationState(){const draftKey=operationDraftStorageKey();if(draftKey){try{localStorage.removeItem(draftKey)}catch(error){}try{sessionStorage.removeItem(draftKey)}catch(error){}}try{safeStorage.setItem("fw_v1_current_operation_id","")}catch(error){try{localStorage.setItem("fw_v1_current_operation_id","")}catch(innerError){}}currentOperationId="";currentOperationDraft=null;editingOperationArchiveId="";byId("operationReportForm")?.remove();byId("operationAssignmentStep")?.remove()}
-function operationStatisticsData(y){return csvArchive.filter(i=>i.sessionType==="Einsatz"&&String(i.operationData?.date||i.createdAt).startsWith(y))}function renderOperationStatistics(){}function ensureOperationStatisticsPanel(){}function editArchivedOperation(id){if(!requireAdmin("settingsHistoryView"))return;const item=csvArchive.find(entry=>entry.id===id);if(!item?.operationData)return showToast("Für diesen Einsatz fehlen strukturierte Korrekturdaten.","error");const d=structuredClone?structuredClone(item.operationData):JSON.parse(JSON.stringify(item.operationData));editingOperationArchiveId=item.id;currentOperationId=d.id||`op-edit-${Date.now()}`;safeStorage.setItem("fw_v1_current_operation_id",currentOperationId);currentOperationDraft=d;operationAssignments={...(d.assignments||{})};operationAssignmentRoles={...(d.assignmentRoles||{})};entries=entries.filter(e=>e.operationId!==currentOperationId);(d.members||[]).forEach((name,index)=>entries.push({id:`edit-${currentOperationId}-${index}`,date:d.date||today(),time:d.times?.alarm||"",storedName:name,displayName:operationProtocolName(name),status:"Anwesend",role:d.assignmentRoles?.[name]||"",sessionType:"Einsatz",operationId:currentOperationId}));saveEntries();sessionType="Einsatz";currentProbeDate=d.date||systemToday();
+function operationStatisticsData(y){return csvArchive.filter(i=>i.sessionType==="Einsatz"&&String(i.operationData?.date||i.createdAt).startsWith(y))}function renderOperationStatistics(){}function ensureOperationStatisticsPanel(){}function editArchivedOperation(id){if(!requireAdmin("settingsHistoryView"))return;const item=csvArchive.find(entry=>entry.id===id);if(!item?.operationData)return showToast("Für diesen Einsatz fehlen strukturierte Korrekturdaten.","error");const d=structuredClone?structuredClone(item.operationData):JSON.parse(JSON.stringify(item.operationData));editingOperationArchiveId=item.id;currentOperationId=d.id||`op-edit-${Date.now()}`;safeStorage.setItem("fw_v1_current_operation_id",currentOperationId);currentOperationDraft=d;operationAssignments={...(d.assignments||{})};operationAssignmentRoles={...(d.assignmentRoles||{})};entries=entries.filter(e=>e.operationId!==currentOperationId);(d.members||[]).forEach((name,index)=>entries.push({id:`edit-${currentOperationId}-${index}`,date:d.date||today(),time:d.times?.alarm||"",storedName:name,displayName:operationProtocolName(name),status:"Anwesend",role:"",sessionType:"Einsatz",operationId:currentOperationId}));saveEntries();sessionType="Einsatz";currentProbeDate=d.date||systemToday();
 byId("operationReportForm")?.remove();byId("operationAssignmentStep")?.remove();
 chosenMemberIds.clear();pendingMemberStatuses.clear();chosenMemberId="";chosenRole="Anwesend";
 showView("attendanceView");showOperationAttendance();showToast("Einsatz zur Korrektur geladen. Personen in Schritt 2 bearbeiten, anschließend Zuordnung und Bericht prüfen.");}

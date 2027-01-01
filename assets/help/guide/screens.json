@@ -370,5 +370,9 @@
   "geraetehaus-brezel-finale": {
     "width": 1280,
     "height": 720
+  },
+  "geraetehaus-einsatz-fahrzeuge": {
+    "width": 1180,
+    "height": 1258
   }
 }
