@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),release=JSON.parse(fs.readFileSync(path.
  const f=await fixture(),person=f.people[0],token=randomBytes(32).toString('base64url'),nativeCalls=[];
  Object.assign(f.env,{H2O_APNS_TEAM_ID:'VKL57X3H6F',H2O_APNS_KEY_ID:'SYNTHKEY01',H2O_APNS_PRIVATE_KEY:'-----BEGIN PRIVATE KEY----- synthetic'});
  f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(createHash('sha256').update('portal-session:'+token).digest('base64url'),person.alias,person.revision,'fixture-'+person.alias,Date.now(),Date.now()+86400000);
- let remoteBuild=release.build;
+ let remoteBuild=release.build,longScrollMode=0,longScrollStart=0;
  const browser=await (process.env.BROWSER_ENGINE==='webkit'?webkit:chromium).launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
@@ -20,7 +20,14 @@ const root=path.resolve(__dirname,'..'),release=JSON.parse(fs.readFileSync(path.
    if(url.origin==='https://feuerwehr-wasser-deckel-push.522dn4fc5f.workers.dev'){
     if(url.pathname==='/portal/native-push')nativeCalls.push(JSON.parse(req.postData()).action);
     const response=await f.c.worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),...(req.method()==='POST'?{body:req.postData()}:{})}),f.env);
-    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+    let body=await response.text();
+    if(longScrollMode&&url.pathname==='/portal/list'&&response.ok){
+     const result=JSON.parse(body),example=result.events[0],base=longScrollStart;
+     const future={...example,id:'f'.repeat(43),start:base+60*86400000,end:base+60*86400000+3600000};
+     result.events=longScrollMode===2?[{...example,id:'e'.repeat(43),start:base+3*86400000,end:base+3*86400000+3600000},future]:[future];
+     body=JSON.stringify(result);
+    }
+    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
    }
    const file=path.resolve(root,url.pathname.replace(/^\/home\//,''));
    if(url.origin==='https://ffw-wasser.github.io'){
@@ -112,6 +119,24 @@ const root=path.resolve(__dirname,'..'),release=JSON.parse(fs.readFileSync(path.
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('h2o_update_view_v1')),null,'only a one-time update handoff is kept');
   assert.equal(await page.evaluate(()=>history.state.portalPage),'more-brezel');
   assert.equal(await page.locator('#portal-start-reply[open]').count(),0);
+  // Swipe far away from a focused Today row. Verify unchanged results don't
+  // replace scrollable DOM, and changed earlier appointments retain viewport
+  // position under actual WebKit as well as Chromium.
+  longScrollStart=Date.now();longScrollMode=1;
+  await page.evaluate(()=>DeckelMobile.jump('portal-section'));
+  await page.locator('.portal-agenda-entry[data-event-id="'+'f'.repeat(43)+'"]').waitFor();
+  await page.getByRole('button',{name:'Zu heute springen'}).click();
+  const viewport=page.locator('#deckel-main');
+  await viewport.evaluate(n=>{const target=n.querySelectorAll('.portal-agenda-day-row')[25];n.scrollTo({top:n.scrollTop+target.getBoundingClientRect().top-n.getBoundingClientRect().top,behavior:'instant'});window.qaOriginalRow=target;});
+  const anchor=()=>viewport.evaluate(n=>{const top=n.getBoundingClientRect().top,edge=top+n.querySelector('.portal-agenda-month-bar').getBoundingClientRect().height,row=Array.from(n.querySelectorAll('.portal-agenda-day-row')).find(d=>d.getBoundingClientRect().bottom>edge);return {day:row.dataset.day,offset:row.getBoundingClientRect().top-top,scroll:n.scrollTop};});
+  const beforeScroll=await anchor();assert.ok(beforeScroll.scroll>100);
+  await page.evaluate(()=>DeckelReload({checkUpdate:false}));
+  assert.equal(await page.evaluate(()=>qaOriginalRow.isConnected),true,'identical member refresh retains DOM');
+  assert.ok(Math.abs((await anchor()).scroll-beforeScroll.scroll)<2);
+  longScrollMode=2;await page.evaluate(()=>DeckelReload({checkUpdate:false}));
+  const updatedScroll=await anchor(),originalRowOffset=await viewport.evaluate((n,day)=>n.querySelector('[data-day="'+day+'"]').getBoundingClientRect().top-n.getBoundingClientRect().top,beforeScroll.day);assert.ok(updatedScroll.scroll>beforeScroll.scroll,'earlier event increases scroll offset');assert.ok(Math.abs(originalRowOffset-beforeScroll.offset)<3,'new event above viewport retains the same date and offset');
+  assert.equal(await page.evaluate(()=>document.activeElement?.dataset.today==='true'),false);
+  longScrollMode=0;
   const removed=page.waitForResponse(r=>new URL(r.url()).pathname==='/portal/native-push'&&JSON.parse(r.request().postData()).action==='unsubscribe');
   await page.evaluate(()=>H2OPortal.clear());
   await removed;

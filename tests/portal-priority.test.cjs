@@ -3,7 +3,7 @@ const source=fs.readFileSync('js/features/portal/portal-member.js','utf8');
 class Node{
  constructor(tag='div',text=''){this.classList={add:(value)=>{this.className=((this.className||'')+' '+value).trim();}};this.tagName=tag;this.textContent=text;this.children=[];this.dataset={};this.open=false;this.hidden=false;}
  get childElementCount(){return this.children.length;}
- append(...nodes){for(const node of nodes)node.parentElement=this;this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}
+ append(...nodes){for(const node of nodes)node.parentElement=this;this.children.push(...nodes);}replaceChildren(...nodes){this.children=[];this.append(...nodes);}
  setAttribute(name,value){(this.attributes??={})[name]=value;}
  hasAttribute(name){return Object.hasOwn(this.attributes||{},name);}
  toggleAttribute(name,on){if(on)this.setAttribute(name,'');else if(this.attributes)delete this.attributes[name];}focus(){this.focused=true;}scrollIntoView(){this.scrolled=true;}
@@ -13,7 +13,7 @@ class Node{
 function fixture(search=''){
  const nodes=new Map(),events=new Node(),find=id=>[events,...events.querySelectorAll('details'),...events.querySelectorAll('article')].find(n=>n.id===id)||nodes.get(id);
  for(const id of ['portal-events','portal-birthday','portal-priority','portal-priority-text'])nodes.set(id,id==='portal-events'?events:new Node());
- const c=vm.createContext({latestResult:null,Date,Intl,URL,URLSearchParams,location:{search,href:'https://ffw-wasser.github.io/home/deckel.html'+search+'#example'},history:{state:{portalPage:'portal-section'},replaceState(state,_,url){this.state=state;this.url=url;}},deepLinkDone:false,linkedPaintReady:false,busy:false,pending:null,$:id=>find('portal-'+id),node:(tag,text)=>new Node(tag,text),document:{getElementById:find}});
+ const c=vm.createContext({latestResult:null,agendaSignature:null,agendaMoving:()=>false,g:{},Date,Intl,URL,URLSearchParams,location:{search,href:'https://ffw-wasser.github.io/home/deckel.html'+search+'#example'},history:{state:{portalPage:'portal-section'},replaceState(state,_,url){this.state=state;this.url=url;}},deepLinkDone:false,linkedPaintReady:false,busy:false,pending:null,$:id=>find('portal-'+id),node:(tag,text)=>new Node(tag,text),document:{getElementById:find}});
  vm.runInContext(source.slice(source.indexOf(' const evidenceDate'),source.indexOf(' async function refreshEvidence')),c);
  vm.runInContext(source.slice(source.indexOf(' const date='),source.indexOf(' async function api')),c);
  vm.runInContext(source.slice(source.indexOf(' function responseBadge('),source.indexOf(' async function reply')),c);
@@ -160,8 +160,8 @@ test('Nachweishinweis öffnet aus anderen Seiten die Nachweisseite und die betro
 
 test('Automatische Aktualisierung läuft auch auf der eigenen Nachweisseite und pausiert auf dem Deckel',()=>{
  const views=new Map([['portal-page-terms',{hidden:true}],['portal-page-evidence',{hidden:false}]]);let scheduled=0;
- const c=vm.createContext({timer:null,visible:true,startupReplyRequest:null,document:{hidden:false,getElementById:id=>views.get(id)},clearTimeout(){},refresh(){},setTimeout:(_,delay)=>{assert.equal(delay,60000);scheduled++;return scheduled;}});
- vm.runInContext(source.slice(source.indexOf(' function schedule()'),source.indexOf(' const evidenceDate')),c);c.schedule();assert.equal(scheduled,1);views.get('portal-page-evidence').hidden=true;c.schedule();assert.equal(scheduled,1);
+ const c=vm.createContext({timer:null,visible:true,startupReplyRequest:null,agendaTouch:false,agendaScrollAt:-Infinity,Date,g:{},document:{hidden:false,getElementById:id=>views.get(id)},clearTimeout(){},refresh(){},setTimeout:(_,delay)=>{assert.equal(delay,60000);scheduled++;return scheduled;}});
+ vm.runInContext(source.slice(source.indexOf(' function agendaNow()'),source.indexOf(' const evidenceDate')),c);c.schedule();assert.equal(scheduled,1);views.get('portal-page-evidence').hidden=true;c.schedule();assert.equal(scheduled,1);
 });
 
 test('Nachweiskarten zeigen den Status in der Übersicht und die Frist beim Öffnen',async()=>{
@@ -368,4 +368,25 @@ test('Terminleiste verwendet dieselben gesetzlichen Feiertage und Ferien wie der
  assert.deepEqual(marks('2027-01-09'),[['Ende: Weihnachtsferien','school']]);
  assert.equal(row('2027-01-09').querySelector('.portal-agenda-day-mark').dataset.boundary,'end');
  assert.equal(row('2027-01-10').dataset.schoolHoliday,undefined);
+});
+test('Unveränderte Termine behalten ihre DOM-Knoten und Aktionen verwenden immer die aktuelle Antwortversion',()=>{
+ const f=fixture(),e={...event('stable',Date.now()+60000),version:1};let used;
+ f.c.reply=(current,value)=>{used={current,value};};
+ f.c.paint({events:[e],uncertainReplies:true,fetchedAt:1});
+ const entry=f.events.querySelector('.portal-agenda-entry'),newEvent={...e};
+ f.c.paint({events:[newEvent],uncertainReplies:true,fetchedAt:2});
+ assert.equal(f.events.querySelector('.portal-agenda-entry'),entry);
+ entry.querySelector('.portal-agenda-status').onclick();
+ entry.querySelector('.portal-agenda-first-reply').querySelectorAll('button')[0].onclick();
+ assert.equal(used.current,newEvent);assert.equal(used.value,'yes');
+ f.c.paint({events:[{...newEvent,version:2,status:'yes'}],uncertainReplies:true,fetchedAt:3});
+ assert.notEqual(f.events.querySelector('.portal-agenda-entry'),entry);
+});
+test('Automatische Kalenderabfrage wartet bis Touch und Nachlauf beendet sind',()=>{
+ let now=1000,callback,delay,calls=0;
+ const c=vm.createContext({timer:null,visible:true,agendaTouch:true,agendaScrollAt:-Infinity,g:{performance:{now:()=>now}},Date,document:{hidden:false,getElementById:()=>({hidden:false})},clearTimeout(){},setTimeout:(fn,ms)=>{callback=fn;delay=ms;return 1;},refresh:(cb,options)=>{assert.equal(options.automatic,true);calls++;}});
+ vm.runInContext(source.slice(source.indexOf(' function agendaNow()'),source.indexOf(' const evidenceDate')),c);
+ c.scheduledRefresh();assert.equal(delay,500);assert.equal(calls,0);
+ c.agendaTouch=false;c.agendaScrollAt=now;now+=200;callback();assert.equal(calls,0);
+ now+=600;callback();assert.equal(calls,1);
 });
