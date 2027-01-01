@@ -73,7 +73,7 @@ function openOperationReportForm(){
   window.SmartWorkflow?.operationForm?.();
   populateOperationForm(restoreOperationDraft()||{date:today()});
   syncHomeFlowProgress?.(4);
-  requestAnimationFrame(function(){form.scrollIntoView({behavior:"smooth",block:"start"});});
+  requestAnimationFrame(function(){if(!form.hidden&&!form.contains(document.activeElement))form.scrollIntoView({behavior:"instant",block:"start"});});
 }
 // Record the actual vehicle or reserve assignment after the incident, not a tactical proposal.
 function operationVehicleGroups(){return ["EM 5/42 LF10","EM 5/47 TSF"]}
