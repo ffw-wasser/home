@@ -277,5 +277,5 @@
   g.addEventListener('resize',fitKeyboard);
   sync();
  }
- g.DeckelMobile={show,jump,sync,finishStart,suspend,hasResume,saveUpdateView,takeUpdateView,resumeReply:()=>resumeView?.replyPrompt===true,isResources:()=>resources};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ g.DeckelMobile={show,jump,sync,finishStart,cancelAutomaticFocus:()=>{pendingStartFocus=false;forgetResume();},suspend,hasResume,saveUpdateView,takeUpdateView,resumeReply:()=>resumeView?.replyPrompt===true,isResources:()=>resources};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);

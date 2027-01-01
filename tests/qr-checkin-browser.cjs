@@ -102,8 +102,8 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
  assert.deepEqual(errors,[]);await page.close();
  // Real portal layout: the QR action is a separate navigation item.
  const portal=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),portalErrors=[];let submissions=0,statusReads=0;portal.on('pageerror',e=>portalErrors.push(e.message));
- const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0,calendarAccentColors:['#00AA77']};let layoutLeader=false,layoutSecond=false,layoutGuest=false,layoutSameDay=false;
- await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutSameDay?[event,{...event,id:'qr-layout-same-day',start:event.start+1}]:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
+ const stamp=Date.now(),event={id:'qr-layout-test',title:'Allgemeine Probe · Technische Hilfe und Fahrzeugkunde',kind:'probe',sessionType:'Probe',attendanceType:'Allgemeine Probe',approved:true,start:stamp+86400000,end:stamp+90000000,location:'Gerätehaus Wasser',clothing:'Einsatzkleidung',status:'open',version:0,calendarAccentColors:['#00AA77']};let layoutLeader=false,layoutSecond=false,layoutGuest=false,layoutSameDay=false,layoutBeforeAnchor=false;
+ await portal.route('**/*',route=>{const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.replace(/^\/home\//,''));if(u.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});if(u.pathname==='/portal/checkin-submit'){assert.equal(route.request().postDataJSON().code,code);submissions++;return route.fulfill({json:{window:'00000000-0000-4000-8000-000000000001',state:'pending'}});}if(u.pathname==='/portal/checkin-status'){statusReads++;return route.fulfill({json:{state:'recorded'}});}if(u.origin==='https://qr.example.workers.dev')return route.fulfill({json:{configured:true,uncertainReplies:true,fetchedAt:stamp,stale:false,leader:layoutLeader,fitnessTrainer:layoutGuest,events:layoutBeforeAnchor?[{...event,id:'qr-before-anchor',start:Date.parse('2027-01-05T18:00:00Z'),end:Date.parse('2027-01-05T19:00:00Z')},event]:layoutSameDay?[event,{...event,id:'qr-layout-same-day',start:event.start+1}]:layoutSecond?[event,{...event,id:'qr-layout-later',start:stamp+172800000,end:stamp+176400000}]:[event],evidence:{version:1,medical:{g262:'',g263:''},breathing:null,driver:null},syncedAt:stamp}});return route.abort();});
  await portal.goto('https://ffw-wasser.github.io/home/deckel.html');await portal.locator('#h2oStartup').waitFor({state:'hidden'});await portal.waitForFunction(()=>globalThis.DeckelMobile&&globalThis.H2OPortal);assert.equal(await portal.locator('#memberCheckinButton').isVisible(),false,'hidden before portal opens');
  await portal.evaluate(async()=>{H2OIdentity.credentials=()=>({alias:'synthetic'});H2OIdentity.session=()=>({token:'synthetic-session',alias:'synthetic',revision:'test'});await H2OPortal.render({actions:{central:true,origin:'https://qr.example.workers.dev',capability:'a'.repeat(43),revision:'test'}});document.getElementById('h2o-onboarding')?.dispatchEvent(new Event('cancel',{cancelable:true}));DeckelMobile.show(true);});await portal.locator('.portal-agenda-entry').first().waitFor();
  const rail=portal.locator('.portal-agenda-day-row');
@@ -382,6 +382,29 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
   const row=await rail.first().boundingBox(),bar=await december.boundingBox();
   assert.ok(row.y>=bar.y+bar.height-1&&row.y<(await main.boundingBox()).y+height/2,JSON.stringify({row,bar,width,height,scale,main:await main.boundingBox(),details:await rail.first().evaluate(n=>[getComputedStyle(n).scrollMarginBlockStart,document.getElementById('deckel-main').scrollTop])}));
  }
+ // A previously focused Today row must not pull the member back during
+ // periodic calendar updates. Identical results retain the live DOM, and
+ // changed earlier dates preserve the visible day and its viewport offset.
+ await portal.setViewportSize({width:390,height:780});
+ await portal.evaluate(()=>document.documentElement.style.fontSize='100%');
+ await todayJump.click();await toDate('2027-01-15');
+ const visibleAnchor=()=>main.evaluate(n=>{
+  const top=n.getBoundingClientRect().top,edge=top+n.querySelector('.portal-agenda-month-bar').getBoundingClientRect().height;
+  const row=Array.from(n.querySelectorAll('.portal-agenda-day-row')).find(d=>d.getBoundingClientRect().bottom>edge);
+  return {day:row.dataset.day,offset:row.getBoundingClientRect().top-top,scroll:n.scrollTop};
+ });
+ const oldAnchor=await visibleAnchor();
+ await portal.evaluate(()=>window.qaOriginalAgendaRow=document.querySelector('[data-day="2027-01-15"]'));
+ await reloadAppointments();
+ assert.equal(await portal.evaluate(()=>document.querySelector('[data-day="2027-01-15"]')===qaOriginalAgendaRow),true,'identical appointments keep the actual DOM node');
+ assert.ok(Math.abs((await visibleAnchor()).scroll-oldAnchor.scroll)<2,'unchanged refresh retains scrollTop');
+ layoutBeforeAnchor=true;await reloadAppointments();
+ const newAnchor=await visibleAnchor();assert.equal(newAnchor.day,oldAnchor.day);assert.ok(Math.abs(newAnchor.offset-oldAnchor.offset)<3,'new appointment above viewport preserves the same day and offset');
+ assert.ok(newAnchor.scroll>oldAnchor.scroll,'earlier event increases offset without a visible jump');
+ assert.equal(await portal.evaluate(()=>document.activeElement?.dataset.today==='true'),false,'never refocus Today above the viewport');
+ layoutBeforeAnchor=false;await reloadAppointments();
+ const afterRemoval=await visibleAnchor();assert.equal(afterRemoval.day,oldAnchor.day);assert.ok(Math.abs(afterRemoval.offset-oldAnchor.offset)<3,'removing earlier appointment also retains visible day');
+ await todayJump.click();assert.equal(await rail.first().evaluate(n=>n===document.activeElement),true,'explicit Today remains functional');
  await portal.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
  await portal.clock.setFixedTime(new Date());
  // A link opened externally can wait for sign-in on a fresh page.
