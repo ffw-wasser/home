@@ -738,7 +738,8 @@
  const list=$('events');
  const restoreTodayFocus=document.activeElement?.dataset?.today==='true';
  const restoreAutomaticFocus=restoreTodayFocus&&document.activeElement?.dataset.agendaAutoFocus==='true';
- const scroller=document.getElementById('deckel-main'),previousScroll=deepLinkDone?scroller?.scrollTop:undefined;
+ const scroller=document.getElementById('deckel-main'),agendaVisible=!document.getElementById('portal-page-terms')?.hidden,previousScroll=agendaVisible&&list.childElementCount?scroller?.scrollTop:undefined;
+ const openChoices=new Set(agendaVisible?Array.from(list.querySelectorAll('.portal-agenda-status[aria-expanded="true"]'),button=>button.closest('.portal-agenda-entry')?.dataset.eventId):[]);
  list.replaceChildren();
  const now=Date.now(),upcoming=eventSections(result.events,now),today=calendarDay(now);
  if(result.configured===false)return;
@@ -796,7 +797,9 @@
    const status=node('strong');status.setAttribute('role','status');if(!event.observerOnly&&event.start<=Date.now())status.textContent='Rückmeldung geschlossen';status.className='portal-answer portal-answer-'+event.status;card.append(status);
 
    const cardDate=node('time');cardDate.className=date.className;cardDate.dateTime=date.dateTime;cardDate.setAttribute('aria-label',[agendaDateFormat.format(stamp),...(globalThis.PublicHolidays?.forDay(day)??[]).map(h=>h.name),...(globalThis.SchoolHolidays?.forDay(day)??[]).map(h=>h.name)].join(' · '));if(day===today)cardDate.setAttribute('aria-current','date');cardDate.append(node('span',agendaWeekdayFormat.format(stamp).replace(/\.$/,'')),node('strong',day.slice(-2)));
-   content.append(agendaEntry(event,card,result,{featured,date:cardDate}));
+   const entry=agendaEntry(event,card,result,{featured,date:cardDate});
+   if(openChoices.has(event.id)&&entry.querySelector('.portal-agenda-status')?.dataset.locked==='false')setFirstReply(entry,true);
+   content.append(entry);
   }
  }
  linkedPaintReady=result.stale!==true;

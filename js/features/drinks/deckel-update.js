@@ -24,7 +24,9 @@
   try{if(await check())completed=await reload();else{await g.DeckelReload?.({checkUpdate:false});completed=true;}return completed;}
   finally{if(completed)nextRefreshAt=Date.now()+10000;refreshing=false;if(hint&&(completed||(hint.querySelector?.('[data-pull-label]')?.textContent||hint.textContent)==='Wird aktualisiert …'))hint.hidden=true;}
  }
- function blocked(){
+ function blocked({protectDialog=false}={}){
+  if(document.hidden)return 'Aktualisierung wird beim nächsten Öffnen fortgesetzt.';
+  if(protectDialog&&document.querySelector('dialog[open]'))return 'Bitte zuerst das geöffnete Fenster schließen.';
   const messages=[];
   if(g.PortalEvidenceEditor?.hasUnsaved?.())messages.push('Status: Die Nachweiseingabe zuerst speichern oder abbrechen. Bei unbestätigter Speicherung erneut prüfen.');
   if(g.DeckelActions?.hasUnsaved?.())messages.push('Mein Deckel: Vorgemerkte Getränke zuerst speichern oder verwerfen. Bei einer gesendeten Buchung die Speicherung erneut prüfen.');
@@ -36,7 +38,7 @@
   const reason=blocked();if(reason){feedback(reason);return false;}
   const applied=await g.AppRelease?.apply({guard:blocked});if(!applied&&g.AppRelease?.error)feedback(g.AppRelease.error);return Boolean(applied);
  }
- async function startup(){if(document.querySelector('dialog[open]')||g.H2OIdentity?.isBusy?.()||blocked()||!g.AppRelease?.start)return false;const ready=g.AppRelease.start({guard:blocked});g.DeckelStartup?.begin();return ready;}
+ async function startup(){const guard=()=>blocked({protectDialog:true});if(g.H2OIdentity?.isBusy?.()||guard()||!g.AppRelease?.start)return false;const ready=g.AppRelease.start({guard});g.DeckelStartup?.begin();return ready;}
  function initPullRefresh(){
   const main=$('deckel-main'),hint=$('deckel-pull-refresh');if(!main||!hint)return;
   let pull=null,suppressClickUntil=0;

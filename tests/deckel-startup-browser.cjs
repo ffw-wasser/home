@@ -70,7 +70,7 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  assert.equal(await signed.locator('#deckel-main').evaluate(main=>main.scrollTop),0,'the opening position is reset after the splash');
  assert.equal(await signed.evaluate(()=>document.activeElement.id),'portal-menu-title','the heading receives focus after becoming interactive');
  await signed.locator('#qa-start-scroll-spacer').evaluate(spacer=>spacer.remove());
- calendar.release();await signed.waitForFunction(()=>!DeckelReload.isLoading());await startReply.waitFor();await signed.keyboard.press('Escape');await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');assert.equal(await signed.locator('#portal-menu-title').textContent(),'Termine');
+ calendar.release();await signed.waitForFunction(()=>!DeckelReload.isLoading());await signed.locator('#portal-page-deckel').waitFor({state:'visible'});assert.equal(await signed.locator('#portal-menu-title').textContent(),'Mein Deckel');assert.equal(await startReply.count(),0,'resume does not interrupt the restored page with a calendar prompt');
  // The native widget opens the selected event through this exact entry point.
  const nextId=await signed.locator('.portal-agenda-entry article').first().getAttribute('id');
  calendar=gate();calendarStarted=gate();
@@ -102,11 +102,18 @@ const wait=promise=>{let timer;return Promise.race([promise,new Promise((_,rejec
  // A second calendar paint (such as the visibility refresh) must not scroll back.
  await signed.evaluate(()=>DeckelReload({checkUpdate:false}));
  assert.equal(await inView(),true,'calendar refresh preserves widget position');
- // Normal resume without a widget still returns to today, without the blue outline.
+ // Normal resume without a new widget link keeps the previous calendar position.
+ const previousScroll=await signed.locator('#deckel-main').evaluate(n=>n.scrollTop);
  await signed.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
  await signed.locator('#h2oStartup').waitFor({state:'hidden'});
- await signed.waitForFunction(()=>document.activeElement?.dataset.today==='true');
- assert.equal(await signed.locator('[data-today=true]').evaluate(n=>getComputedStyle(n).outlineStyle),'none','automatic Today focus is unobtrusive');
+ await signed.waitForFunction(()=>!DeckelReload.isLoading());
+ assert.ok(Math.abs(await signed.locator('#deckel-main').evaluate(n=>n.scrollTop)-previousScroll)<3,'resume retains the calendar position');
+ assert.equal(await inView(),true,'previous appointment remains visible');
+ // After the privacy reload the old widget link is no longer active; a routine
+ // data refresh must independently keep the user's scroll position.
+ assert.equal(await signed.evaluate(()=>H2OPortal.hasFocusedEvent()),false);
+ await signed.evaluate(()=>DeckelReload({checkUpdate:false}));
+ assert.ok(Math.abs(await signed.locator('#deckel-main').evaluate(n=>n.scrollTop)-previousScroll)<3,'normal calendar refresh retains the previous scroll position');
  answeredWidgetId=null;
  // A cold start via a link to the same unanswered next appointment also prompts.
  await signed.goto(base+'deckel.html?event='+nextId.replace('portal-event-',''));

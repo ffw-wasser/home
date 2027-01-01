@@ -11,3 +11,10 @@ for(const options of [{},{remote:'20261029.6'},{remote:'invalid'},{offline:true}
 test('Start bleibt während Versionsprüfung gesperrt und wird bei fehlendem Update freigegeben',async()=>{let resolve;const hold=new Promise(r=>resolve=r),f=fixture({hold});assert.equal(f.api.pending,true);resolve();await f.api.ready;assert.equal(f.api.pending,false);});
 test('Manuelles Update prüft laufende Arbeit auch nach dem Herunterladen nochmals',async()=>{let blocked=false;const f=fixture({duringDownload:()=>blocked=true});await f.api.ready;f.server.build=f.server.html='20261029.8';assert.equal(await f.api.apply({guard:()=>blocked?'Eingabe offen':''}),false);assert.equal(f.targets.length,0);assert.match(f.api.error,/Eingabe offen/);});
 test('Wiederholte Prüfungen werden zusammengefasst und warten nicht auf SW-Aktivierung',async()=>{let resolve;const f=fixture({hold:new Promise(r=>resolve=r),remote:'20261029.8'});f.c.navigator.serviceWorker.getRegistration=()=>new Promise(()=>{});const a=f.api.check(),b=f.api.check();resolve();await Promise.all([a,b,f.api.ready]);assert.equal(f.calls.filter(c=>c.url.startsWith('app-release')).length,1);assert.equal(f.targets.length,1);});
+test('Portalupdate wartet auf die Ansichtsübergabe; bei deren Fehler wird nicht neu geladen',async()=>{
+ const f=fixture({portal:true});await f.api.ready;f.server.build=f.server.html='20261029.8';let saved=[];
+ f.c.DeckelMobile={saveUpdateView:async build=>{saved.push(build);return false;}};
+ assert.equal(await f.api.apply(),false);assert.deepEqual(saved,['20261029.8']);assert.equal(f.targets.length,0);
+ f.c.DeckelMobile.saveUpdateView=async build=>{saved.push(build);const destination=new URL(f.c.location.href);destination.searchParams.set('event','chosen');f.c.location.href=destination.href;return true;};
+ assert.equal(await f.api.apply(),true);assert.equal(f.targets.length,1);assert.equal(f.targets[0].searchParams.get('event'),'chosen');
+});

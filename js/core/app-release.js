@@ -28,9 +28,12 @@
    if(verified!==remote&&!newer(verified,remote)){lastError='Die neue Version wird noch bereitgestellt.';return false;}
    if(startup&&document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
    lastError=guard();if(lastError)return false;
+   // Save only the navigation handoff after verification, not protected data.
+   if(portal&&g.DeckelMobile?.saveUpdateView&&!(await g.DeckelMobile.saveUpdateView(verified))){lastError='Die geöffnete Ansicht kann gerade nicht übernommen werden. Bitte später aktualisieren.';return false;}
+   lastError=guard();if(lastError)return false;
    // Versioned resources bypass the old cache; do not delay startup for SW activation.
    try{void g.navigator?.serviceWorker?.getRegistration().then(r=>r?.update()).catch(()=>{});}catch{}
-   url.searchParams.set(parameter,verified);redirecting=true;if(startup)pending=true;g.location.replace(url.href);return true;
+   const destination=new URL(g.location.href);destination.searchParams.set(parameter,verified);redirecting=true;if(startup)pending=true;g.location.replace(destination.href);return true;
   }catch{lastError='Aktualisierung nicht möglich. Bitte später erneut versuchen.';return false;}})();
   try{return await applying;}finally{applying=null;}
  }

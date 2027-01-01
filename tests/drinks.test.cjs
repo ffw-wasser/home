@@ -457,8 +457,8 @@ test('Historische Geldboni nach ausdrücklicher Punkteeinlösung werden bei Zahl
  a=M.append(a,{...adminRemoval('legacy-point-wine','legacy-point-wine-delete'),drink:'wine',cents:300,createdAt:'2026-10-10T10:01:00Z'});assert.equal(M.rewardState(a,null).pointUnits,0);
 });
 test('Admin kann Bier, Wein und Zahlung atomar bereinigen; verlorene Antwort wiederholt keine Stornos',async()=>{
- const {S,M,ctx}=app();await S.bookMany('a',[modernDrink('bulk-admin-beer'),modernDrink('bulk-admin-wine','wine')],'null');await S.book('a',{...deposit('bulk-admin-paid',450),createdAt:new Date().toISOString()},'null');
- const entries=[{...adminRemoval('bulk-admin-beer','bulk-admin-remove-beer'),createdAt:'2027-01-01T10:00:00Z'},{...adminRemoval('bulk-admin-wine','bulk-admin-remove-wine'),drink:'wine',cents:300,createdAt:'2027-01-01T10:00:00Z'}, {...reversal('bulk-admin-remove-payment','bulk-admin-paid',450),createdAt:'2027-01-01T10:00:00Z'}];ctx.loseReply=true;
+ const {S,M,ctx}=app(),now=new Date().toISOString();await S.bookMany('a',[modernDrink('bulk-admin-beer'),modernDrink('bulk-admin-wine','wine')],'null');await S.book('a',{...deposit('bulk-admin-paid',450),createdAt:now},'null');
+ const entries=[{...adminRemoval('bulk-admin-beer','bulk-admin-remove-beer'),createdAt:now},{...adminRemoval('bulk-admin-wine','bulk-admin-remove-wine'),drink:'wine',cents:300,createdAt:now}, {...reversal('bulk-admin-remove-payment','bulk-admin-paid',450),createdAt:now}];ctx.loseReply=true;
  const a=await S.adminDelete('a',entries);assert.equal(M.totals(a).balance,0);assert.equal(M.totals(a).count,0);assert.equal(M.rewardState(a,null).prepaid,0);assert.equal((await S.adminDelete('a',entries)).bookings.length,6);
 });
 test('Eine ungültige Admin-Bereinigung übernimmt keine gültigen Teilstornos und benötigt Adminfreigabe',async()=>{

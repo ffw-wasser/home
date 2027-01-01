@@ -1,6 +1,6 @@
 /* Separate portal screens. Personal credentials remain in the URL fragment. */
 (function(g){
- 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},pendingStartFocus=false;
+ 'use strict';const $=id=>document.getElementById(id),pages={'training-breathing':'training-breathing','breathing-basics':'breathing-basics','breathing-emergency':'breathing-emergency','portal-section':'terms','portal-evidence':'evidence',account:'deckel','portal-points':'points','portal-challenge':'challenge','deckel-more':'more','more-brezel':'more-brezel','more-bundesliga':'more-bundesliga','more-hydrants':'more-hydrants','more-training':'more-training','training-competition':'training-competition','competition-bronze':'competition-bronze','competition-silver':'competition-silver','competition-gold':'competition-gold','training-radio':'training-radio','radio-device':'radio-device','radio-status':'radio-status','radio-examples':'radio-examples','radio-videos':'radio-videos','more-regulations':'more-regulations','more-year-plan':'more-year-plan','more-water':'more-water','more-security':'more-security','more-breathing':'more-breathing','more-contacts':'more-contacts','more-help':'more-help','theater-phone-section':'theater'},layoutKey='h2o_portal_layout_v1',maxMainTiles=4,defaultLayout={main:['portal-section','account'],more:['portal-evidence','more-training','more-year-plan','more-breathing','more-hydrants','more-water','more-regulations','more-contacts','more-help','more-security','theater-phone-section','more-bundesliga','more-brezel']};let visible=false,resources=false,current='portal-section',gesture=null,layout={main:[...defaultLayout.main],more:[...defaultLayout.more]},pendingStartFocus=false,resumeView=null,resumeOwner=null;
  const moreGroups={
   'more-training':'more-group-knowledge-tiles','more-regulations':'more-group-knowledge-tiles',
   'more-hydrants':'more-group-operations-tiles','more-water':'more-group-operations-tiles',
@@ -27,18 +27,57 @@
   });
  }
  function sync(){gesture=null;const showBrezel=!resources&&brezelAllowed();for(const element of document.querySelectorAll?.('[data-brezel-members]')||[])element.hidden=!showBrezel;const pending=audiencePending();for(const tile of document.querySelectorAll?.('[data-portal-tile]')||[]){if(guestPages.has(tile.dataset.portalTile))continue;if(pending)tile.setAttribute('data-audience-pending','');else tile.removeAttribute('data-audience-pending');}const trainingAllowed=g.H2OPortal?.hasAccess?.()===true&&!pending&&g.H2OPortal?.isFitnessTrainer?.()!==true;for(const tile of document.querySelectorAll?.('[data-portal-tile="more-training"],[data-deckel-target="more-training"]')||[])tile.hidden=!trainingAllowed;if((trainingPages.has(current)&&!trainingAllowed)||guestBlocked(current))current='portal-section';if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(current))current='portal-section';if(resources&&!publicPages.has(current))current='more-help';document.body?.classList?.toggle('portal-resources-only',resources);if($('portal-resource-panel'))$('portal-resource-panel').hidden=!resources;if($('portal-offline-entry'))$('portal-offline-entry').hidden=visible;for(const [id,page] of Object.entries(pages)){const wrapper=$('portal-page-'+page);if(wrapper){wrapper.hidden=!visible||id!==current;for(const back of wrapper.querySelectorAll?.('.portal-more-back')||[])back.hidden=resources||(id!=='more-brezel'&&layout.main.includes(id));}}document.body?.classList?.toggle('theater-mode',visible&&current==='theater-phone-section');if($('deckel-nav'))$('deckel-nav').hidden=!visible||resources||current==='theater-phone-section'||current==='portal-challenge'||current==='more-brezel';paint();}
- function jump(id,remember=true){if(id==='phone-menu')id='account';if(guestBlocked(id))return false;if(trainingPages.has(id)&&(!g.H2OPortal?.hasAccess?.()||g.H2OPortal?.isFitnessTrainer?.()))return false;if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(id))return false;if(resources&&!publicPages.has(id))return false;if(!visible||!pages[id])return;const target=$(id);if(!target)return;const previousPage=current,changed=id!==current;if(changed&&current==='theater-phone-section'&&g.TheaterPhone?.beforeLeave?.()===false)return false;current=id;pendingStartFocus=false;
+ function jump(id,remember=true){if(id==='phone-menu')id='account';if(id==='portal-section')forgetResume();if(guestBlocked(id))return false;if(trainingPages.has(id)&&(!g.H2OPortal?.hasAccess?.()||g.H2OPortal?.isFitnessTrainer?.()))return false;if(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(id))return false;if(resources&&!publicPages.has(id))return false;if(!visible||!pages[id])return;const target=$(id);if(!target)return;const previousPage=current,changed=id!==current;if(changed&&current==='theater-phone-section'&&g.TheaterPhone?.beforeLeave?.()===false)return false;current=id;pendingStartFocus=false;forgetResume();
   if(id==='deckel-more'){const group=$(moreGroups[previousPage])?.parentElement;if(group?.tagName==='DETAILS')group.open=true;}
   if(id==='account'){const recent=$('deckel-recent-details');if(recent)recent.open=false;}
   if(changed&&remember&&g.history?.pushState)g.history.pushState({...g.history.state,portalPage:id},'');sync();if(target.tagName==='DETAILS')target.open=true;
   const wrapper=$('portal-page-'+pages[id]);if(wrapper){const scroller=$('deckel-main');if(scroller?.scrollTo)scroller.scrollTo({top:0,left:0,behavior:'instant'});else g.scrollTo?.({top:0,left:0,behavior:'instant'});wrapper.focus?.({preventScroll:true});}else if(!target.hidden){target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});target.focus?.({preventScroll:true});}
   if(typeof g.CustomEvent==='function')g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:id,previousPage}}));
  }
+ // The background privacy reset still removes all personal content. Keep
+ // only navigation metadata, never a copy of the private data or a form.
+ const updateKey='h2o_update_view_v1';
+ function snapshotView(){return visible&&!resources&&g.H2OPortal?.hasAccess?.()&&!audiencePending()?{page:current,scroll:Math.max(0,$('deckel-main')?.scrollTop||0),replyPrompt:Boolean($('portal-start-reply')?.open)}:null;}
+ function suspend(){
+  if(!resumeView){resumeView=snapshotView();resumeOwner=resumeView?g.H2OIdentity?.session?.()?.token:null;}
+ }
+ function hasResume(){return Boolean(resumeView);}
+ function forgetResume(){resumeView=null;resumeOwner=null;}
+ function linkedDestination(){const params=new URLSearchParams(g.location?.search||'');return params.has('event')||params.get('nativePage')==='terms'||g.location?.hash?.startsWith('#checkin=');}
+ async function sessionBinding(token){return Array.from(new Uint8Array(await g.crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('');}
+ function readUpdateView(){
+  try{
+   const saved=JSON.parse(g.sessionStorage?.getItem(updateKey)||'null'),build=new URLSearchParams(g.location?.search||'').get('_h2o_refresh');
+   return saved?.build===build&&Date.now()-saved.at>=0&&Date.now()-saved.at<300000&&pages[saved.view?.page]&&Number.isFinite(saved.view.scroll)&&saved.view.scroll>=0?saved:null;
+  }catch{return null;}
+ }
+ async function saveUpdateView(build){
+  try{
+   const session=g.H2OIdentity?.session?.(),existing=readUpdateView();
+   // An update can be superseded during the next boot. Carry the one-time
+   // metadata forward only for the same signed-in session and original URL.
+   if(!resumeView&&!snapshotView()&&!existing)return true;
+   if(!session?.token||linkedDestination()){g.sessionStorage?.removeItem(updateKey);return true;}
+   const binding=await sessionBinding(session.token);
+   if(g.H2OIdentity?.session?.()?.token!==session.token||linkedDestination()){g.sessionStorage?.removeItem(updateKey);return true;}
+   const view=(resumeView&&resumeOwner===session.token?resumeView:null)||snapshotView()||(existing?.binding===binding?existing.view:null);
+   if(!view){g.sessionStorage?.removeItem(updateKey);return true;}
+   g.sessionStorage.setItem(updateKey,JSON.stringify({view,binding,build,at:Date.now()}));return true;
+  }catch{return false;}
+ }
+ async function takeUpdateView(session){
+  const saved=readUpdateView();try{g.sessionStorage?.removeItem(updateKey);}catch{return false;}
+  if(!saved||!session?.token||linkedDestination())return false;
+  try{
+   if(saved.binding!==await sessionBinding(session.token)||g.H2OIdentity?.session?.()?.token!==session.token||linkedDestination())return false;
+   resumeView=saved.view;resumeOwner=session.token;return true;
+  }catch{return false;}
+ }
  function show(value,options={}){
   const previousResources=resources,wasVisible=visible;
   resources=Boolean(value&&options.resources);
-  const resumeSecurity=value&&!visible&&!resources&&options.resumeSecurity&&current==='more-security';
-  if(value&&(!visible||resources!==previousResources)&&!resumeSecurity){
+  if((!value&&!options.preserveResume)||(value&&(!options.resume||resources)))forgetResume();
+  if(value&&(!visible||resources!==previousResources)){
    current=resources?'more-help':'portal-section';
    if(g.history?.replaceState)g.history.replaceState({...g.history.state,portalPage:current},'');
   }
@@ -46,10 +85,28 @@
   else if(!wasVisible&&current==='portal-section')pendingStartFocus=true;
   visible=Boolean(value);g.H2OIdentity?.setPortalVisible?.(visible);if($('deckel-nav'))$('deckel-nav').hidden=!visible;sync();
   if(!g.DeckelStartup?.isActive?.())finishStart();
-  if(resumeSecurity)g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:current,previousPage:current}}));
  }
  function finishStart(){
-  if(!visible||current!=='portal-section'||document.hidden||$('deckel-main')?.inert||g.DeckelStartup?.isActive?.())return;
+  if(!visible||document.hidden||$('deckel-main')?.inert||g.DeckelStartup?.isActive?.())return;
+  if(resumeView){
+   // A widget/check-in link or a newly selected page always takes precedence.
+   if(g.H2OPortal?.hasFocusedEvent?.()||linkedDestination())forgetResume();
+   else if(g.H2OPortal?.hasAccess?.()&&!audiencePending()){
+    const saved=resumeView;forgetResume();
+    const id=saved.page;
+    if(pages[id]&&$(id)&&!guestBlocked(id)&&!(g.H2OFeatures?.rewards===false&&['portal-points','portal-challenge'].includes(id))&&!(id==='more-breathing'&&$('portal-more-breathing-tile')?.hidden)){
+     current=id;pendingStartFocus=false;sync();
+     g.history?.replaceState?.({...g.history.state,portalPage:current},'');
+     // Re-open the feature through its normal page-change loader. Do not
+     // reopen a private dialog or submit an action on the user's behalf.
+     if(id!=='portal-section'&&typeof g.CustomEvent==='function')g.dispatchEvent(new CustomEvent('portal-pagechange',{detail:{page:id,previousPage:id}}));
+     $('deckel-main')?.scrollTo?.({top:saved.scroll,left:0,behavior:'instant'});
+     return;
+    }
+    g.history?.replaceState?.({...g.history.state,portalPage:current},'');
+   }
+  }
+  if(current!=='portal-section')return;
   // A native link can arrive during an already-started app's privacy reload.
   // Complete it after the splash, never replace it with the default Today jump.
   if(g.H2OPortal?.finishLinkedEvent?.()||g.H2OPortal?.hasFocusedEvent?.()){pendingStartFocus=false;return;}
@@ -193,8 +250,7 @@
   main?.addEventListener('click',event=>{if(Date.now()<suppressClickUntil){suppressClickUntil=0;event.preventDefault();event.stopImmediatePropagation();}},true);
   if(g.history?.replaceState)g.history.replaceState({...g.history.state,portalPage:current},'');
   g.addEventListener('popstate',event=>{if(pages[event.state?.portalPage]||event.state?.portalPage==='phone-menu'){if(jump(event.state.portalPage,false)===false)g.history?.pushState({...g.history.state,portalPage:current},'');}});
-  g.addEventListener('hashchange',()=>{current='portal-section';sync();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&visible&&current==='portal-section'){pendingStartFocus=true;finishStart();}});
+  g.addEventListener('hashchange',()=>{forgetResume();current='portal-section';sync();});
   g.addEventListener('portal-agenda-ready',()=>{if(!g.DeckelStartup?.isActive?.())finishStart();});
   let fullHeight=g.visualViewport?.height||g.innerHeight,fullWidth=g.innerWidth;
   function fitKeyboard(){
@@ -221,5 +277,5 @@
   g.addEventListener('resize',fitKeyboard);
   sync();
  }
- g.DeckelMobile={show,jump,sync,finishStart,isResources:()=>resources};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ g.DeckelMobile={show,jump,sync,finishStart,suspend,hasResume,saveUpdateView,takeUpdateView,resumeReply:()=>resumeView?.replyPrompt===true,isResources:()=>resources};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(globalThis);
