@@ -16,8 +16,7 @@
         if(!d.location)issues.push({type:"Einsatz",label,message:"Einsatzstelle fehlt."});
         if(!d.times?.alarm||!d.times?.ended)issues.push({type:"Einsatz",label,message:"Alarm- oder Einsatzendzeit fehlt."});
         if(!Array.isArray(d.members)||!d.members.length)issues.push({type:"Einsatz",label,message:"Keine Einsatzkräfte hinterlegt."});
-        const assigned=Object.keys(d.assignments||{}).length,roles=Object.keys(d.assignmentRoles||{}).length;
-        if((d.members?.length||0)>assigned||(d.members?.length||0)>roles)issues.push({type:"Einsatz",label,message:"Fahrzeug- oder Funktionszuordnung ist unvollständig."});
+        if((Array.isArray(d.members)?d.members:[]).some(name=>!String(d.assignments?.[name]||"").trim()))issues.push({type:"Einsatz",label,message:"Fahrzeug- oder Reservezuordnung ist unvollständig."});
       }else{
         if(!String(item.topic||"").trim())issues.push({type:"Termin",label,message:"Thema fehlt."});
         const rows=Array.isArray(item.rows)?item.rows:[];
@@ -34,7 +33,7 @@
     if(panel.dataset.qualitySignature===signature)return;
     panel.dataset.qualitySignature=signature;
     const counts=issues.reduce((map,item)=>(map[item.type]=(map[item.type]||0)+1,map),{});
-    const scopeNote="Teilnehmerfunktionen werden ausschließlich bei Allgemeiner Probe und Einsatz statistisch erfasst und geprüft. Sonderprobe, Ausschusssitzung und Unterricht werden von der Funktionsauswertung ausgeschlossen.";
+    const scopeNote="Teilnehmerfunktionen werden bei Allgemeiner Probe erfasst. Frühere dokumentierte Einsatzfunktionen bleiben in der Statistik erhalten; neue Einsätze erfassen nur Fahrzeuge oder Reserve.";
     panel.innerHTML=`<div class="panel-heading"><span class="step ${issues.length?"yellow":"green"}">Q</span><div><h3>Datenqualität</h3><p>${issues.length?`${issues.length} Hinweis${issues.length===1?"":"e"} gefunden.`:(csvArchive.length?"Keine Auffälligkeiten in den geladenen Berichten gefunden.":"Noch keine Berichte zur Prüfung geladen.")}</p></div></div><details class="quality-calculation"><summary>Berechnung der Funktionen</summary><p class="help-text role-quality-scope-note">${scopeNote}</p></details>${issues.length?`<div class="smart-quality-summary">${Object.entries(counts).map(([type,count])=>`<span><b>${count}</b>${esc(type)}</span>`).join("")}</div><button type="button" class="outline-button smart-quality-toggle" aria-expanded="false" aria-controls="smartQualityList">Hinweise anzeigen</button><div id="smartQualityList" data-quality-list hidden>${issues.map(item=>`<article><strong>${esc(item.label)}</strong><span>${esc(item.message)}</span><small>${esc(item.type)}</small></article>`).join("")}</div>`:''}`;
     const button=panel.querySelector(".smart-quality-toggle"),list=panel.querySelector("[data-quality-list]");
     if(button&&list)button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const shouldOpen=list.hasAttribute("hidden");if(shouldOpen)list.removeAttribute("hidden");else list.setAttribute("hidden","");button.setAttribute("aria-expanded",String(shouldOpen));button.textContent=shouldOpen?"Hinweise ausblenden":"Hinweise anzeigen";});

@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwr
 const consentVersion=require('../js/features/portal/g26-consent.js').version;
 const vm=require('node:vm'),regulationsContext=vm.createContext({URL});vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/features/portal/regulations-model.js'),'utf8'),regulationsContext);const regulationItems=regulationsContext.RegulationsModel.defaults();
 const root=path.resolve(__dirname,'..'),out=path.join(root,'assets/help/guide');
+if(process.argv.includes('--only=geraetehaus-einsatz-fahrzeuge')){require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/home-operation-browser.cjs')],{stdio:'inherit',env:{...process.env,CAPTURE_OPERATION_CREW_HELP:'1'}});process.exit(0);}
 if(process.argv.includes('--only=h2o-whatsapp-einladung')){require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/portal-guided-invitation-browser.cjs')],{stdio:'inherit',env:{...process.env,CAPTURE_WHATSAPP_HELP:'1'}});process.exit(0);}
 if(process.argv.includes('--only=h2o-start-rueckmeldung')){require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/review-portal-browser.cjs')],{stdio:'inherit',env:{...process.env,CAPTURE_STARTUP_REPLY_HELP:'1'}});process.exit(0);}
 if(process.argv.includes('--only=h2o-brezel')){require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/review-portal-browser.cjs')],{stdio:'inherit',env:{...process.env,CAPTURE_BREZEL_HELP:'1'}});process.exit(0);}

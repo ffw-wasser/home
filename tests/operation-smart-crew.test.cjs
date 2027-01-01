@@ -1,10 +1,49 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const roles=['GF','Maschinist','ATF','ATM','WTF','WTM'];
-function run(people){const messages=[];const c=vm.createContext({safeStorage:{getItem:()=>''},window:{},document:{addEventListener(){}},console,entries:[],members:[],getMemberRoles:m=>m.roles,nameForStorage:m=>m.name,showToast:m=>messages.push(m)});vm.runInContext(fs.readFileSync('js/features/operations/operations.js','utf8'),c);c.operationNames=()=>people.map(p=>p.name);c.operationMemberForName=n=>people.find(p=>p.name===n);c.operationRolesForName=(n,g)=>{const p=people.find(p=>p.name===n);return p.roles.filter(r=>r!=='Maschinist'||!p.tsfOnly||g.endsWith('TSF'));};c.renderOperationAssignmentStep=()=>{};c.autoAssignOperationCrew();const data=JSON.parse(vm.runInContext('JSON.stringify({assignments:operationAssignments,roles:operationAssignmentRoles})',c));assert.equal(c.validateOperationAssignments().length,0);return {...data,messages};}
-const crew=(prefix='')=>roles.map(r=>({name:prefix+r,roles:[r]}));
-test('Weniger als sechs Kräfte bleiben vollständig in Reserve',()=>{const r=run(crew().slice(0,5));assert.ok(Object.values(r.assignments).every(g=>g==='Reserve Einsatzstelle'));assert.match(r.messages[0],/Beide Fahrzeuge bleiben unbesetzt/);});
-test('Auch sechs Kräfte ohne benötigte Funktion besetzen kein Fahrzeug',()=>{const p=crew();p[5].roles=['Melder'];const r=run(p);assert.ok(Object.values(r.assignments).every(g=>g.startsWith('Reserve')));});
-test('Eine vollständige Staffel wird besetzt; unvollständige zweite bleibt Reserve',()=>{const r=run([...crew(),...crew('extra').slice(0,3)]);assert.equal(Object.values(r.assignments).filter(g=>g.endsWith('LF10')).length,6);assert.equal(Object.values(r.assignments).filter(g=>g.endsWith('TSF')).length,0);});
-test('Gescheiterte LF-Zuordnung verbraucht keine Kräfte für die mögliche TSF-Staffel',()=>{const p=crew();p[1].tsfOnly=true;const r=run(p);assert.ok(Object.values(r.assignments).every(g=>g.endsWith('TSF')));});
-test('Mehrfachqualifikation blockiert keine vollständige Staffel',()=>{const p=crew();p[0].roles=['GF','Maschinist'];p[1].roles=['GF'];const r=run(p);assert.equal(r.roles.GF,'Maschinist');assert.equal(r.roles.Maschinist,'GF');assert.ok(Object.values(r.assignments).every(g=>g.endsWith('LF10')));});
-test('Zwei vollständige Staffeln werden ohne doppelte Personen besetzt',()=>{const r=run([...crew(),...crew('extra')]);for(const group of ['EM 5/42 LF10','EM 5/47 TSF'])assert.deepEqual(Object.entries(r.assignments).filter(([,g])=>g===group).map(([n])=>r.roles[n]).sort(),[...roles].sort());});
+function setup(count=3){
+ const messages=[],names=Array.from({length:count},(_,i)=>'Test '+i);
+ const c=vm.createContext({safeStorage:{getItem:()=>''},window:{},document:{addEventListener(){}},console,entries:[],members:[],showToast:m=>messages.push(m),escapeHtml:s=>s});
+ vm.runInContext(fs.readFileSync('js/features/operations/operations.js','utf8'),c);c.operationNames=()=>names;
+ const data=()=>JSON.parse(vm.runInContext('JSON.stringify({assignments:operationAssignments,roles:operationAssignmentRoles})',c));
+ return {c,names,data,messages};
+}
+test('Einsatz erfasst tatsächliche Fahrzeuge auch ohne Rollen und Mindestbesetzung',()=>{
+ const {c,names,data}=setup();assert.equal(c.validateOperationAssignments().length,3);
+ assert.equal(c.setOperationAssignment(names[0],'EM 5/42 LF10'),true);
+ assert.equal(c.setOperationAssignment(names[1],'EM 5/47 TSF'),true);
+ assert.equal(c.setOperationAssignment(names[2],'Reserve Einsatzstelle'),true);
+ assert.deepEqual(c.validateOperationAssignments().length,0);assert.deepEqual(data().roles,{});
+ assert.match(c.operationAssignmentControls(names[0]),/data-assignment-field="group"/);
+ assert.doesNotMatch(c.operationAssignmentControls(names[0]),/Funktion|disabled/);
+});
+test('Fahrzeugwechsel bleibt möglich, volle Fahrzeuge ändern die vorige Zuordnung nicht',()=>{
+ const {c,names,data}=setup(10);
+ for(const name of names.slice(0,9))assert.equal(c.setOperationAssignment(name,'EM 5/42 LF10'),true);
+ assert.equal(c.setOperationAssignment(names[9],'EM 5/47 TSF'),true);
+ assert.equal(c.setOperationAssignment(names[9],'EM 5/42 LF10'),false);
+ assert.equal(data().assignments[names[9]],'EM 5/47 TSF');
+ assert.equal(c.setOperationAssignment(names[0],'Reserve Gerätehaus'),true);
+ assert.equal(c.setOperationAssignment(names[9],'EM 5/42 LF10'),true);
+ assert.equal(c.validateOperationAssignments().length,0);
+});
+test('Alte Funktionen bleiben bei gleicher Zuordnung erhalten; keine Übertragung auf anderes Fahrzeug',()=>{
+ const {c,names,data}=setup(1);
+ vm.runInContext('operationAssignments={"Test 0":"EM 5/42 LF10"};operationAssignmentRoles={"Test 0":"Maschinist"}',c);
+ assert.equal(c.setOperationAssignment(names[0],'EM 5/42 LF10'),true);
+ assert.equal(data().roles[names[0]],'Maschinist');
+ assert.equal(c.validateOperationAssignments().length,0);
+ assert.equal(c.setOperationAssignment(names[0],'EM 5/47 TSF'),true);
+ assert.deepEqual(data().roles,{});
+});
+test('Unbekannte Gruppe und unbekannte Person werden nicht übernommen',()=>{
+ const {c,names,data}=setup(1);assert.equal(c.setOperationAssignment(names[0],'unbekannt'),false);
+ assert.equal(c.setOperationAssignment('andere Person','EM 5/42 LF10'),false);assert.deepEqual(data().assignments,{});
+ assert.equal(c.validateOperationAssignments().length,1);
+});
+test('CSV enthält Namen, Fahrzeug und sämtliche nachfolgenden Felder ohne Funktionsspalte',()=>{
+ const {c}=setup(2);c.csvCell=v=>String(v??'');const csv=c.operationCsv({date:'2027-01-01',members:['Test 0','Test 1'],assignments:{'Test 0':'EM 5/42 LF10','Test 1':'EM 5/47 TSF'},assignmentRoles:{'Test 0':'Maschinist'},situation:'Testlage'});
+ const [header,...rows]=csv.trim().split('\r\n').map(line=>line.split(';'));
+ assert.ok(!header.includes('Funktion'));assert.equal(rows.length,2);
+ for(const row of rows){assert.equal(row.length,header.length);assert.equal(row[header.indexOf('Lage beim Eintreffen')],'Testlage');}
+ assert.equal(rows[0][header.indexOf('Name')],'Test 0');assert.equal(rows[0][header.indexOf('Fahrzeug / Reserve')],'EM 5/42 LF10');
+ assert.doesNotMatch(csv,/Maschinist/);
+});

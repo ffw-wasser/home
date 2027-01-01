@@ -6,7 +6,7 @@ test('Local operation PDF includes Unicode, every selected vehicle/device, 35 pe
  let blob;try{blob=await layout.create(PDFLib,[],value,assets);}finally{PDFLib.PDFPage.prototype.drawText=original;}
  assert.equal((await PDFLib.PDFDocument.load(await blob.arrayBuffer())).getPageCount(),2);
  const text=captured.join(' ').replace(/\s+/g,' ');for(const token of [...members,'Łukaszstraße','EM 5/42 LF10','EM 5/47 TSF','Wärmebildkamera','13.11.2026 23:45 bis 14.11.2026 00:30','Stromausfall','Sirene; Freitext','Vollständige Schlauchangaben'])assert.ok(text.includes(token),token);
- assert.equal((text.match(/Lagebericht/g)||[]).length,100);assert.equal((text.match(/Tätigkeiten/g)||[]).length,100);
+ assert.doesNotMatch(text,/\(GF\)/);assert.equal((text.match(/Lagebericht/g)||[]).length,100);assert.equal((text.match(/Tätigkeiten/g)||[]).length,100);
 });
 test('Local operation PDF rejects overflow rather than silently shortening any field or crew',async()=>{
  await assert.rejects(layout.create(PDFLib,[],{members:[],situation:'Text '.repeat(20000)},assets),/keine Angaben abgeschnitten/);

@@ -21,7 +21,7 @@ test('Staffel wird pro Fahrzeug geprüft; verteilte Rollen ergeben keine vollst�
   assert.doesNotMatch(TacticsEngine.recommendationText('Allgemeine Probe',slots),/Sonderprobe|Unterricht/);
 });
 
-test('Einsatzbesetzung meldet Doppelbelegung und Überbelegung',()=>{
+test('Einsatzbesetzung prüft Fahrzeugkapazität, nicht Funktionsdoppelbelegung',()=>{
   const context=vm.createContext({safeStorage:{getItem:()=>''},window:{},console,
     document:{addEventListener(){}},entries:[],members:[],getMemberRoles:()=>['GF','ATM'],
     nameForStorage:m=>m.lastName+', '+m.firstName});
@@ -35,6 +35,6 @@ test('Einsatzbesetzung meldet Doppelbelegung und Überbelegung',()=>{
     testNames.forEach((name,i)=>{operationAssignments[name]='EM 5/42 LF10';
     operationAssignmentRoles[name]=i===0?'GF':i===1?'Maschinist':'ATM';});`,context);
   const errors=context.validateOperationAssignments();
-  assert.ok(errors.some(x=>x.includes('doppelt besetzt')));
+  assert.ok(!errors.some(x=>x.includes('doppelt besetzt')));
   assert.ok(errors.some(x=>x.includes('Kapazität von 9')));
 });
