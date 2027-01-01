@@ -1,10 +1,11 @@
 // Real portal and Worker with synthetic membership; every external request is blocked.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{randomBytes,createHash}=require('node:crypto'),{chromium,webkit}=require('playwright'),{fixture}=require('./helpers/portal-fixture.cjs');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'..'),release=JSON.parse(fs.readFileSync(path.join(root,'app-release.json'),'utf8')),nextBuild=release.build.replace(/\.(\d+)$/,(_,n)=>'.'+(Number(n)+1));
 (async()=>{
  const f=await fixture(),person=f.people[0],token=randomBytes(32).toString('base64url'),nativeCalls=[];
  Object.assign(f.env,{H2O_APNS_TEAM_ID:'VKL57X3H6F',H2O_APNS_KEY_ID:'SYNTHKEY01',H2O_APNS_PRIVATE_KEY:'-----BEGIN PRIVATE KEY----- synthetic'});
  f.sql.prepare('INSERT INTO portal_identity_sessions(token_hash,alias,revision,credential,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(createHash('sha256').update('portal-session:'+token).digest('base64url'),person.alias,person.revision,'fixture-'+person.alias,Date.now(),Date.now()+86400000);
+ let remoteBuild=release.build;
  const browser=await (process.env.BROWSER_ENGINE==='webkit'?webkit:chromium).launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
@@ -22,6 +23,10 @@ const root=path.resolve(__dirname,'..');
     return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
    }
    const file=path.resolve(root,url.pathname.replace(/^\/home\//,''));
+   if(url.origin==='https://ffw-wasser.github.io'){
+    if(url.pathname==='/home/app-release.json')return route.fulfill({json:{...release,build:remoteBuild}});
+    if(url.pathname==='/home/deckel.html'&&(url.searchParams.has('_app_verify')||url.searchParams.has('_h2o_refresh')))return route.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8').replace('name="deckel-build" content="'+release.build+'"','name="deckel-build" content="'+remoteBuild+'"')});
+   }
    return url.origin==='https://ffw-wasser.github.io'&&file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.abort();
   });
   const eventId=(await f.call('list')).value.events[0].id;
@@ -45,6 +50,9 @@ const root=path.resolve(__dirname,'..');
   await quickReply.click();
   assert.equal(await quickReply.getAttribute('aria-expanded'),'true');
   assert.equal((await f.call('list')).value.events[0].status,'open','opening the chooser never replies');
+  await page.evaluate(()=>DeckelReload({checkUpdate:false}));
+  assert.equal(await quickReply.getAttribute('aria-expanded'),'true','an ordinary refresh retains the open response chooser');
+  assert.equal((await f.call('list')).value.events[0].status,'open','refreshing the open chooser never replies');
   await entry.getByRole('group',{name:'Deine Rückmeldung wählen'}).getByRole('button',{name:'Dabei',exact:true}).click();
   await page.waitForFunction(()=>widgetMessages.at(-1)?.event?.status==='yes');
   assert.equal((await f.call('list')).value.events[0].status,'yes');
@@ -76,12 +84,52 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>{syntheticHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
   await page.waitForFunction(start=>widgetMessages.length>start&&widgetMessages.at(-1)?.action==='update',before);
   await page.locator('#portal-push-state').filter({hasText:'Aktiv'}).waitFor({state:'attached'});
+  await page.locator('#portal-page-more-security').waitFor({state:'visible'});
+  // Each protected screen returns only after fresh membership verification.
+  for(const [target,wrapper] of [['more-brezel','more-brezel'],['theater-phone-section','theater'],['account','deckel'],['deckel-more','more']]){
+   if(target==='account')page.once('dialog',dialog=>dialog.accept());
+   await page.evaluate(id=>DeckelMobile.jump(id),target);
+   await page.locator('#portal-page-'+wrapper).waitFor({state:'visible'});
+   await page.evaluate(()=>{syntheticHidden=true;document.dispatchEvent(new Event('visibilitychange'));});
+   assert.equal(await page.locator('#portal-page-'+wrapper).isVisible(),false);
+   await page.evaluate(()=>{syntheticHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
+   await page.locator('#h2oStartup').waitFor({state:'hidden'});
+   await page.locator('#portal-page-'+wrapper).waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>history.state.portalPage),target);
+   assert.equal(await page.locator('#portal-start-reply[open]').count(),0);
+  }
+  // Simulate a release appearing while the phone is locked. The actual
+  // shared updater must verify and load new HTML, consume the one-time view
+  // handoff, recheck the session, and return to Brezelwürfeln.
+  await page.evaluate(()=>DeckelMobile.jump('more-brezel'));await page.locator('#portal-page-more-brezel').waitFor({state:'visible'});
+  await page.evaluate(()=>{syntheticHidden=true;document.dispatchEvent(new Event('visibilitychange'));});
+  remoteBuild=nextBuild;
+  await page.evaluate(()=>{syntheticHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
+  await page.waitForURL(u=>u.searchParams.get('_h2o_refresh')===nextBuild);
+  await page.locator('#h2oStartup').waitFor({state:'hidden'});
+  await page.locator('#portal-page-more-brezel').waitFor({state:'visible'});
+  assert.equal(await page.locator('meta[name="deckel-build"]').getAttribute('content'),nextBuild);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('h2o_update_view_v1')),null,'only a one-time update handoff is kept');
+  assert.equal(await page.evaluate(()=>history.state.portalPage),'more-brezel');
+  assert.equal(await page.locator('#portal-start-reply[open]').count(),0);
   const removed=page.waitForResponse(r=>new URL(r.url()).pathname==='/portal/native-push'&&JSON.parse(r.request().postData()).action==='unsubscribe');
   await page.evaluate(()=>H2OPortal.clear());
   await removed;
   assert.equal(await page.evaluate(()=>widgetMessages.at(-1).action),'clear','explicit identity clearing must still clear the widget');
   await page.waitForFunction(()=>localStorage.getItem('h2o-native-push-opt-in:'+H2OIdentity.session().alias)!=='yes');
   assert.ok(nativeCalls.filter(x=>x==='unsubscribe').length>unsubscribed,'explicit identity clearing still unregisters native push');
+  // Revoking the test session while the device is locked must never reopen
+  // a protected screen, even if its navigation metadata survived in memory.
+  await page.evaluate(()=>DeckelReload({checkUpdate:false}));
+  await page.evaluate(()=>DeckelMobile.jump('more-brezel'));
+  await page.locator('#portal-page-more-brezel').waitFor({state:'visible'});
+  await page.evaluate(()=>{syntheticHidden=true;document.dispatchEvent(new Event('visibilitychange'));});
+  f.sql.prepare('DELETE FROM portal_identity_sessions WHERE token_hash=?').run(createHash('sha256').update('portal-session:'+token).digest('base64url'));
+  await page.evaluate(()=>{syntheticHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
+  await page.locator('#h2oStartup').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#portal-page-more-brezel').isVisible(),false);
+  assert.equal(await page.locator('#deckel-nav').isVisible(),false);
+  assert.equal(await page.evaluate(()=>H2OPortal.hasAccess()),false);
   assert.deepEqual(errors,[]);assert.equal(f.sends.length,0,'no real push is sent');
   console.log('PASS native calendar reply preserves portal navigation and updates widget; widget and push survive Home-screen switch; private UI clears; foreground refreshes; explicit logout still clears and unsubscribes.');
  }finally{await browser.close();}

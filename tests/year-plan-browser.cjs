@@ -5,6 +5,8 @@ const root=path.resolve(__dirname,'..');
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.stack));
+  // The fixed 2026 holiday assertions must not depend on the CI run date.
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'));
   let publicRequests=0;
   await page.route('**/*',async route=>{const url=new URL(route.request().url());if(url.origin==='https://ffw-wasser.github.io'){const file=path.resolve(root,url.pathname.replace(/^\/home\//,''));if(file.startsWith(root+path.sep)&&fs.existsSync(file))return route.fulfill({path:file});}if(url.pathname==='/calendar/public')publicRequests++;return route.abort();});
   await page.goto('https://ffw-wasser.github.io/home/index.html');await page.evaluate(()=>{AppStartup.update({ready:true});AppStartup.update=()=>{};});await page.locator('#appStartup').waitFor({state:'hidden'});

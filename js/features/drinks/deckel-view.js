@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),euro=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const pointText=u=>(u/150).toLocaleString('de-DE',{maximumFractionDigits:4});
-let generation=0,lastUpdated='',hasData=false,loading=false,currentAccess='',verifiedToken='',thanksTimer,currentRequest=null;
+let generation=0,lastUpdated='',hasData=false,loading=false,currentAccess='',verifiedToken='',thanksTimer,currentRequest=null,resumeToken='';
 const thanked=new Set();
 function hideThanks(){clearTimeout(thanksTimer);$('thanks').hidden=true;}
 function showThanks(paid,alias){hideThanks();if(!paid){thanked.delete(alias);return;}if(thanked.has(alias))return;thanked.add(alias);$('thanks').hidden=false;thanksTimer=setTimeout(hideThanks,3000);}
@@ -46,7 +46,7 @@ function clearDeckel(){
  deckelStatus('');if($('deckel-account-retry'))$('deckel-account-retry').hidden=true;
 }
 function clear({preserveResources=false,preserveNativeState=false}={}){
- globalThis.H2OPortal?.clear({preserveNativeState});if(!preserveResources)globalThis.DeckelMobile?.show(false);clearDeckel();
+ globalThis.H2OPortal?.clear({preserveNativeState});if(!preserveResources)globalThis.DeckelMobile?.show(false,{preserveResume:preserveNativeState});clearDeckel();
 }
 function loadError(error){if(error.name==='OperationError')return 'Dieser Zugang kann den aktuellen Deckel nicht öffnen. Bitte deinen QR-Code am Gerätehaus-iPad erneut scannen.';if(['TimeoutError','AbortError'].includes(error.name))return 'Die Verbindung dauert zu lange. Bitte erneut versuchen.';if(error.name==='TypeError')return 'Keine Internetverbindung zum Deckel. Bitte Verbindung prüfen und erneut versuchen.';return error.message||'Keine Verbindung. Bitte erneut versuchen.';}
 function deckelStatus(text,state){const status=$('deckel-account-status');if(status){status.textContent=text;if(state)status.setAttribute('data-state',state);else status.removeAttribute('data-state');}}
@@ -98,12 +98,12 @@ async function retryDeckel(){
  const result=await loadDeckel(record,number);if(activeLoad(number))paintDeckel(result,record);
 }
 async function load(options={}){
- if(options.startup)globalThis.H2OPortal?.collapseAnsweredCards?.();
+ if(options.startup&&!options.resume)globalThis.H2OPortal?.collapseAnsweredCards?.();
  if(options.startup&&await globalThis.DeckelUpdate?.startup?.())return;
  if(globalThis.AppRelease?.pending&&await globalThis.AppRelease.ready)return;
  if(document.hidden)return;
  if(options.checkUpdate!==false)globalThis.DeckelUpdate?.check();
- const showStartReply=(options.startup===true||!currentAccess)&&!location.hash.startsWith('#checkin=');
+ const startReply=(options.startup===true||!currentAccess)&&!location.hash.startsWith('#checkin=');
  const number=++generation,startupToken=(!currentAccess||globalThis.DeckelStartup?.isActive?.())?globalThis.DeckelStartup?.begin():undefined;
  currentRequest?.abort();loading=true;$('status').textContent='';$('deckel-load-retry').hidden=true;
  let portalReady=false,verifiedRecord=null,deckelResult,seen=false;
@@ -111,7 +111,7 @@ async function load(options={}){
  const showDeckelResult=()=>{if(deckelResult){paintDeckel(deckelResult,verifiedRecord);if(hasData&&!deckelResult.error)markSeen();}};
  const finishPortal=()=>{
   if(portalReady||!activeLoad(number))return;
-  portalReady=true;loading=false;globalThis.DeckelStartup?.finish(startupToken);globalThis.H2OCheckin?.resume();
+  portalReady=true;loading=false;globalThis.DeckelStartup?.finish(startupToken);if(!globalThis.DeckelStartup?.isActive?.())globalThis.DeckelMobile?.finishStart?.();globalThis.H2OCheckin?.resume();
   if(verifiedRecord){if(globalThis.H2OPortal?.hasAccess?.()&&globalThis.H2OPortal?.audiencePending?.()===false)markSeen();showDeckelResult();}
  };
  try{
@@ -121,25 +121,29 @@ async function load(options={}){
   globalThis.DeckelInstall?.refresh();
   const record=globalThis.H2OIdentity?.credentials(),session=globalThis.H2OIdentity?.session();
   if(!record||!session?.token||record.alias!==session.alias||!session.revision)throw Object.assign(Error('Bitte mit deinem H₂O-Passkey oder Passwort anmelden.'),{status:401});
-  const access=accessKey(record),resumeSecurity=options.resumeSecurity&&access===currentAccess;
+  const access=accessKey(record),cold=!currentAccess;
   if(access!==currentAccess){clear();currentAccess=access;}
+  const resumed=Boolean(options.resume&&session.token===resumeToken&&globalThis.DeckelMobile?.hasResume?.()),updated=!resumed&&cold&&await globalThis.DeckelMobile?.takeUpdateView?.(session);
+  if(!activeLoad(number))return;
+  const resume=Boolean(resumed||updated);resumeToken='';
+  const showStartReply=startReply&&(!resume||globalThis.DeckelMobile?.resumeReply?.()||new URLSearchParams(location.search).has('event'));
   verifiedRecord=record;verifiedToken=session.token;
   globalThis.DeckelStartup?.stage(startupToken,'Deine Termine werden geladen …');
   // The session has already been checked by the Worker. It is also the bearer
   // used by /portal/list, so no ledger response is needed to start the portal.
   const portal=globalThis.H2OPortal?.render({actions:{origin:globalThis.DeckelLive.origin,revision:session.revision,capability:session.token,central:true}},{onReady:finishPortal,startupReply:showStartReply});
-  globalThis.DeckelMobile?.show(true,{resources:Boolean(globalThis.DeckelMobile?.isResources?.()),resumeSecurity});
+  globalThis.DeckelMobile?.show(true,{resources:Boolean(globalThis.DeckelMobile?.isResources?.()),resume});
   const deckel=loadDeckel(record,number).then(result=>{if(!activeLoad(number))return;deckelResult=result;if(portalReady)showDeckelResult();});
   await Promise.all([Promise.resolve(portal).catch(()=>{}).finally(finishPortal),deckel]);
  }catch(error){
   if(!activeLoad(number))return;
-  clear({preserveResources:Boolean(globalThis.DeckelMobile?.isResources?.())});currentAccess='';verifiedToken='';
+  clear({preserveResources:Boolean(globalThis.DeckelMobile?.isResources?.())});currentAccess='';verifiedToken='';resumeToken='';
   if(globalThis.H2OIdentity)document.getElementById('identity-account').open=true;
   $('status').setAttribute?.('data-state','error');$('deckel-load-retry').hidden=[401,403].includes(error.status)||Boolean(globalThis.H2OIdentity?.onboarding());
   $('status').textContent=globalThis.ConnectionStatus?.message(error)||error.message||'Anmeldung nicht bestätigt. Bitte erneut versuchen.';
  }finally{finishPortal();}
 }
 globalThis.DeckelReload=load;load.isLoading=()=>loading;const refreshView=()=>globalThis.DeckelUpdate?.refresh?globalThis.DeckelUpdate.refresh():load();$('deckel-load-retry')?.addEventListener('click',refreshView);$('deckel-account-retry')?.addEventListener('click',retryDeckel);
-globalThis.addEventListener('hashchange',()=>{generation++;currentRequest?.abort();currentAccess='';verifiedToken='';clear();load();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){globalThis.DeckelStartup?.begin();generation++;currentRequest?.abort();verifiedToken='';clear({preserveNativeState:true});loading=false;}else load({startup:true,resumeSecurity:true});});
-globalThis.addEventListener('pageshow',event=>{if(event.persisted)load({startup:true});});load();
+globalThis.addEventListener('hashchange',()=>{generation++;currentRequest?.abort();currentAccess='';verifiedToken='';resumeToken='';clear();load();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){globalThis.DeckelMobile?.suspend?.();if(verifiedToken)resumeToken=verifiedToken;globalThis.DeckelStartup?.begin();generation++;currentRequest?.abort();verifiedToken='';clear({preserveNativeState:true});loading=false;}else load({startup:true,resume:true});});
+globalThis.addEventListener('pageshow',event=>{if(event.persisted&&!loading&&!document.hidden)load({startup:true,resume:true});});load();

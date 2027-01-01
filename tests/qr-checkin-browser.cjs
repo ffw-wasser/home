@@ -214,6 +214,11 @@ const qrUrl='https://ffw-wasser.github.io/home/deckel.html#checkin='+code;
     assert.ok(await button.evaluate(n=>n.getBoundingClientRect().height>=44&&n.scrollWidth<=n.clientWidth+1),await button.innerText());
    }
   }
+  await reloadAppointments();
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true','a refresh keeps the open reply choice');
+  assert.equal(await choices.locator('[aria-pressed=true]').count(),status==='open'?0:1);
+  await trigger.click();
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false','the next case starts with a deliberately closed choice');
  }
  await portal.evaluate(()=>document.documentElement.style.fontSize='100%');
  await portal.setViewportSize({width:390,height:844});

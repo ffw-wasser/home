@@ -300,3 +300,31 @@ test('Standardmenü wird auf den Alltag gekürzt und persönliche Reihenfolgen b
  assert.deepEqual(order(personal,'portal-more-grid'),[...custom.more,'more-brezel']);
  assert.deepEqual(JSON.parse(saved.get(key)),custom);
 });
+test('Entsperren stellt nur die verifizierte letzte Ansicht wieder her; Gast, Link und aktive Navigation haben Vorrang',()=>{
+ const dom=nodes(),history={state:{},replaceState(s){this.state=s;},pushState(s){this.state=s;}},events={},changes=[];
+ let access=true,pending=false,guest=false;
+ const main=dom['deckel-main'];main.scrollTop=0;main.scrollTo=({top})=>{main.scrollTop=top;};
+ const ctx=vm.createContext({URLSearchParams,location:{search:'',hash:''},H2OPortal:{hasAccess:()=>access,audiencePending:()=>pending,isFitnessTrainer:()=>guest},history,innerWidth:390,innerHeight:844,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},dispatchEvent:e=>changes.push(e.detail),addEventListener:(k,fn)=>events[k]=fn,document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});
+ vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);const mobile=ctx.DeckelMobile;mobile.show(true);
+ const hide=()=>{mobile.suspend();access=false;mobile.sync();mobile.show(false,{preserveResume:true});};
+ const reveal=()=>{access=true;pending=true;mobile.show(true,{resume:true});};
+ const verified=()=>{pending=false;mobile.sync();mobile.finishStart();};
+ mobile.jump('more-brezel');main.scrollTop=187;hide();
+ assert.equal(dom['portal-page-more-brezel'].hidden,true);reveal();assert.equal(dom['portal-page-more-brezel'].hidden,true);verified();
+ assert.equal(dom['portal-page-more-brezel'].hidden,false);assert.equal(main.scrollTop,187);assert.equal(history.state.portalPage,'more-brezel');assert.equal(changes.at(-1).page,'more-brezel');
+ hide();reveal();guest=true;verified();assert.equal(dom['portal-page-terms'].hidden,false);assert.equal(dom['portal-page-more-brezel'].hidden,true);
+ guest=false;mobile.jump('account');hide();ctx.location.search='?event=linked';reveal();verified();assert.equal(dom['portal-page-terms'].hidden,false);ctx.location.search='';
+ mobile.jump('account');hide();reveal();mobile.jump('deckel-more');verified();assert.equal(dom['portal-page-more'].hidden,false);
+ mobile.jump('account');hide();access=true;pending=false;mobile.show(true);assert.equal(dom['portal-page-terms'].hidden,false,'new login does not restore old page');
+});
+test('Versionswechsel übergibt nur einmalige, sitzungsgebundene Navigation; fremde Anmeldung, alter Stand und Widget gehen vor',async()=>{
+ const dom=nodes(),store=new Map(),session={token:'a'.repeat(43)},ctx=vm.createContext({crypto:webcrypto,TextEncoder,Uint8Array,URLSearchParams,location:{search:'',hash:''},H2OIdentity:{session:()=>session},H2OPortal:{hasAccess:()=>true,audiencePending:()=>false,isFitnessTrainer:()=>false},sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},innerWidth:390,innerHeight:844,addEventListener(){},document:{readyState:'complete',body:new Node(),getElementById:id=>dom[id],addEventListener(){}}});
+ vm.runInContext(read('js/features/drinks/deckel-mobile.js'),ctx);const mobile=ctx.DeckelMobile,key='h2o_update_view_v1',build='20270101.2';mobile.show(true);mobile.jump('more-brezel');dom['deckel-main'].scrollTop=123;
+ assert.equal(await mobile.saveUpdateView(build),true);const raw=store.get(key),saved=JSON.parse(raw);
+ assert.deepEqual(Object.keys(saved).sort(),['at','binding','build','view']);assert.equal(saved.view.page,'more-brezel');assert.equal(saved.view.scroll,123);assert.ok(!raw.includes(session.token),'kein Login-Token im Übergabestand');
+ mobile.show(false);ctx.location.search='?_h2o_refresh='+build;assert.equal(await mobile.takeUpdateView(session),true);assert.equal(store.has(key),false);mobile.show(true,{resume:true});assert.equal(dom['portal-page-more-brezel'].hidden,false);
+ session.token='b'.repeat(43);store.set(key,raw);mobile.show(false);assert.equal(await mobile.takeUpdateView(session),false);assert.equal(store.has(key),false);
+ session.token='a'.repeat(43);store.set(key,JSON.stringify({...saved,at:Date.now()-301000}));assert.equal(await mobile.takeUpdateView(session),false);
+ store.set(key,raw);ctx.location.search+='&event=explicit';assert.equal(await mobile.takeUpdateView(session),false);assert.equal(store.has(key),false);
+ mobile.show(true);mobile.jump('account');ctx.location.search='';ctx.sessionStorage.setItem=()=>{throw Error('Storage unavailable');};assert.equal(await mobile.saveUpdateView(build),false,'ein Update ohne mögliche Ansichtsübergabe wird verschoben');
+});

@@ -247,11 +247,20 @@
    else if(cartOpen){$('cart').click();$('cart').focus();e.preventDefault();}
   });
   if(g.ResizeObserver){
+   let layoutFrame=0;
    const observer=new g.ResizeObserver(()=>{
-    document.documentElement.style.setProperty('--theater-footer-space',Math.ceil(footer.getBoundingClientRect().height+24)+'px');
-    $('section').style.setProperty('--theater-header-height',Math.ceil($('header').getBoundingClientRect().height)+'px');
-    $('section').style.setProperty('--theater-category-height',Math.ceil($('categories').getBoundingClientRect().height)+'px');
-    scheduleCategory();
+    // Reopening the virtual page changes all three sizes at once. Defer
+    // CSS writes to the next frame so WebKit can deliver every observation.
+    if(layoutFrame)return;
+    layoutFrame=g.requestAnimationFrame(()=>{
+     layoutFrame=0;
+     if(document.getElementById('portal-page-theater').hidden)return;
+     const sizes=[ [document.documentElement,'--theater-footer-space',Math.ceil(footer.getBoundingClientRect().height+24)+'px'],
+      [$('section'),'--theater-header-height',Math.ceil($('header').getBoundingClientRect().height)+'px'],
+      [$('section'),'--theater-category-height',Math.ceil($('categories').getBoundingClientRect().height)+'px'] ];
+     for(const [element,name,value] of sizes)if(element.style.getPropertyValue(name)!==value)element.style.setProperty(name,value);
+     scheduleCategory();
+    });
    });
    for(const el of [footer,$('header'),$('categories')])observer.observe(el);let lastWidth=-1;new g.ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width!==lastWidth){lastWidth=width;scheduleNames();}}).observe($('items'));}else g.addEventListener('resize',scheduleNames);document.fonts?.ready?.then(scheduleNames);if($('undo'))$('undo').onclick=undoTap;$('catalog-ack').onclick=acknowledgeCatalog;$('discard').onclick=discard;$('search').oninput=paint;$('mode').onclick=changeMode;$('refresh').onclick=()=>load();$('confirm').onclick=submit;$('open').onclick=()=>g.DeckelMobile.jump('theater-phone-section');$('close').onclick=()=>g.DeckelMobile.jump('deckel-more');g.addEventListener('portal-pagechange',e=>{if(e.detail.page==='theater-phone-section'){if(pending){paint();status('Eine Übertragung ist noch unbestätigt. Bitte erneut prüfen.');}else load();}else{g.clearTimeout?.(refreshTimer);options.open=false;cartOpen=false;}});document.addEventListener?.('visibilitychange',()=>{if(document.hidden)g.clearTimeout?.(refreshTimer);else if(!document.getElementById('portal-page-theater').hidden)load();});g.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue='';}});}
  g.TheaterPhone={connect,clear,beforeLeave:()=>confirm('Bestellansicht wirklich schließen? Deine aktuelle Auswahl und eine ausstehende Übertragung bleiben erhalten.'),hasUnsaved:()=>!!pending||Object.values(counts).some(n=>n!==0)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
